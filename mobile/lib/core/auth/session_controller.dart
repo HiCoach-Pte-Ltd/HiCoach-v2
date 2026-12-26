@@ -223,6 +223,14 @@ class SignedIn extends SessionState {
   /// The side being used; null until a new person has chosen one.
   final Side? side;
 
+  /// Signing up isn't finished: something is still asked before the app opens
+  /// (the router's `_redirect`).
+  bool get signingUp =>
+      side == null ||
+      user.parentQuestion != null ||
+      user.nameNeeded ||
+      user.whatsappNumber == null;
+
   /// Opened with the sign-in saved on this device, not by signing in now.
   final bool restored;
 

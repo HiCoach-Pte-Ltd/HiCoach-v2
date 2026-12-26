@@ -208,4 +208,33 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
     end
     assert_empty Review.all
   end
+
+  test "a change that is refused comes back with what was picked and typed, not the review as saved, and the review stays" do
+    as_lisa("2026-12-12 12:30") do
+      post PAGE, params: { stars: "5", words: "Patient with Chloe.", anonymous: "0" }
+      patch PAGE, params: { stars: "2", words: "b" * 601, anonymous: "1" }
+      assert_response :unprocessable_entity
+      assert_equal [ "review-star-2" ], css_select("input[name=stars][checked]").map { _1["id"] }
+      assert_select "textarea[name=words]", "b" * 601
+      assert_select "input[type=checkbox][name=anonymous][checked]"
+      assert_equal [ 5, "Patient with Chloe.", false ], [ review.stars, review.words, review.anonymous ]
+
+      patch PAGE, params: { stars: "2", words: "b" * 601, anonymous: "0" }
+      assert_select "input[type=checkbox][name=anonymous]:not([checked])"
+    end
+  end
+
+  test "hiding her name on a review that shows it says that Daniel may have seen it already" do
+    seen = /Daniel may already have seen your name on this review\./
+    as_lisa("2026-12-12 12:30") do
+      get PAGE
+      assert_select "#review-anonymous-hint", { text: seen, count: 0 }
+      post PAGE, params: { stars: "5", anonymous: "0" }
+      get PAGE
+      assert_select "#review-anonymous-hint", seen
+      patch PAGE, params: { stars: "5", anonymous: "1" }
+      get PAGE
+      assert_select "#review-anonymous-hint", { text: seen, count: 0 }
+    end
+  end
 end

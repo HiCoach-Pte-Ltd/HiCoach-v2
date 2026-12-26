@@ -5,9 +5,10 @@
 <script>
   (function () {
     var KEPT = "admin-typed", WHOSE = "<%= current_staff.id %>";
+    // Two forms can share an address: the lesson_id or parent_id they carry then says whose each is.
     function called(form) {
-      var method = form.querySelector("input[name=_method]");
-      return form.getAttribute("action") + " " + (method ? method.value : "");
+      var method = form.querySelector("input[name=_method]"), whose = form.querySelectorAll("input[type=hidden][name$=_id]");
+      return [form.getAttribute("action"), method ? method.value : ""].concat(Array.from(whose, function (box) { return box.value; })).join(" ");
     }
     function boxes(form) {
       return Array.from(form.elements).filter(function (box) { return box.name && !/^(hidden|file|submit|button)$/.test(box.type); });
@@ -24,11 +25,14 @@
 
       var form = Array.from(document.forms).find(function (form) { return called(form) === kept.form; });
       if (!form) return;
-      boxes(form).forEach(function (box, i) {
-        var was = kept.typed[i];
-        if (!was || was[0] !== box.name) return;
-        box.value = was[1];
-        if ("checked" in box) box.checked = was[2];
+      form.setAttribute("data-typed", "");
+      boxes(form).forEach(function (box) {
+        // A tick goes back to what was ticked, never to what stands in its place now.
+        var tick = /^(checkbox|radio)$/.test(box.type);
+        var at = kept.typed.findIndex(function (was) { return was[0] === box.name && (!tick || was[1] === box.value); });
+        if (at < 0) return;
+        var was = kept.typed.splice(at, 1)[0];
+        if (tick) box.checked = was[2]; else box.value = was[1];
       });
     });
   })();

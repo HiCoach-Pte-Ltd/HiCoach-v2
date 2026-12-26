@@ -41,13 +41,23 @@ class AdminBannersTest < ActionDispatch::IntegrationTest
   end
 
   test "a refused banner says why and saves nothing" do
+    get "/admin/banners"
+    assert_select "input[name=starts_on][value='2026-12-20']", 1, "today, until staff pick another day"
     post "/admin/banners", params: { image: image, alt_text: "Hi", link: "https://evil.example", starts_on: "2026-12-20", ends_on: "2026-12-31" }
     assert_equal "The link must be a page on hicoach.app.", flash[:alert]
+    assert_select "input[name=link][value='https://evil.example']"
     post "/admin/banners", params: { alt_text: "Hi", starts_on: "2026-12-20", ends_on: "2026-12-31" }
     assert_equal "Add the image.", flash[:alert]
     assert_response :unprocessable_entity
     { alt_text: "Hi", starts_on: "2026-12-20", ends_on: "2026-12-31" }.each { |name, value| assert_select "input[name=#{name}][value='#{value}']" }
     assert_equal 0, Banner.count
+  end
+
+  test "of two banners for one day the one with the later first day shows, stands first, and the other says why it doesn't" do
+    { "Older" => 10, "Newer" => 15 }.each { |words, day| Banner.create!(image_key: "banners/#{day}.png", alt_text: words, starts_on: Date.new(2026, 12, day), ends_on: Date.new(2026, 12, 31)) }
+    get "/admin/banners"
+    assert_equal [ [ "Newer", "Showing now" ], [ "Older", "Not shown: a banner with a later first day is showing" ] ],
+                 css_select("[aria-label='Showing or to come'] tbody tr").map { |row| [ 2, 5 ].map { row.at_css("td:nth-child(#{_1})").text } }
   end
 
   test "a past banner is listed apart, as ended" do

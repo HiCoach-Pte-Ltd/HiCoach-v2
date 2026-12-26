@@ -262,4 +262,44 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
       assert_not_includes response.body, "Add your lessons to Google Calendar"
     end
   end
+
+  test "a page left open while Google was switched off: Connect says that it can't be reached, not nothing" do
+    sign_in_as(tom)
+    post "#{PATH}/connect"
+    follow_redirect!
+    assert_select ".web-notice", "Google didn't answer just now. Try again in a minute."
+  end
+
+  test "when Google stopped HiCoach's access the page says so above the button to connect again" do
+    lost = "Google stopped HiCoach's access to your calendar. Connect again to keep your lessons in it."
+    connection = calendar_connections(:lisa)
+    connection.lose_access!(t("2026-12-12 07:00"))
+    with_google_calendar do
+      sign_in_as(lisa)
+      get PATH
+      assert_select ".web-alert p[role=alert]", lost
+      assert_select "form[action='#{PATH}/connect'] h2", "Access lost. Connect again"
+      sign_in_as(tom)
+      get PATH
+      assert_select ".web-alert", 0
+    end
+  end
+
+  test "Google's answer with neither a code nor an error connects nothing, and says so" do
+    with_google_calendar do
+      sign_in_as(tom)
+      post "#{PATH}/connect"
+      get "/calendar/google/return", params: { state: Rack::Utils.parse_query(URI(response.location).query).fetch("state") }
+      follow_redirect!
+      assert_select ".web-notice", "Nothing was connected. You can connect any time."
+      assert_empty tom.calendar_connections
+    end
+  end
+
+  test "the page that opens the phone app again says whether there is a step left" do
+    get "/calendar/google/phone", params: { finish_code: "abc" }
+    assert_select ".web-head", /One more step.*finish connecting Google Calendar\./m
+    get "/calendar/google/phone", params: { calendar: "cancelled" }
+    assert_select ".web-head", /Google Calendar isn't connected.*see why and try again\./m
+  end
 end

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../home/large_text_test.dart' show testAt;
 import '../links/links_test.dart' show FakeSharing;
 import '../students/students_screen_test.dart' show loadAppFonts;
@@ -256,6 +257,8 @@ void main() {
       // Every button is off while it is on its way.
       expect(t.widget<OutlinedButton>(_buyTen).onPressed, isNull);
       expect(t.widget<OutlinedButton>(_buyFive).onPressed, isNull);
+      // Only the one picked shows the wait.
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await t.tap(_buyTen, warnIfMissed: false);
       answer.complete();
       await t.pumpAndSettle();
@@ -280,6 +283,77 @@ void main() {
       expect(app.requestsTo('GET', _link), isEmpty);
     });
 
+    testPhone('refused, a package can be picked again, and what was refused '
+        'is not said any more', (t) async {
+      var refuse = true;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && refuse
+              ? errorReply(429, 'slow_down')
+              : null,
+        ),
+      );
+      final said = find.text('test message for slow_down');
+      await _tap(t, _buyTen);
+      expect(said, findsOneWidget);
+      refuse = false;
+      await _tap(t, _buyTen);
+      expect(app.requestsTo('POST', _pickTen), hasLength(2));
+      expect(_at(app), Routes.studentPackageLink(_code));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(said, findsNothing);
+
+      refuse = true;
+      await _tap(t, _buyTen);
+      expect(said, findsOneWidget);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 400));
+      await t.pumpAndSettle();
+      expect(said, findsNothing);
+    });
+
+    testPhone('left before the answer, no package opens over the next page', (
+      t,
+    ) async {
+      final app = await _open(t, _app());
+      await answeredAfter(
+        t,
+        app,
+        _buyTen,
+        () => goTo(t, app, Routes.studentAccount),
+      );
+      expect(app.requestsTo('POST', _pickTen), hasLength(1));
+      expect(_at(app), Routes.studentAccount);
+
+      // Nor when it lands while the page still slides away after Back.
+      unawaited(
+        app.container
+            .read(routerProvider)
+            .push(Routes.studentCoachPackages(_slug)),
+      );
+      await t.pumpAndSettle();
+      await answeredAfter(t, app, _buyTen, () async {
+        await t.tap(find.byTooltip('Back'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+      });
+      expect(app.requestsTo('POST', _pickTen), hasLength(2));
+      expect(_at(app), Routes.studentAccount);
+    });
+
+    testPhone("each package's name is a heading", (t) async {
+      final semantics = t.ensureSemantics();
+      await _open(t, _app());
+      for (final name in ['5 hours of tennis', '10 hours of tennis']) {
+        expect(
+          t.getSemantics(find.text(name)),
+          isSemantics(label: name, isHeader: true),
+        );
+      }
+      semantics.dispose();
+    });
+
     testPhone('nothing on offer: the API\'s line and the way back to booking', (
       t,
     ) async {
@@ -296,10 +370,17 @@ void main() {
       );
       expect(find.text(_none), findsOneWidget);
       expect(find.text('See package'), findsNothing);
-      await _tap(
-        t,
-        find.widgetWithText(FilledButton, 'Book a lesson with Daniel'),
+      final book = find.widgetWithText(
+        FilledButton,
+        'Book a lesson with Daniel',
       );
+      await _tap(t, book);
+      expect(_at(app), Routes.studentBook(_slug));
+
+      // Also from its own address, with nothing behind it.
+      app.container.read(routerProvider).go(Routes.studentCoachPackages(_slug));
+      await t.pumpAndSettle();
+      await _tap(t, book);
       expect(_at(app), Routes.studentBook(_slug));
     });
 

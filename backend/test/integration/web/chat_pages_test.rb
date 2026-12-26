@@ -551,4 +551,52 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(href="/chat/daniel-reyes")
     assert_includes response.body, "Message Daniel"
   end
+
+  # A browser counts a line break as one character against the box's 2,000 (maxlength) and sends it as two.
+  test "a message of 2,000 characters with line breaks, as the box lets her type it, is sent" do
+    typed = Array.new(20) { "x" * 99 }.join("\r\n")
+    assert_operator typed.gsub("\r\n", "\n").length, :<=, 2_000
+    travel_to(t("2026-12-12 08:45")) do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+      post "/chat/daniel-reyes/messages", params: { text: typed }
+      assert_redirected_to "/chat/daniel-reyes", css_select("#chat-error").text
+      post "/chat/daniel-reyes/report", params: { reason: Array.new(10) { "x" * 49 }.join("\r\n") }
+      assert_equal Chat::Report::NOTICE, flash[:chat_notice], flash[:chat_error]
+    end
+  end
+
+  test "a message that comes while someone reads earlier ones stays unread until the latest are open" do
+    conversation = Conversation.create!(coach_profile: coach, person: lisa)
+    31.times { |i| Chat::Post.new(conversation, sender: users(:daniel), as: "coach", text: "Note #{i + 1}.", now: t("2026-12-10 09:00") + i.minutes).call }
+    unread = -> { Chat::Unread.total_for_person(lisa) }
+    at_sample_time do
+      sign_in_as(:lisa)
+      assert_equal 31, unread.call
+      get PATH, params: { before: conversation.messages.order(:created_at).second.id }
+      assert_equal 31, unread.call
+      # The open page asks for the messages alone: they are on the screen, so they are read.
+      get "#{PATH}/messages"
+      assert_equal 0, unread.call
+    end
+  end
+
+  test "after she blocked Daniel the menu has no Block any more, and still has Report" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    at_sample_time do
+      sign_in_as(:lisa)
+      post "#{PATH}/block"
+      follow_redirect!
+    end
+    assert_select "#chat-menu form[action='#{PATH}/report']", 1
+    assert_select "#chat-menu form[action='#{PATH}/block']", 0
+  end
+
+  test "someone with a lesson with Daniel has his WhatsApp before the first message" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+    end
+    assert_nil chat
+    assert_select "a[href^='https://wa.me/6591230001']", "Send a photo or video on WhatsApp"
+  end
 end

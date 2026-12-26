@@ -25,7 +25,7 @@ class AdminKeepTypedTest < ActionDispatch::IntegrationTest
     }.each do |form, typed|
       post form, params: typed
       follow_redirect!
-      assert_select "[data-refused]", 1, form
+      assert_equal "#{form} ", css_select("[data-refused]").sole["data-form"], "the page puts it beside this form"
       assert_select "form[action='#{form}']", { minimum: 1 }, form
     end
 

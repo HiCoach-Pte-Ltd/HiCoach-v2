@@ -8,6 +8,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/notices/notices.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart' show slow;
+import '../links/links_test.dart' show FakeSharing;
 
 // The bell on Home and the list of notices (slice 8, piece 12). Every word
 // is the server's (docs/api/examples/notifications.json); the phone is
@@ -60,6 +63,7 @@ TestApp _app({
   int left = 2,
   bool readFails = false,
   Map<String, dynamic>? home,
+  FakeSharing? sharing,
 }) => TestApp(
   token: 'tok',
   web: web,
@@ -67,6 +71,7 @@ TestApp _app({
   fullScreenAsked: InMemoryTokenStore()..write('asked'),
   overrides: [
     pushPhoneProvider.overrideWithValue(phone ?? FakePushPhone(asked: true)),
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
   ],
   reply: (o) => switch ((o.method, o.path)) {
     ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson(sides: sides)}),
@@ -409,6 +414,80 @@ void main() {
       expect(find.text('Show more'), findsNothing);
     });
 
+    testPhone('Show more pressed twice asks once, and the bell takes the '
+        'number that comes with the page', (t) async {
+      final app = _app(
+        list: (page) => page == '2'
+            ? jsonReply(200, {
+                'notifications': <Object?>[],
+                'next_page': null,
+                'unread': 5,
+              })
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      final asked = app.requestsTo('GET', _list).length;
+      final answer = slow(app);
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      await t.tap(find.text('Show more'), warnIfMissed: false);
+      await t.pump();
+      answer();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _list), hasLength(asked + 1));
+      expect(app.container.read(unreadNoticesProvider), 5);
+    });
+
+    testPhone('Show more is still there after a row was opened', (t) async {
+      final app = _app(
+        list: (_) => jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Show more'), findsOneWidget);
+    });
+
+    // The urgent notices open a page of hicoach.app.
+    for (final (address, screens) in [
+      (
+        'https://hicoach.app/home/lessons/$_studentLesson',
+        [Routes.studentLesson(_studentLesson)],
+      ),
+      (
+        'https://hicoach.app/account/card?return_to=/g/K7QM4-XP2RD',
+        [Routes.studentCard, Routes.studentClassLink('K7QM4-XP2RD')],
+      ),
+      // Not in the app: the browser, over the list.
+      ('https://hicoach.app/account/pay/month/$_studentLesson', <String>[]),
+    ]) {
+      testPhone('Back after a row with $address returns to the list', (
+        t,
+      ) async {
+        final notices = _notices();
+        (notices['notifications'] as List).last['address'] = address;
+        final sharing = FakeSharing();
+        final app = _app(
+          sides: const ['student'],
+          list: (_) => jsonReply(200, notices),
+          sharing: sharing,
+        );
+        await _openList(t, app);
+        await t.tap(_row('student-row'));
+        await t.pumpAndSettle();
+        for (final screen in screens) {
+          expect(_at(app), screen);
+          app.container.read(routerProvider).pop();
+          await t.pumpAndSettle();
+        }
+        expect(_at(app), Routes.studentNotices);
+        expect(sharing.opened, [if (screens.isEmpty) Uri.parse(address)]);
+      });
+    }
+
     testPhone('Show more that fails says why, and can be pressed again', (
       t,
     ) async {
@@ -727,6 +806,124 @@ void main() {
       expect(_at(app), Routes.studentLesson(_studentLesson));
       expect(app.requestsTo('POST', '$_list/student-row/read'), hasLength(1));
     });
+
+    testPhone('a number asked for before a row was read is asked for again', (
+      t,
+    ) async {
+      final app = _app();
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final reply = app.adapter.reply;
+      final late = Completer<void>();
+      app.adapter.reply = (o) async {
+        if (o.method != 'GET' || o.path != _unread) return reply(o);
+        if (late.isCompleted) return jsonReply(200, {'unread': 2});
+        await late.future;
+        return jsonReply(200, {'unread': 3});
+      };
+      unawaited(app.container.read(unreadNoticesProvider.notifier).refresh());
+      await t.pump();
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+      late.complete();
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+    });
+
+    testPhone('a next page asked for before a row was read does not put its '
+        'number back', (t) async {
+      final app = _app(
+        list: (page) => page == '2'
+            ? _older()
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final reply = app.adapter.reply;
+      final late = Completer<void>();
+      app.adapter.reply = (o) async {
+        if (o.queryParameters['page'] == '2') await late.future;
+        return reply(o);
+      };
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+      late.complete();
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+    });
+
+    testPhone('a list asked for while a row is being marked read does not show '
+        'it unread again', (t) async {
+      final app = _app();
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final reply = app.adapter.reply;
+      final marked = Completer<void>();
+      final listed = Completer<void>();
+      var asked = 0;
+      app.adapter.reply = (o) async {
+        if (o.path == '$_list/$id/read') await marked.future;
+        if (o.method != 'GET' || o.path != _list) return reply(o);
+        if (asked++ == 0) {
+          await listed.future;
+          return jsonReply(200, _notices());
+        }
+        final now = _notices();
+        (now['notifications'] as List)[1]['read'] = true;
+        return jsonReply(200, {...now, 'unread': 2});
+      };
+      await t.tap(_row(id));
+      await t.pump();
+      app.container.invalidate(noticesProvider);
+      await t.pump();
+      marked.complete();
+      await t.pumpAndSettle();
+      listed.complete();
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.descendant(of: _row(id), matching: _dots), findsNothing);
+      expect(app.container.read(unreadNoticesProvider), 2);
+    });
+
+    testPhone(
+      'a list asked for before a row was read does not show it unread again',
+      (t) async {
+        final app = _app();
+        await _openList(t, app);
+        final id = (_notices()['notifications'] as List)[1]['id'] as String;
+        final reply = app.adapter.reply;
+        var asked = 0;
+        final late = Completer<void>();
+        app.adapter.reply = (o) async {
+          if (o.method != 'GET' || o.path != _list) return reply(o);
+          if (asked++ == 0) {
+            await late.future;
+            return jsonReply(200, _notices());
+          }
+          final now = _notices();
+          (now['notifications'] as List)[1]['read'] = true;
+          return jsonReply(200, {...now, 'unread': 2});
+        };
+        app.container.invalidate(noticesProvider);
+        await t.pump();
+        await t.tap(_row(id));
+        await t.pumpAndSettle();
+        late.complete();
+        await t.pumpAndSettle();
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+        expect(find.descendant(of: _row(id), matching: _dots), findsNothing);
+        expect(app.container.read(unreadNoticesProvider), 2);
+      },
+    );
 
     testPhone('works in the browser, which has no push', (t) async {
       final app = _app(web: true);

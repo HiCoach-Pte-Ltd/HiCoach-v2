@@ -3,17 +3,19 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
 import 'package:image/image.dart' as img;
-import 'package:material_ui/material_ui.dart' show Size, SizedBox;
+import 'package:material_ui/material_ui.dart' show Size, SizedBox, TextButton;
 
 import '../../features/lesson/lesson_support.dart' show example;
 import '../../support/coach_screens.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart' show slow;
 
 // Android closes HiCoach while Daniel picks a photo in the phone's picker, and
 // hands the photo over when HiCoach asks after it opens again. It is offered
@@ -23,13 +25,21 @@ import '../../support/parse_example.dart';
 /// The phone's picker. While [closes] no pick comes back: the app was closed
 /// under it. [kept] is what Android then holds, which it hands over once.
 class PhonePicker implements MediaPicker {
-  PhonePicker({this.closes = false, this.kept});
+  PhonePicker({this.closes = false, this.kept, this.pdf, this.broken = false});
 
   final bool closes;
   LostPick? kept;
-  int handedOver = 0;
+  final PickedPdf? pdf;
 
-  Future<T?> _pick<T>() => closes ? Completer<T?>().future : Future.value();
+  /// Android can't say what it held.
+  final bool broken;
+  int handedOver = 0;
+  int opened = 0;
+
+  Future<T?> _pick<T>([T? picked]) {
+    opened++;
+    return closes ? Completer<T?>().future : Future.value(picked);
+  }
 
   @override
   Future<PickedPhoto?> pickPhoto() => _pick();
@@ -38,11 +48,12 @@ class PhonePicker implements MediaPicker {
   @override
   Future<PickedPhoto?> pickEvidencePhoto() => _pick();
   @override
-  Future<PickedPdf?> pickPdf() => _pick();
+  Future<PickedPdf?> pickPdf() => _pick(pdf);
 
   @override
   Future<LostPick?> lost() async {
     handedOver++;
+    if (broken) throw PlatformException(code: 'no_activity');
     final now = kept;
     kept = null;
     return now;
@@ -72,8 +83,9 @@ const _bucket = 'https://storage.googleapis.com/';
 
 final _lesson = (example('coach_lesson')['lesson'] as Map)['id'] as String;
 
-/// A lesson Daniel can report a problem with, whatever its id.
-Map<String, dynamic> _reportable(String id) => example('coach_lesson')
+/// A lesson Daniel can report a problem with, whatever its id, with room for
+/// [left] files.
+Map<String, dynamic> _reportable(String id, int left) => example('coach_lesson')
   ..['lesson']['id'] = id
   ..['disagreement'] = null
   ..['disagree'] = {
@@ -85,7 +97,7 @@ Map<String, dynamic> _reportable(String id) => example('coach_lesson')
     'files': {
       'label': 'Add photos or PDFs',
       'line': 'Screenshots work too. Up to 5 files, 10 MB each.',
-      'left': 5,
+      'left': left,
       'max_bytes': 10485760,
     },
   };
@@ -99,6 +111,7 @@ Future<TestApp> _open(
   Duration later = Duration.zero,
   String login = 'u1',
   bool android = true,
+  int left = 5,
 }) async {
   final app = coachAppWith(
     (RequestOptions o) => switch ((o.method, o.path)) {
@@ -116,8 +129,14 @@ Future<TestApp> _open(
       ),
       ('GET', final p) when p.startsWith('/api/v1/coach/lessons/') => jsonReply(
         200,
-        _reportable(p.split('/').last),
+        _reportable(p.split('/').last, left),
       ),
+      ('POST', final p) when p.endsWith('/files') => jsonReply(201, {
+        'id': 'upload-1',
+        'upload_url': '${_bucket}1',
+        'headers': <String, String>{},
+        'expires_at': '2026-12-12T12:45:00+08:00',
+      }),
       _ => null,
     },
     android: android,
@@ -190,6 +209,104 @@ void main() {
     expect(find.text('Use photo'), findsOneWidget);
     // Nothing is sent before the crop is agreed to.
     expect(app.requestsTo('POST', '/api/v1/coach/media/uploads'), isEmpty);
+    // Used once: gone from the page, also when the crop is left.
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Change photo'), findsOneWidget);
+    expect(find.text(_stillPhoto), findsNothing);
+  });
+
+  for (final (what, button, other, kept) in [
+    ('photo', 'Change photo', 'Remove video', _photo),
+    ('video', 'Replace video', 'Remove photo', _video),
+  ]) {
+    testPhone('the $what for the profile waits while something else is sent, '
+        'and can be left out', (t) async {
+      final page = await _closedWhilePicking(t, Routes.setupPhoto, button);
+      final app = await _open(
+        t,
+        PhonePicker(kept: kept()),
+        Routes.setupPhoto,
+        kept: page,
+      );
+      final add = find.widgetWithText(TextButton, 'Add this $what');
+      expect(t.widget<TextButton>(add).onPressed, isNotNull);
+      await t.tap(find.text(other));
+      await t.pumpAndSettle();
+      final answer = slow(app);
+      await t.tap(find.text(other).last);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(t.widget<TextButton>(add).onPressed, isNull);
+      answer();
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave it out'));
+      await t.pumpAndSettle();
+      expect(add, findsNothing);
+    });
+  }
+
+  testPhone('the photo for a report is sent as it is, once, with no second '
+      'pick', (t) async {
+    final kept = await _closedWhilePicking(t, report, 'Add a photo');
+    final picker = PhonePicker(kept: _photo());
+    final app = await _open(t, picker, report, kept: kept);
+    bool sent() => app.adapter.requests.any((o) => o.path.endsWith('/files'));
+    await t.runAsync(() async {
+      await t.tap(find.text('Add this photo'));
+      for (var i = 0; i < 400 && !sent(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await t.pump();
+      }
+    });
+    await t.pumpAndSettle();
+    expect(sent(), isTrue);
+    expect(picker.opened, 0);
+    expect(find.text('Photo 1'), findsOneWidget);
+    expect(find.text(_stillPhoto), findsNothing);
+  });
+
+  testPhone('the photo for a report waits while a PDF is sent, and goes when '
+      'there is no room for it', (t) async {
+    final kept = await _closedWhilePicking(t, report, 'Add a photo');
+    final app = await _open(
+      t,
+      PhonePicker(
+        kept: _photo(),
+        pdf: PickedPdf(
+          name: 'court.pdf',
+          byteSize: 8,
+          read: () async => utf8.encode('%PDF-1.7'),
+        ),
+      ),
+      report,
+      kept: kept,
+      left: 1,
+    );
+    final answer = slow(app);
+    await t.tap(find.text('Add a PDF'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(
+      t
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Add this photo'))
+          .onPressed,
+      isNull,
+    );
+    answer();
+    await t.pumpAndSettle();
+    expect(find.text('court.pdf'), findsOneWidget);
+    expect(find.text(_stillPhoto), findsNothing);
+  });
+
+  testPhone('Android failing to say what it held does not stop the next pick', (
+    t,
+  ) async {
+    final picker = PhonePicker(broken: true);
+    await _open(t, picker, report);
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    expect(picker.opened, 1);
   });
 
   testPhone('the showcase video is offered under the video, and is sent', (
@@ -259,6 +376,10 @@ void main() {
     testPhone(
       'more than 10 minutes later',
       (t) => gone(t, on: report, later: const Duration(minutes: 11)),
+    );
+    testPhone(
+      'when the clock was set back since',
+      (t) => gone(t, on: report, later: const Duration(minutes: -1)),
     );
     testPhone('to another login', (t) => gone(t, on: report, login: 'u2'));
     testPhone(

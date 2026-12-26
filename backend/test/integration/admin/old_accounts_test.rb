@@ -59,6 +59,8 @@ class AdminOldAccountsTest < ActionDispatch::IntegrationTest
     student.follow_redirect!
     student.assert_select "#code-error", /not right/
     assert_emails(1) { perform_enqueued_jobs { student.post "/account/earlier/code" } }
+    student.follow_redirect!
+    student.assert_select ".web-notice", "A new code is on its way. Only the newest code works."
     student.post "/account/earlier", params: { code: ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/] }
     student.follow_redirect!
     student.assert_select ".web-notice", /That's the right code.*emails you at lisa.new@example.sg/

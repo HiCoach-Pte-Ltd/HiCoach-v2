@@ -505,6 +505,28 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a first booking whose payment the bank approves on the way: the page after it still says it was sent, and offers the calendar" do
+    give_card(sarah)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    RecurringSeries.where(payer: sarah).destroy_all # the one she asked for in the fixtures
+    with_google_calendar do
+      with_payments do |fake|
+        fake.needs_action = true
+        at_sample_time do
+          sign_in_sarah
+          post "/daniel-reyes/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+          follow_redirect!
+          back = css_select("#pay-start").sole["data-return"]
+          approve_on(fake, Lesson.find_by!(payer: sarah))
+          get back
+          assert_select "main", text: /S\$80 is held on your card, not taken/
+          assert_select ".web-sent"
+          assert_select "#calendar-offer", Student::CalendarPage::OFFER_TITLE
+        end
+      end
+    end
+  end
+
   test "Home says by when a booked lesson's payment, or a class place's, must be approved, to its payer only and with payments on" do
     give_card(sarah)
     lesson = sarahs_lesson
@@ -604,6 +626,25 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-facts .web-fact", text: /Amount\s*S\$80/
     assert_select ".web-box button#pay-start", text: "Approve with your bank", count: 1
     assert_select ".web-box a.web-keep", text: "Not now"
+  end
+
+  test "after the approval the page goes where the person came from, else to the lesson, or to Your card for one that is owed" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    goes_to = lambda do |from|
+      get pay_path(lesson), params: { return_to: from }.compact
+      assert_select ".web-box a.web-keep[href=?]", css_select("#pay-start").sole["data-return"], text: "Not now"
+      css_select("#pay-start").sole["data-return"]
+    end
+    with_payments do
+      at_sample_time do
+        sign_in_sarah
+        assert_equal [ "/home", "/home/lessons/#{lesson.id}", "/home/lessons/#{lesson.id}" ], [ "/home", nil, "https://elsewhere.example/" ].map(&goes_to)
+        lesson.update!(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+        UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+        assert_equal "/account/card", goes_to.call(nil)
+      end
+    end
   end
 
   test "signed out there is no way back and no coach, only the sign-in box" do

@@ -36,6 +36,12 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert_equal 1, StaffMember.active.count
   end
 
+  test "of those removed, the last one stands first" do
+    %w[lee kim].each_with_index { |name, i| StaffMember.create!(email: "#{name}@hicoach.app", removed_at: t("2026-12-10 10:00") + i.days, removed_by: @sam) }
+    get "/admin/staff"
+    assert_equal %w[kim@hicoach.app lee@hicoach.app], css_select("td").map(&:text).grep(/\A(kim|lee)@/)
+  end
+
   test "removing someone keeps their row and records who removed them; they can be added again" do
     lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam)
     travel_to(t("2026-12-12 10:00")) { delete "/admin/staff/#{lee.id}" }

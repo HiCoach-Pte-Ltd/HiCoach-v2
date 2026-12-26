@@ -55,13 +55,26 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", admin_lesson_path(old)
     assert_select "h2", "Lessons on 3 Mar 2026"
     assert_select "input[name=day][value='2026-03-03']"
+    earlier = create_confirmed(learner: :priya, starts_at: t("2026-03-03 08:00"), ends_at: t("2026-03-03 09:00"), status: "completed")
     get admin_lessons_path(day: "2026-03-03")
-    assert_select "a[href=?]", admin_lesson_path(old)
+    assert_equal [ earlier, old ].map { admin_lesson_path(_1) }, css_select("[aria-label=Lessons] tbody td:nth-child(2) a").map { _1["href"] }, "in the order of the day"
     get admin_lessons_path(q: "Lisa", day: "2026-03-03")
     assert_select ".admin-empty", "No lesson or class matches “Lisa” on 3 Mar 2026."
     [ "yesterday", "9" * 200 ].each do |typed|
       get admin_lessons_path(day: typed)
       assert_response :ok
+    end
+  end
+
+  test "a student who waits for a place in a class finds it, as one who has a place does" do
+    klass = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-18 08:00"), ends_at: t("2026-12-18 09:00"),
+                               capacity: 2, min_students: 1, status: "open", location_name: "Kallang Tennis Centre")
+    klass.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    GroupClassWait.create!(group_class: klass, learner: learners(:marcus), payer: users(:marcus), status: "waiting")
+    sign_in_staff
+    { "Chloe" => 1, "Marcus" => 1, "Priya" => 0 }.each do |name, found|
+      get admin_lessons_path(q: name)
+      assert_select "a[href=?]", admin_group_class_path(klass), found, name
     end
   end
 
@@ -161,7 +174,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "money goes back from a lesson's page once the 48 hours are over, by staff who approve payouts" do
-    with_payments do
+    with_payments do |fake|
       lesson = money_lesson
       CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
                           amount_cents: 8000, charged_cents: 8000, intent_id: "int_late", settled_at: t("2026-12-10 11:05"))
@@ -181,6 +194,13 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
       sign_in_approver
       get admin_lesson_path(lesson)
       assert_select "#give-back option", text: "1 h (all of it): S$80 to Lisa's card"
+      # The question starts with the choice that was picked, so with its amount.
+      assert_equal "{minutes}? HiCoach pays it, it is final, and both sides are told.", css_select("#give-back form").sole["data-ask"]
+      fake.down = true
+      post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
+      assert_equal "Airwallex can't be reached just now, so nothing is given back yet. Try again in a few minutes.", flash[:alert]
+      assert_equal 0, CardRefund.count
+      fake.down = false
       post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
       follow_redirect!
       text = CGI.unescapeHTML(response.body)

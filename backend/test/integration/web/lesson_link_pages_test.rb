@@ -288,6 +288,34 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "what was typed on the link is still there once the bank has approved the payment" do
+    give_card(users(:lisa))
+    params = ActionController::Parameters.new(
+      student: { new: true, for_child: true }, starts_at: "2026-12-16T10:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
+    typed = { learner_name: "Benjamin Moh", birth_year: "2016", location_name: "Condo court, East Coast", location_detail: "Court 3" }
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in_lisa
+        post "#{path}/confirm", params: typed
+        follow_redirect!
+        assert_includes response.body, "Your bank wants you to approve this payment."
+        pay_path = "/account/pay/#{@link.first_lesson.id}"
+        post "#{pay_path}/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        fake.approve(intent)
+        post pay_path, params: { intent_id: intent }, as: :json
+        get path
+      end
+    end
+    assert_select "form[action='#{path}/confirm'] button", "Accept"
+    boxes = typed.keys.to_h { |name| [ name, css_select("#link-confirm [name=#{name}]").sole.then { _1.name == "select" ? _1.at_css("option[selected]")&.[]("value").to_s : _1["value"].to_s } ] }
+    assert_equal typed, boxes
+  end
+
   test "when Airwallex can't be reached nothing is confirmed" do
     give_card(users(:lisa))
     with_payments do |fake|

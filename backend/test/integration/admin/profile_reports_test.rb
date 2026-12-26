@@ -40,6 +40,13 @@ class AdminProfileReportsTest < ActionDispatch::IntegrationTest
     get "/admin/profile_reports", params: { view: "dealt_with" }
     assert_equal 1, rows.size
     assert_includes rows.first, "Dealt with by #{@sam.name}"
+
+    travel 1.hour
+    # Pressed on another list, staff stay on it. The one dealt with last stands first.
+    post "/admin/profile_reports/#{newer.id}/dealt_with", headers: { "Referer" => "http://www.example.com/admin/profile_reports?view=dealt_with" }
+    assert_redirected_to "/admin/profile_reports?view=dealt_with"
+    follow_redirect!
+    assert_equal [ "Wrong price", "Not his photo" ], rows.map { _1[/Wrong price|Not his photo/] }
   end
 
   test "someone on the staff list who sent a report is named with no link, as they have no page" do

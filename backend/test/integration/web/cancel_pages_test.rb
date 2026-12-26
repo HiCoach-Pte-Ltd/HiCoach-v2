@@ -196,6 +196,21 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a word HiCoach doesn't allow in the note: nothing is cancelled, and the same page has the note to change" do
+    words, ENV["BLOCKED_WORDS"] = ENV["BLOCKED_WORDS"], "rascal"
+    at_sample_time do
+      sign_in_as_lisa
+      post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "all_later", note: "Off to camp, you rascal." }
+      follow_redirect!
+      assert_select ".web-error[role=alert]", /rascal/
+      assert_select "h1", "Cancel every lesson from Sat 19 Dec?"
+      assert_select "textarea[name=note]", "Off to camp, you rascal."
+      assert_equal "confirmed", dec_19.reload.status
+    end
+  ensure
+    ENV["BLOCKED_WORDS"] = words
+  end
+
   test "a late cancel takes from the card what the page said, once, however often Cancel is pressed" do
     lisa = users(:lisa)
     give_card(lisa)

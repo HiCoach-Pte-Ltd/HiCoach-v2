@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/format/sg_format.dart';
 
@@ -53,6 +55,31 @@ void main() {
       expect(SgFormat.time(SgFormat.toSingapore(d)), '9:00 am');
       expect(SgFormat.day(SgFormat.toSingapore(d)), 'Sat 12 Dec');
     }
+  });
+
+  // The tests run in UTC, where a phone's own time and UTC are the same, so a
+  // screen that used the phone's would pass them.
+  test("only what is about the phone itself uses the phone's time zone", () {
+    final own = RegExp(
+      r'\.toLocal\(|\bDateTime\(|DateTime\.now\b|timeZoneOffset|TimeOfDay',
+    );
+    final found = <String, int>{};
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final uses = [
+        for (final line in file.readAsLinesSync())
+          if (!line.trimLeft().startsWith('//')) ...own.allMatches(line),
+      ];
+      if (uses.isNotEmpty) found[file.path] = uses.length;
+    }
+    expect(found, {
+      // The clock itself, and how far the phone is from Singapore.
+      'lib/app/providers.dart': 3,
+      // The number an alarm's notice has on the phone.
+      'lib/core/push/firebase_push_phone.dart': 1,
+      // An all-day event is on the days the phone's calendar shows.
+      'lib/core/calendar/phone_calendar.dart': 2,
+    }, reason: 'Every time is Singapore time: use SgFormat or DateTime.utc.');
   });
 
   test("a past day of an earlier year says its year, by Singapore's clock", () {

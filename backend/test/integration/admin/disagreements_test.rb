@@ -237,8 +237,10 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_includes CGI.unescapeHTML(response.body), "S$80 came off Daniel's wallet for this lesson. Type that much or less."
     assert_select "details[open] input[name=amount][value='90']"
+    assert_select "details[open] textarea[name=reason]", "Half was meant."
 
     post path, params: { amount: "40", reason: "Half was meant." }
+    assert_redirected_to admin_disagreements_path(anchor: "decided")
     follow_redirect!
     text = CGI.unescapeHTML(response.body)
     [ "HiCoach paid S$40 into Daniel Reyes's wallet.", "HiCoach paid S$40 to the coach, because too much went back:", "Half was meant." ].each { assert_includes text, _1 }
@@ -485,6 +487,10 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_includes CGI.unescapeHTML(response.body), "S$10 is being sent back to the card again."
     assert_equal "starting", left.card_refund.reload.status
+    # Pressed again on an older page: they stay on the list it was pressed on, and read why not.
+    post refund_again_admin_left_over_payment_path(left)
+    assert_redirected_to admin_disagreements_path
+    assert_equal "That refund isn't waiting to be sent again.", flash[:alert]
     # Staff can't also mark it as settled by hand.
     post settle_admin_left_over_payment_path(left)
     assert_equal "Lisa Moh's S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
@@ -722,6 +728,53 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal 4000, CardRefund.sole.amount_cents
   end
 
+  test "two are open: the one that waits longest stands first, and what was refused for one isn't in the other" do
+    sign_in_approver
+    disagreement
+    travel_to t("2026-12-12 12:10")
+    earlier = Disagreements::Write.new(lessons(:marcus_today), user: users(:marcus), side: "student", text: "Daniel left early.", now: Time.current).call
+    travel_to t("2026-12-12 13:00")
+    sign_in_approver
+    page
+    forms = [ earlier, disagreement ].map { decide_admin_disagreement_path(_1) }
+    assert_equal forms, css_select("form[action$='/decide']").map { _1["action"] }
+
+    post forms.last, params: { choice: "unchanged", decision: " Both photos show 11:30. " * 200 }
+    assert_response :unprocessable_entity
+    assert_equal [ "", "Both photos show 11:30." ], css_select("form[action$='/decide'] textarea").map { _1.text.strip.first(23) }
+    assert_equal [ [], [ "unchanged" ] ], forms.map { |form| css_select("form[action='#{form}'] option[selected]").map { _1["value"] } }
+  end
+
+  # Presses a button of the form about a refund settled by hand, as the browser does: the button's own address, and every box.
+  def press_settled(button, **typed)
+    form = css_select("form[action$='/by_hand']").sole
+    boxes = form.css("input, textarea").to_h { [ _1["name"], _1["value"].to_s ] }
+    post form.css("button").find { _1.text.start_with?(button) }["formaction"], params: boxes.merge(typed.stringify_keys)
+    follow_redirect!
+    css_select("[data-said]").sole.text
+  end
+
+  test "a refund settled by hand: each button says who paid, a wrong amount marks nothing, and news from the bank is read first" do
+    lesson.update!(status: "completed")
+    disagreement.update!(outcome: "refunded", decision: "Both photos show 11:30.", decided_by: users(:priya), decided_at: Time.current, refunded_cents: 4050, refunded_minutes: 30)
+    payment = lesson.card_payments.create!(payer: users(:lisa), payment_card: give_card(users(:lisa)), intent_id: "int_1", amount_cents: 8000, charged_cents: 8000,
+                                           status: "charged", settled_at: Time.current)
+    refund = payment.card_refunds.create!(amount_cents: 4050, status: "failed", failure_reason: "The card is closed.", airwallex_id: "rfd_1")
+    sign_in_approver
+    with_payments do
+      page
+      assert_equal "The bank gave nothing of this payment back, so its money can't cover any of this. Nothing was marked.", press_settled("No", note: "Looked at Airwallex")
+      assert_equal "Write how much HiCoach paid in S$, like 84.05. Nothing was marked.", press_settled("Yes", note: "PayNow", paid: "40,50")
+
+      CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "LOST", amount_cents: 6000, opened_at: Time.current)
+      assert_equal "What this page says about the S$40.50 has changed since you opened it, so nothing was marked. Read it again below.",
+                   press_settled("Yes", note: "PayNow", paid: "40.50")
+      assert_not refund.reload.settled_by_hand?
+      assert_equal "S$40.50 is marked as settled by hand. It won't be sent from here.", press_settled("Yes", note: "PayNow", paid: "40.5")
+      assert_equal 4050, refund.reload.hicoach_paid_cents
+    end
+  end
+
   test "when Airwallex can't be reached, the choice and what was written stay on that disagreement" do
     sign_in_approver
     disagreement
@@ -742,5 +795,53 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_includes CGI.unescapeHTML(response.body), "Only staff named to approve payouts can decide"
     assert_not disagreement.reload.decided?
+  end
+
+  def decide_refused
+    travel_to t("2026-12-12 12:30")
+    sign_in_approver
+    @it = Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", now: Time.current).call
+    @decide = decide_admin_disagreement_path(@it)
+    post @decide, params: { choice: "unchanged", decision: " " }
+    assert_response :unprocessable_entity
+  end
+
+  test "signed out on a page that refused a decision, the page opens again after signing in" do
+    decide_refused
+    delete "/admin/sign_in"
+    post @decide, params: { choice: "unchanged", decision: "Both photos show 12:00." }, headers: { "Referer" => "http://www.example.com#{@decide}" }
+    sign_in_approver
+    get response.parsed_body["open"]
+    follow_redirect!
+    assert_select "[data-refused]", /nothing was sent/
+    assert_select "form[action='#{@decide}']", 1
+  end
+
+  test "a press on something gone, from a page that refused a decision, leads back to the page" do
+    decide_refused
+    post "/admin/disagreements/months/#{SecureRandom.uuid}/refund_again", headers: { "Referer" => "http://www.example.com#{@decide}" }
+    2.times { follow_redirect! }
+    assert_select "[data-refused]", Admin::BaseController::GONE
+    assert_select "form[action='#{@decide}']", 1
+  end
+
+  test "what was typed to make up for an old decision comes back when it is refused" do
+    travel_to t("2026-12-12 15:00")
+    sign_in_approver
+    old, newer = lessons(:chloe_today), lessons(:marcus_today)
+    [ [ old, users(:lisa), "12:00" ], [ newer, users(:marcus), "14:00" ] ].each do |lesson, who, at|
+      Disagreement.create!(lesson: lesson, side: "student", opened_by: who, opened_at: t("2026-12-12 11:50"), reason: "Left early.", outcome: "refunded", decision: "All of it.",
+                           refunded_minutes: 60, refunded_cents: 8000, decided_at: t("2026-12-12 #{at}"), decided_by: users(:priya))
+      CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 #{at}"))
+    end
+    stub_const(Admin::DisagreementsController, :DECIDED_SHOWN, 1) do
+      get admin_disagreements_path(decided: "all")
+      form = make_up_admin_disagreement_path(old.disagreement)
+      hidden = css_select("form[action='#{form}'] input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+      post form, params: { **hidden, amount: "90", reason: "Half was meant." }
+      assert_response :unprocessable_entity
+      assert_select "form[action='#{form}'] input[name=amount][value='90']", 1
+      assert_select "form[action='#{form}'] textarea", "Half was meant."
+    end
   end
 end

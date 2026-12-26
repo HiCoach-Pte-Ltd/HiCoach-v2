@@ -73,6 +73,10 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lisa Moh asked to move this lesson to Sun 20 Dec 2026, 11:00 am.",
                    "Lisa Moh asked to move the lesson on Sat 2 Jan 2027, 11:00 am to Sun 3 Jan 2027, 11:00 am. It closes only if you change this and later lessons." ], items
     assert_includes page, "A new place alone closes nothing."
+
+    RescheduleRequest.where(lesson: lesson).update_all(scope: "all_later")
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_select "section.admin-card li", text: /this lesson to Sun 20 Dec 2026, 11:00 am, with the later lessons\./
   end
 
   test "the form says a longer lesson can be lost when the card says no" do
@@ -127,9 +131,28 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "option[selected][value='90']"
     assert_select "input[name=reason][value='Agreed by phone']"
 
+    # A day no calendar has isn't left out in silence, with only the new length made.
+    at_sample_time { post admin_lesson_change_path(lesson), params: { date: "2026-12-32", time: "11:00", minutes: "90", reason: "Agreed" } }
+    assert_response :unprocessable_entity
+    said = css_select("[data-refused]").sole
+    assert_equal [ "Pick a day and a time.", "#{admin_lesson_change_path(lesson)} ", "date" ], [ said.text, said["data-form"], said["data-field"] ]
+    assert_equal t("2026-12-19 12:00"), lesson.reload.ends_at
+
     at_sample_time { post admin_lesson_change_path(lesson), params: { date: "2026-12-19", time: "11:00", minutes: "60", reason: "Agreed" } }
     assert_select ".admin-flash-error", text: "Change the day, time, length or place."
     assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
+  end
+
+  test "a refused form asked for again at its own address opens, with what the panel said" do
+    sign_in_staff
+    refused = "http://www.example.com#{admin_lesson_change_path(lesson)}"
+    post admin_lesson_change_path(lesson), params: { reason: " " }
+    assert_response :unprocessable_entity
+    post admin_lesson_change_path(SecureRandom.uuid), headers: { "Referer" => refused }
+    2.times { follow_redirect! }
+    assert_response :ok
+    assert_select "[data-refused]", Admin::BaseController::GONE
+    assert_select "form[action='#{admin_lesson_change_path(lesson)}']", 1
   end
 
   test "a refusal keeps the place that was picked, and a wrong or old pick is dropped" do
@@ -140,7 +163,8 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
       at_sample_time { post admin_lesson_change_path(lesson), params: typed.merge(place_ticket: ticket) }
       assert_select "#place-picked", text: "New place: Kallang Tennis Centre"
       assert_select "input[name=place_ticket][value='#{ticket}']"
-      assert_select "input[name=location_detail][value='Court 3']"
+      assert_select "label:not([hidden]) input[name=location_detail][value='Court 3']"
+      assert_select "input[name=place_session][value='typing-1']"
 
       at_sample_time { post admin_lesson_change_path(lesson), params: typed.merge(place_ticket: "made-up") }
       assert_response :unprocessable_entity

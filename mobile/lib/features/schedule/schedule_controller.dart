@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart' show readAfterLostAnswer;
 import '../../core/api/api_error.dart';
 import '../../core/app_in_view.dart';
 import '../../core/format/sg_format.dart';
@@ -189,7 +190,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       }
       return AnswerResult.refused(e);
     } on FormatException {
-      if (ref.mounted) ref.invalidateSelf();
+      if (ref.mounted) readAfterLostAnswer(ref.container);
       return const AnswerResult.failed(unreadableAnswer);
     }
   }
@@ -232,7 +233,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       }
       return AnswerResult.refused(e);
     } on FormatException {
-      if (ref.mounted) ref.invalidateSelf();
+      if (ref.mounted) readAfterLostAnswer(ref.container);
       return const AnswerResult.failed(unreadableAnswer);
     }
   }

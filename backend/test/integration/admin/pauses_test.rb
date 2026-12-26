@@ -25,7 +25,7 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_equal "HiCoach is open.", flash[:notice]
     assert_not Paused.on?
     get "/admin/pauses"
-    assert_select "tbody tr", 2
+    assert_equal [ "Wrong amounts", "The move" ], css_select("tbody tr").map { _1.text[/Wrong amounts|The move/] }, "the last time first"
     assert_select "tbody td", "Anything new, card holds and charges"
 
     delete "/admin/pauses/standing"
@@ -102,8 +102,9 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_select "[data-refused]", "Write why HiCoach is closed."
     assert_select "textarea[name=let_in]", "lisa@example.com"
 
-    post "/admin/pauses", params: { reason: "The move", let_in: "lisa" }
+    post "/admin/pauses", params: { reason: "The move", let_in: "lisa", cards_stopped: "1" }
     assert_select "[data-refused]", %("lisa" isn't an email address.)
+    assert_equal [ "cards_stopped" ], css_select("form.admin-stack-form [type=checkbox][checked]").map { _1["name"] }
     assert_not Pause.exists?
   end
 

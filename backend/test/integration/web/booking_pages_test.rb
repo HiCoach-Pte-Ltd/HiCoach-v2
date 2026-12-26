@@ -169,6 +169,15 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the time somebody couldn't have is still known after signing in, so times near it are suggested" do
+    at_sample_time do
+      get "#{PAGE}?#{{ length: 60, wanted: "2026-12-16T17:30:00+08:00" }.to_query}"
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: css_select("#sign-in input[name=return_to]").first["value"] }
+      follow_redirect!
+      assert suggested.to_a.first.to_s.start_with?("Wed 16 Dec, "), "times near the one that was gone: #{suggested.inspect}"
+    end
+  end
+
   # Joshua, 22 Dec 2026: "I clicked 30min but it took so long for the page to load". The page fetches the other
   # lengths' parts and puts them in place of its own, so they have to be what the page at that length has.
   def parts = css_select("[data-length-part]").to_h { [ _1["data-length-part"], _1.inner_html.squish ] }
@@ -1291,6 +1300,43 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       # Someone else's weekly request isn't there.
       get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
       assert_response :not_found
+    end
+  end
+
+  test "a weekly request Daniel accepted while its page was open can't be taken back, and the page says why" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T07:00:00+08:00" ], repeat: "1", learner_id: learners(:chloe).id }
+      series = RecurringSeries.find_by!(payer: lisa, status: "waiting_for_coach")
+      series.update!(status: "active")
+      post "/home/requests/#{series.id}/take_back"
+      follow_redirect!
+      assert_select ".web-error[role=alert]", Copy.refusal("not_waiting")
+      assert_equal "active", series.reload.status
+    end
+  end
+
+  test "money was taken for a request while its page was open: it isn't taken back until the page has said so" do
+    give_card(lisa)
+    lesson = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 08:00"))
+    page = "/home/lessons/#{lesson.id}"
+    shown = lambda do
+      get page
+      assert_select "form[action='#{page}/take_back'] input[name=shown]", 1
+      css_select("form[action='#{page}/take_back'] input[name=shown]").sole["value"]
+    end
+    at_sample_time do
+      sign_in_as_lisa
+      before = shown.call
+      CardPayment.create!(lesson: lesson, payer: lisa, payment_card: lisa.payment_cards.sole, amount_cents: 8000, charged_cents: 8000, status: "held",
+                          intent_id: "int_early", held_at: Time.current, taken_early_at: Time.current)
+      post "#{page}/take_back", params: { shown: before }
+      follow_redirect!
+      assert_select ".web-error[role=alert]", Copy.refusal("take_back_money_changed")
+      assert_equal "waiting_for_coach", lesson.reload.status
+
+      post "#{page}/take_back", params: { shown: shown.call }
+      assert_equal "cancelled", lesson.reload.status
     end
   end
 

@@ -18,6 +18,9 @@ class AdminRenewalSwitchesTest < ActionDispatch::IntegrationTest
     post PAGE, params: { reason: " " }
     assert_equal "Write what Airwallex agreed to, and when.", flash[:alert]
     assert_not RenewalSwitch.on?
+    long = "Their email. " * 100
+    post PAGE, params: { reason: long }
+    assert_equal long, css_select("textarea[name=reason]").sole.text
 
     post PAGE, params: { reason: " Their email of 4 Jan " }
     assert_equal "Automatic renewal is on.", flash[:notice]
@@ -35,6 +38,12 @@ class AdminRenewalSwitchesTest < ActionDispatch::IntegrationTest
     assert_select "tbody tr", 1
     delete "#{PAGE}/standing"
     assert_equal "Automatic renewal is off already.", flash[:alert]
+
+    travel 1.hour
+    post PAGE, params: { reason: "Their email of 6 Jan" }
+    delete "#{PAGE}/standing"
+    get PAGE
+    assert_equal [ "Their email of 6 Jan", "Their email of 4 Jan" ], css_select("tbody td:nth-child(3)").map(&:text), "the last time first"
   end
 
   test "staff who don't approve payouts read it and can't change it" do

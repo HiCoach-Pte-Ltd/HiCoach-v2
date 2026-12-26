@@ -190,12 +190,13 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
 
   test "dates that can't be a holiday go back to the list with the reason" do
     with_holiday do |holiday|
-      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-18" }
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-20", ends_on: "2026-12-18" }
       assert_redirected_to "#{PATH}#row-#{holiday.id}"
       follow_redirect!
       assert_includes response.body, "Pick a first and last day that are today or later, with the last day not before the first."
       # The holiday's row opens with the dates typed, and the reason under them.
       assert_select "#row-#{holiday.id} details.web-kid[open] #holiday-#{holiday.id}-ends[value='2026-12-18'][aria-describedby=holiday-#{holiday.id}-error]"
+      assert_select "#holiday-#{holiday.id}-starts[value='2026-12-20']"
       assert_select "#holiday-#{holiday.id}-error", /Pick a first and last day/
       post "#{PATH}/#{holiday.id}/change", params: { starts_on: "soon", ends_on: "9" * 200 }
       assert_redirected_to "#{PATH}#row-#{holiday.id}"
@@ -243,6 +244,96 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       StudentHolidays::Change.stub(:new, removed_first) { post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-20" } }
       assert_redirected_to PATH
       assert_equal "That holiday isn't on your list any more.", flash[:notice]
+    end
+  end
+
+  test "new dates that are refused at the last press, as another holiday was set meanwhile, are still in the row" do
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-20", ends_on: "2027-01-15" }
+      sent = css_select("form.web-sheet input[type=hidden]").reject { _1["name"] == "authenticity_token" }.map { [ _1["name"], _1["value"] ] }
+      StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: Date.new(2027, 1, 14), ends_on: Date.new(2027, 1, 14))
+      post "#{PATH}/#{holiday.id}/change", params: URI.encode_www_form(sent)
+      follow_redirect!
+      assert_select "#holiday-#{holiday.id}-error", "Chloe already has a holiday in those dates."
+      assert_equal %w[2026-12-20 2027-01-15], %w[starts ends].map { css_select("#holiday-#{holiday.id}-#{_1}").sole["value"] }
+    end
+  end
+
+  # A Wednesday class of Daniel's that Chloe is in every week from 16 Dec.
+  def weekly_class(starts_at: "2026-12-16T08:00:00+08:00", repeats: true)
+    CoachSport.find_or_create_by!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    params = { starts_at: starts_at, duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
+               title: "Beginners' clinic", repeats: repeats, rates: (1..4).map { { students: _1, hourly_rate_cents: 5000 } } }
+    GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: Time.current).call
+                        .tap { GroupClasses::Join.new(_1, lisa, now: Time.current, child_names: [ "Chloe" ]).call }
+  end
+
+  test "class places that come back are counted beside the lessons, and a class to join again is linked" do
+    at_sample_time do
+      weekly_class
+      one_off = weekly_class(starts_at: "2026-12-22T15:00:00+08:00", repeats: false)
+      sign_in_as_lisa
+      post PATH, params: { starts_on: "2026-12-19", ends_on: "2026-12-24" }
+      holiday = StudentHoliday.sole
+      get "#{PATH}/#{holiday.id}/remove"
+      assert_select "p", /Chloe's place in Beginners' clinic on Tue 22 Dec, 3:00 pm stays given up\. You can join the class again/
+      assert_select "p a[href='/g/#{one_off.shared_code}']", "Open the class"
+      # Removing looks as final as it is; changing the dates doesn't.
+      assert_select "form.web-sheet button.web-button-danger", "Remove holiday"
+
+      post "#{PATH}/#{holiday.id}/remove"
+      follow_redirect!
+      assert_select ".web-notice", "The holiday is removed. 1 weekly lesson and 1 class place are back on. Daniel has been told."
+    end
+  end
+
+  test "with only a class to join again, the page doesn't say that nothing changes" do
+    at_sample_time do
+      weekly_class(starts_at: "2026-12-22T15:00:00+08:00", repeats: false)
+      sign_in_as_lisa
+      post PATH, params: { starts_on: "2026-12-22", ends_on: "2026-12-22" }
+      get "#{PATH}/#{StudentHoliday.sole.id}/remove"
+    end
+    assert_select "p", /stays given up/
+    assert_select "p", { text: "Nothing changes for your lessons.", count: 0 }
+  end
+
+  test "a holiday that has started keeps its first day, and removing it says that the past days stay" do
+    with_holiday do |holiday|
+      get PATH
+      assert_select "#holiday-#{holiday.id}-starts:not([readonly])"
+      get "#{PATH}/#{holiday.id}/remove"
+      assert_not_includes response.body, "It has started"
+      travel_to t("2026-12-21 09:00")
+      sign_in_as_lisa
+      get PATH
+      assert_select "#holiday-#{holiday.id}-starts[readonly][value='2026-12-19']"
+      get "#{PATH}/#{holiday.id}/remove"
+      assert_select ".web-head-line", /It has started, so the days up to yesterday stay as holiday\./
+    end
+  end
+
+  test "a holiday that ended while its page was open: the list says so, though it isn't on it any more" do
+    with_holiday do |holiday|
+      travel_to t("2027-01-10 09:00")
+      sign_in_as_lisa
+      get "#{PATH}/#{holiday.id}/remove"
+      follow_redirect!
+      assert_select "#row-#{holiday.id}", 0
+      assert_select ".web-error", Copy.refusal("holiday_over")
+    end
+  end
+
+  test "a class place given up too late for free still costs, and the page says how much before she removes the holiday" do
+    at_sample_time do
+      with_payments do
+        give_card(lisa)
+        weekly_class(starts_at: "2026-12-12T15:00:00+08:00", repeats: false)
+        sign_in_as_lisa
+        post PATH, params: { starts_on: "2026-12-12", ends_on: "2026-12-12" }
+        get "#{PATH}/#{StudentHoliday.sole.id}/remove"
+        assert_select "p", /stays given up\. You still pay S\$50 for it\. You can join the class again/
+      end
     end
   end
 end
