@@ -30,7 +30,7 @@ module Web
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message
-      return redirect_to(lesson_path) unless [ "slot_not_offered", Shown::CODE ].include?(e.code)
+      return redirect_to(lesson_path) unless PICK_AGAIN.include?(e.code)
 
       # The picker again, with the note and the times that can still be had as they were.
       flash[:note] = text_param(:note).to_s.first(::Reschedules::Ask::NOTE_MAX_LENGTH).presence
@@ -59,6 +59,10 @@ module Web
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       not_yours("lesson") unless @lesson
     end
+
+    # What the person can put right on the picker itself.
+    PICK_AGAIN = [ "slot_not_offered", "too_many_times", "reason_needed", Shown::CODE ].freeze
+    private_constant :PICK_AGAIN
 
     # As many as the cookie the picks travel in has room for.
     KEPT_TIMES = 20
