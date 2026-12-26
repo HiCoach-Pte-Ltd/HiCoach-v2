@@ -23,7 +23,8 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
   def daniel = coach_profiles(:daniel)
   def approval = Payments::ClassApproval.new(GroupClassPlace.find(@place.id), sarah, now: Time.current)
   def payment = @place.card_payments.sole
-  def earnings = daniel.coach_earnings.where(group_class_place: @place).order(:created_at).pluck(:source, :amount_cents)
+  # The largest first: the clock stands still here, so what is saved one after the other can have the same created_at.
+  def earnings = daniel.coach_earnings.where(group_class_place: @place).order(amount_cents: :desc).pluck(:source, :amount_cents)
   def hear = Payments::Sync.new(payment, now: Time.current).call
   # A second student, who joined before payments were on.
   def chloe_comes = @class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
