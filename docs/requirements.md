@@ -3562,6 +3562,7 @@ Payments page (Decided, Joshua, P48; the details are Recommended: Claude's choic
 - Credit used is S$0 and says what paid for it: "1 credit used, from 10 hours of tennis bought on Tue 1 Dec". Credit given back is S$0 too.
 - So is credit nobody booked by its last day, on that day: "Tennis credit with Daniel", "2 credits expired unused, from 10 hours of tennis bought on Tue 1 Dec". Home and "Your packages" only stopped showing it. Credit a booked lesson holds isn't expired (Recommended: Claude's choice, 26 Dec 2026).
 - Each month has a total: what was paid less what came back. When not all of it was by card, a line says how much was by card, by PayNow and paid directly.
+  - Waits for Joshua (D69): with money for two people or more in the month, a line under the total says how much for each, "Ella S$150, Max S$320". A package is for nobody by itself, as its credit can go to any of them, so it is said after them: "Ella S$150, Max S$320, Packages S$360". The parts add up to the total. A refund comes off the person it was for, and credit isn't money and isn't counted. It isn't there with one person, nor with one person and a package.
 - Amounts are what was really charged and refunded, from the records, never worked out from a price. They follow the same rules as "Spent" on staff's page of the student.
 - What was paid in the old app isn't there, and the page says so to anyone it concerns.
 - It prints from hicoach.app, with the payer's name. The app says where to print it.
