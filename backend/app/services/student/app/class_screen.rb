@@ -123,7 +123,7 @@ module Student
       # learners the lines say this week only for, and one_week_class that week's class: the app sends both back, and shown and shown_card.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, shown: @page.shown, shown_card: @page.shown_card, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, shown: @page.shown_to_join, shown_card: @page.shown_card, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
           blocked: blocked(@page.card_button) }
       end
 

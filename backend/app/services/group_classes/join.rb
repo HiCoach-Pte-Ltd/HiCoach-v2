@@ -151,7 +151,7 @@ module GroupClasses
       wanted = wanted_learners.reject { there.include?(_1.id) }
       ids = wanted.map(&:id)
       # Nobody new since their payment started: the same press again, whose answer was lost.
-      check_shown("class_changed") if (ids - paying.pluck(:learner_id)).any?
+      check_shown("class_changed", :shown_to_join) if (ids - paying.pluck(:learner_id)).any?
       refuse_full(ids) unless room?(ids, behind_the_line: true)
 
       # Back for a week they had given up, of a month paid before monthly payments were taken out:
@@ -215,8 +215,8 @@ module GroupClasses
     def check_card = refuse("card_needed", "class_card_needed")
 
     # After those who have what they asked for already are left out: a press sent again reads its first answer.
-    def check_shown(sentence)
-      Shown.check!(@shown, Page.shown(@class, @now), Copy.refusal(sentence)) if @shown
+    def check_shown(sentence, of)
+      Shown.check!(@shown, Page.public_send(of, @class, @now), Copy.refusal(sentence)) if @shown
       Shown.check_card!(@shown_card, @user.usable_card(@now.in_time_zone.to_date)) if Payments.on? && card_pays?
     end
 

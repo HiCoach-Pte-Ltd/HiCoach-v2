@@ -30,7 +30,7 @@ module GroupClasses
         there = self.class.in_ids(@class) + WaitingList.waits(@class).pluck(:learner_id)
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
-        check_shown("class_wait_changed")
+        check_shown("class_wait_changed", :shown)
 
         fresh.each { GroupClassWait.create!(group_class: @class, learner: _1, payer: @user, way: @way) }
       end
