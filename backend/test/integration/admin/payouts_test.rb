@@ -441,6 +441,15 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal "requested", withdrawal.reload.status
         assert_no_enqueued_jobs
 
+        fake.balance = 139_955
+        assert_includes approve(count: 1, total_cents: 139_956), "Airwallex has S$1,399.55 and this comes to S$1,399.56. Nothing was sent"
+
+        less = "in Airwallex, less than the"
+        fake.balance = 139_956 + 50_000
+        assert_not_includes page, less
+        fake.balance -= 1
+        assert_includes page, "leaves S$499.99 #{less}"
+
         fake.balance = 139_956 + 20_000
         body = page
         assert_includes body, "leaves S$200 in Airwallex, less than the"
