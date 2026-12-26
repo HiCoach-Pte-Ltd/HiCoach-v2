@@ -153,7 +153,7 @@ that question before you press its button; Cancel does nothing.
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
 | Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back | Nothing to send: what came off the wallet took all of it. Payouts, under "Lately", says why the bank refused it. If that was the bank account, ask them to correct it in Settings before they withdraw again. |
-| Waits until HiCoach has checked your ID | Their first payout needs the ID check. Agree a short video call: see [section 11](#11-a-coach-wants-to-be-verified). |
+| Waits until HiCoach has checked your ID | Their first payout needs the ID check. They send a picture in the app, under Settings, "Send a picture of your ID". If they did, check it: see [section 11](#11-a-coach-wants-to-be-verified). |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
 | Paid on Sun 20 Dec | Ask the coach to look at the bank account named near the top of their page. If the money isn't there after a few days, give Joshua the "Airwallex's id" from Payouts. |
 
@@ -176,8 +176,9 @@ isn't paid for yet, and again when they are paid for it.
    "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
    Settings, "Bank account", and it goes with the next list.
    "Waits: ID not checked yet" means that this is the coach's first payout, and nobody has checked their ID. It isn't sent,
-   and isn't in the number beside Payouts. Write to the coach, agree a short video call and tick "ID" on their page
-   ([section 11](#11-a-coach-wants-to-be-verified)). It then goes with the next list. No pictures of the ID.
+   and the payout isn't counted beside Payouts. "Check the ID" opens the pictures the coach sent: do it now
+   ([section 11](#11-a-coach-wants-to-be-verified)), and it goes with this list. "No picture yet": write to the coach. They send it
+   in the app, under Settings, "Send a picture of your ID".
    "Waits: new bank account" means that the coach changed their account less than 3 full days before this Sunday. It isn't
    sent today, and goes with the list of the Sunday the row names: you don't have to do anything for that. It still counts in
    the number beside Payouts. If the coach says that they didn't change it, press "Hold back" with that as the reason, and
@@ -577,16 +578,29 @@ before that day, the unused hours of a paid package go back to the person's card
 - **Verified Coach:** you saw the ID and a coaching certificate.
 
 **A coach's first payout waits for the ID** (since 26 Dec 2026), also for a coach who was verified in the old app. The ID is enough
-for it: no certificate. Such a coach writes "I'd like to get my ID checked", and the call is the same.
+for it: no certificate.
+
+**The ID.** The coach sends a picture of the front and of the back in the app. **Payouts** lists them under "IDs to check".
+
+1. Open the coach there. The name on the card is the one on the page, and the face is the one in the profile photo.
+2. Press "ICA's website" and open "Enquiry on Validity of NRIC or Immigration Pass". Type what it asks for from the card, such as
+   the number and the date of issue. It should say that the card is valid. (Nobody has tried ICA's page for HiCoach yet.)
+3. Press "The ID is fine". Or write what is wrong and press "Ask again": the coach reads your words in the app, but gets no message, so
+   write to them too.
+
+Either button deletes the pictures. Don't save them, and **never write down the number, the date of birth or the address**. Not sure
+about a card, or ICA says that it isn't valid? Press nothing, and ask Joshua.
+
+**The certificate, for the Verified Coach mark:**
 
 Until they are verified, the app shows coaches "Get the Verified Coach mark" in their settings and beside "Paid upfront" on a
 package. It opens a WhatsApp chat with HiCoach's number, with the first message written: "Hi HiCoach, I'd like to get the
-Verified Coach mark. My name on HiCoach is Daniel Reyes." Agree a time for a short video call. The app asks them not to send
-pictures of their ID; say so again if they offer.
+Verified Coach mark. My name on HiCoach is Daniel Reyes." Agree a time for a short video call. The ID goes in the
+app, never on WhatsApp; say so again if they offer.
 
-1. Look at the documents on a call or in person, so that no copy is sent.
+1. Look at the certificate on a call or in person, so that no copy is sent.
 2. Open the coach's page and go to Badge. Tick what you saw. A certificate alone gives no badge.
-3. Write a short note: "Passport on a video call, STA certificate". **Never write the ID's number.**
+3. Write a short note: "STA certificate on a video call".
 4. Press "Save what you checked".
 
 **What they hear:** nothing. The mark shows on their page at once, so tell them. A Verified Coach can also sell
@@ -596,7 +610,7 @@ packages that are paid upfront.
 
 **Not settled, ask Joshua:** what to do with a copy of an ID that somebody sends you anyway (Q15), and whether coaches who
 were "verified" in the old app must be checked again. They keep the mark until he decides. Their first payout needs the ID all the
-same: tick "ID", and the mark stays.
+same, and the mark stays.
 
 ## 12. An account must be switched off
 

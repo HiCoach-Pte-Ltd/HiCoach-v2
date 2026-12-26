@@ -34,6 +34,9 @@ class FakePicker implements MediaPicker {
   Future<PickedPhoto?> pickEvidencePhoto() async => photo;
 
   @override
+  Future<PickedPhoto?> takePhoto() async => null;
+
+  @override
   Future<PickedPdf?> pickPdf() async => pdf;
 
   @override

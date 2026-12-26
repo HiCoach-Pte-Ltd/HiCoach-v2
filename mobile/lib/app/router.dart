@@ -74,6 +74,7 @@ import '../features/links/group_class_screen.dart';
 import '../features/links/invite_screen.dart';
 import '../features/links/new_lesson_screen.dart';
 import '../features/payments/bank_account_screen.dart';
+import '../features/payments/id_check_screen.dart';
 import '../features/payments/wallet_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/packages/package_form_screen.dart';
@@ -308,6 +309,9 @@ abstract final class Routes {
 
   /// Where payouts go, from Settings or the Wallet tab. Open it with `push`.
   static const settingsBankAccount = '/settings/bank-account';
+
+  /// The pictures of the coach's ID, from Settings and the Wallet tab.
+  static const settingsIdCheck = '/settings/id-check';
 
   /// Settings' Google Calendar. Google sends the coach back here after its
   /// "allow HiCoach" page, with `?calendar=` saying what happened.
@@ -1103,6 +1107,10 @@ GoRouter buildRouter({
         path: Routes.settingsBankAccount,
         onExit: TypedText.mayExit,
         builder: (_, _) => const BankAccountScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsIdCheck,
+        builder: (_, _) => const IdCheckScreen(),
       ),
       GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
       GoRoute(

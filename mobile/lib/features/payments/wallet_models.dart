@@ -1,3 +1,4 @@
+import '../../core/models/id_check_row.dart';
 import '../../core/models/json_fields.dart';
 
 /// The coach's wallet (`GET /api/v1/coach/wallet`; docs/requirements.md,
@@ -16,6 +17,7 @@ class Wallet {
     this.movedCreditLine,
     required this.notice,
     required this.bankAccount,
+    this.idCheck,
     required this.withdrawals,
     this.withdrawalsNextPage,
     required this.earnings,
@@ -59,6 +61,9 @@ class Wallet {
   /// account to add, and [notice] says no money is sent).
   final WalletBankAccount? bankAccount;
 
+  /// The row that opens "Your ID", while a first payout waits for it.
+  final IdCheckRow? idCheck;
+
   /// Newest first.
   final List<WalletWithdrawal> withdrawals;
 
@@ -86,6 +91,7 @@ class Wallet {
       movedCreditLine: movedCreditLine,
       notice: notice,
       bankAccount: bankAccount,
+      idCheck: idCheck,
       withdrawals: [
         ...withdrawals,
         ...older.withdrawals.where((w) => !shown.contains(w.id)),
@@ -119,6 +125,7 @@ class Wallet {
           ? jsonOptString(json, 'moved_credit_line')
           : null,
       notice: jsonOptString(json, 'notice'),
+      idCheck: IdCheckRow.maybe(json),
       bankAccount: bankAccount == null
           ? null
           : WalletBankAccount.fromJson(bankAccount),

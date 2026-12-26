@@ -91,6 +91,11 @@ module Copy
     "file_type" => "Pick a JPG or PNG photo, or a PDF.",
     "file_size" => "A file can be up to 10 MB.",
     "file_count" => "You can add up to 5 files.",
+    # The pictures of a coach's ID (Coach::IdPictures)
+    "id_sides" => "Send one picture of the front and one of the back.",
+    "id_tries" => "You've tried 10 times, the most in a day. Try again tomorrow.",
+    "id_waiting" => "HiCoach has your pictures already, and is checking them.",
+    "id_checked" => "HiCoach has already checked your ID.",
     "file_tries" => "You've tried 10 times, the most in a day. Try again tomorrow, or email the file to hello@hicoach.app.", # sent as file_count
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",

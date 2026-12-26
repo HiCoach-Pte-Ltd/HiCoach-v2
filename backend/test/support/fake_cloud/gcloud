@@ -147,7 +147,7 @@ case "$kind $verb" in
     fi
     ;;
   "certificate-manager_certificates describe") need; [ -z "$format" ] || echo "${CERTIFICATE:-ACTIVE}" ;;
-  "storage_buckets describe") need; [ -z "$format" ] || echo '{"public_access_prevention": "enforced"}' ;;
+  "storage_buckets describe") need; [ -z "$format" ] || printf '{"public_access_prevention": "enforced", "soft_delete_policy": {"retentionDurationSeconds": "%s"}}\n' "${KEEPS_DELETED:-0}" ;;
   "run_services describe")
     if [ "$name" = hicoach-backend-staging ]; then if [ -e "$FAKE/test-site.json" ]; then cat "$FAKE/test-site.json"; else echo '{}'; fi; exit 0; fi
     [ -e "$FAKE/web.json" ] || no "Cannot find service"; cat "$FAKE/web.json" ;;

@@ -142,10 +142,7 @@ void main() {
     await t.ensureVisible(row);
     await t.pumpAndSettle();
     expect(find.text('Get the Verified Coach mark'), findsOneWidget);
-    expect(
-      find.textContaining("Please don't send pictures of your ID."),
-      findsOneWidget,
-    );
+    expect(find.textContaining('never on WhatsApp.'), findsOneWidget);
     await t.tap(row);
     await t.pumpAndSettle();
     final uri = sharing.opened.single;
@@ -405,6 +402,8 @@ void main() {
     await openSettings(t, app);
     final tile = find.byKey(const ValueKey('rule-custom-times'));
     await t.scrollUntilVisible(tile, 200);
+    await t.ensureVisible(tile);
+    await t.pumpAndSettle();
     expect(t.widget<SwitchListTile>(tile).value, isTrue);
     expect(
       find.text(
@@ -438,6 +437,8 @@ void main() {
     await openSettings(t, app);
     final tile = find.byKey(const ValueKey('rule-custom-times'));
     await t.scrollUntilVisible(tile, 200);
+    await t.ensureVisible(tile);
+    await t.pumpAndSettle();
     await t.tap(tile);
     await t.pumpAndSettle();
     expect(find.text('test message for invalid_setting'), findsOneWidget);

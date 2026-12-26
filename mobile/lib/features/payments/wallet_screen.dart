@@ -112,6 +112,26 @@ class _WalletBody extends StatelessWidget {
                 _BankAccountRow(bank: bank),
                 const SizedBox(height: HiCoachShape.space16),
               ],
+              if (w.idCheck case final id?) ...[
+                HcList(
+                  children: [
+                    HcListRow(
+                      key: const ValueKey('wallet-id-check'),
+                      icon: Symbols.id_card_rounded,
+                      title: id.title,
+                      sub: id.line,
+                      action: TextButton(
+                        onPressed: () => context.push(Routes.settingsIdCheck),
+                        child: HcWholeWords(
+                          id.button,
+                          semanticsLabel: '${id.button}: ${id.title}',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space16),
+              ],
               if (!balance) ...[
                 const HcEmptyStateCard(
                   icon: Symbols.account_balance_wallet_rounded,

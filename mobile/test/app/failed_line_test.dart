@@ -24,6 +24,7 @@ void main() {
     Routes.settingsRates,
     Routes.settingsPackages,
     Routes.settingsBankAccount,
+    Routes.settingsIdCheck,
     Routes.settingsNotifications,
     Routes.settingsReviews,
     Routes.settingsCloseAccount,

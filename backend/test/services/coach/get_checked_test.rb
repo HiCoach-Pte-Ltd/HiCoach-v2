@@ -4,11 +4,11 @@ require "test_helper"
 class Coach::GetCheckedTest < ActiveSupport::TestCase
   setup { @daniel = coach_profiles(:daniel) }
 
-  test "a coach nobody has checked is asked for a video call, never for a picture of an ID" do
+  test "a coach nobody has checked sends the ID in the app, never on WhatsApp, and shows the certificate on a call" do
     asked = Coach::GetChecked.for(@daniel)
     assert_equal "Get the Verified Coach mark", asked[:title]
-    assert_equal "Message us on WhatsApp. We look at your ID and coaching certificate on a short video call. " \
-                 "Please don't send pictures of your ID.", asked[:line]
+    assert_equal "Message us on WhatsApp. We look at your coaching certificate on a short video call. " \
+                 "Send the picture of your ID under Settings, never on WhatsApp.", asked[:line]
     uri = URI(asked[:url])
     assert_equal [ "wa.me", "/6597375966" ], [ uri.host, uri.path ]
     assert_equal "Hi HiCoach, I'd like to get the Verified Coach mark. My name on HiCoach is #{@daniel.user.name}. " \
@@ -17,7 +17,7 @@ class Coach::GetCheckedTest < ActiveSupport::TestCase
 
   test "with the ID checked only the certificate is left" do
     @daniel.update!(id_checked_at: Time.current)
-    assert_includes Coach::GetChecked.for(@daniel)[:line], "We look at your coaching certificate on"
+    assert_equal "Message us on WhatsApp. We look at your coaching certificate on a short video call.", Coach::GetChecked.for(@daniel)[:line]
   end
 
   test "gone once verified" do

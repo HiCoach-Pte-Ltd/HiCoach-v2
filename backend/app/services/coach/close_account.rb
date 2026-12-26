@@ -74,9 +74,10 @@ module Coach
     end
 
     # What closing deletes outside the database for a coach (docs/data-retention.md, "Closed accounts",
-    # point 1): the photo and video in the bucket. A file's key is kept until the bucket has deleted
+    # point 1): the pictures of their ID, unless a first payout waits for them, and the photo and video in the bucket. A file's key is kept until the bucket has deleted
     # the file, so a failure can be tried again. Each file is tried on its own.
     def delete_outside
+      IdPictures.leave(@coach, now: @now)
       %i[photo_key video_key].each do |column|
         key = @coach[column] or next
         Identity::CloseAccount.attempt(@user, file: key) do
@@ -147,7 +148,7 @@ module Coach
       end
       asked = waiting.select { _1.status == "requested" && !_1.held? }
       no_id = (asked.any? && Payouts::IdFirst.waits?(@coach) ? asked : []).map do
-        ForStaff.new(coach: @coach, cents: _1.amount_cents, line: "The first payout waits until you have checked the coach's ID. The app can't tell them, so write to them.")
+        ForStaff.new(coach: @coach, cents: _1.amount_cents, line: "The first payout waits until you have checked the coach's ID. #{IdPictures.waiting?(@coach) ? 'The pictures are on their page.' : "They can't sign in to send a picture, so write to them."}")
       end
       no_bank = if owed_back.empty? && available.positive? && Wallet.bank_account_needed?(@coach)
         ForStaff.new(coach: @coach, cents: available, line: "This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one.")
@@ -211,8 +212,9 @@ module Coach
       lines = [ (available_line if available.positive?), wallet[:on_the_way]&.fetch(:line) ].compact
       # Nobody can read the Wallet tab after closing.
       if lines.any? && Payouts::IdFirst.waits?(@coach)
-        lines << "HiCoach checks your ID on a short video call before your first payout: message us on WhatsApp at #{WhatsappNumber.hicoach}. " \
-                 "You can do that after closing too."
+        lines << if IdPictures.waiting?(@coach) then "HiCoach keeps the pictures of your ID until it has checked them, then deletes them."
+        else "You can't send a picture of your ID after closing, so send it first, under Settings."
+        end
       end
       return lines.join(" ") if lines.any?
 

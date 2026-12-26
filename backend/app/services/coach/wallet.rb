@@ -117,6 +117,7 @@ module Coach
         owed_line: owed_line(available),
         moved_credit_line: moved_credit_line,
         notice: Payments.on? ? id_notice : NOTICE,
+        id_check: (IdPictures.new(@coach, now: @now).row if id_first?),
         bank_account: bank_account,
         withdrawals: first[:withdrawals],
         withdrawals_next_page: first[:next_page],
@@ -253,8 +254,7 @@ module Coach
     def id_notice
       return unless id_first?
 
-      "HiCoach checks your ID on a short video call before your first payout. Until then no payout goes out, on any Sunday. " \
-        "To start, open Settings, \"#{GetChecked.for(@coach)[:title]}\"."
+      "Your first payout waits until HiCoach has checked your ID. Until then no payout goes out, on any Sunday."
     end
 
     # Where payouts go: nil where payments are off; else the coach's bank account ("Withdrawals
@@ -317,7 +317,10 @@ module Coach
     public def id_line
       return unless id_first? && (self.class.available_cents(@coach, @now).positive? || @coach.withdrawals.to_send.exists?)
 
-      "Your first payout waits until HiCoach has checked your ID."
+      # Home's line opens Wallet, where the row is.
+      return "Your first payout waits until HiCoach has checked your ID." if IdPictures.waiting?(@coach)
+
+      "Send a picture of your ID. Your first payout waits until HiCoach has checked it."
     end
 
     # [order, its Sunday, words] for one that isn't paid yet.

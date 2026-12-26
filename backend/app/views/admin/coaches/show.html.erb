@@ -93,7 +93,10 @@
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Badge</h2>
   <% if Payouts::IdFirst.waits?(@coach) %>
-    <p class="admin-note" id="first-payout">The first payout waits until the ID is ticked here. The ID is enough: no certificate is needed for it.</p>
+    <p class="admin-note" id="first-payout">The first payout waits until the ID is checked. The ID is enough: no certificate is needed for it.</p>
+  <% end %>
+  <% if @id_sent_at %>
+    <p>The coach sent a picture of their ID on <%= sg_time(@id_sent_at) %>. <%= link_to "Check the ID", admin_coach_id_check_path(@coach) %></p>
   <% end %>
   <% if @coach.both_checked? %>
     <p>Verified since <%= sg_time(@coach.verified_at) %>. Students see "Verified Coach".</p>
@@ -134,7 +137,7 @@
   <% if @verifications.any? %>
     <ul class="admin-list">
       <% @verifications.each do |v| %>
-        <li><%= { "given" => "Verified", "id_checked" => "ID checked", "taken_away" => "Badge taken away" }.fetch(v.action) %> by <%= v.staff.name %>, <%= sg_time(v.created_at) %>: <span class="admin-text"><%= v.note %></span></li>
+        <li><%= { "given" => "Verified", "id_checked" => "ID checked", "id_refused" => "New pictures of the ID asked for", "taken_away" => "Badge taken away" }.fetch(v.action) %> by <%= v.staff.name %>, <%= sg_time(v.created_at) %>: <span class="admin-text"><%= v.note %></span></li>
       <% end %>
     </ul>
   <% end %>

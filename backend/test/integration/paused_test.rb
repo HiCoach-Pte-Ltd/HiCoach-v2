@@ -21,6 +21,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/coach/class_disagreements" => %w[add_files create start_file],
     "api/v1/coach/group_classes" => %w[agree_no_show agree_weather cancel create decline_no_show decline_weather hide late_cancel terms update weather_report words],
     "api/v1/coach/holidays" => %w[create destroy update],
+    "api/v1/coach/id_checks" => %w[start_file update],
     "api/v1/coach/invited_students" => %w[create destroy sent],
     "api/v1/coach/lesson_reschedule_requests" => %w[create],
     "api/v1/coach/lessons" => %w[place_charge update],

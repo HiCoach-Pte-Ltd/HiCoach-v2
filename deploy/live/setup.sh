@@ -59,6 +59,7 @@ DOOR=hicoach-live
 WEBSITE=hicoach-website
 SITE=hicoach-app.web.app
 BUCKET=hicoach-live-media
+ID_BUCKET=hicoach-live-ids
 RUN_SA=hicoach-live-run@$PROJECT.iam.gserviceaccount.com
 DEPLOY_SA=github-live-deploy@$PROJECT.iam.gserviceaccount.com
 MAPS_KEY=hicoach-live-server
@@ -542,19 +543,26 @@ make_keys() {
   say "The others were made here, and nobody has seen them. The server may read them all, and nobody else was let in."
 }
 
-make_bucket() {
-  step "The private place for photos, videos and chat files"
+make_buckets() {
+  step "The private places for files: photos, videos and chat files, and the pictures of coaches' IDs"
   there gcloud storage buckets describe "gs://$BUCKET" ||
     gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location="$REGION" --uniform-bucket-level-access --public-access-prevention
+  # Google keeps a deleted file for 7 days unless it is told not to. A picture of an ID has to be gone at once.
+  there gcloud storage buckets describe "gs://$ID_BUCKET" ||
+    gcloud storage buckets create "gs://$ID_BUCKET" --project "$PROJECT" --location="$REGION" --uniform-bucket-level-access --public-access-prevention \
+      --soft-delete-duration=0
   cat > "$WORK/cors.json" << 'JSON'
 [{"origin": ["https://hicoach.app", "https://coach.hicoach.app", "https://hicoach-coach.web.app"],
   "method": ["PUT", "GET"],
   "responseHeader": ["Content-Type", "x-goog-content-length-range", "x-goog-if-generation-match"],
   "maxAgeSeconds": 3600}]
 JSON
-  gcloud storage buckets update "gs://$BUCKET" --cors-file="$WORK/cors.json" > /dev/null
-  patiently gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$RUN_SA" --role=roles/storage.objectAdmin
-  say "It is there. Nobody outside can open it."
+  local bucket
+  for bucket in "$BUCKET" "$ID_BUCKET"; do
+    gcloud storage buckets update "gs://$bucket" --cors-file="$WORK/cors.json" > /dev/null
+    patiently gcloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$RUN_SA" --role=roles/storage.objectAdmin
+  done
+  say "They are there. Nobody outside can open them."
 }
 
 start_database() {
@@ -773,7 +781,7 @@ went to sleep meanwhile, press Reconnect and paste the same command again: it go
   make_accounts
   start_database
   make_keys
-  make_bucket
+  make_buckets
   if [ "$LOAD_BALANCER" = yes ]; then
     make_address
     records
@@ -867,6 +875,16 @@ check_made() {
     *'"public_access_prevention":"enforced"'*) ok "The place for photos and videos is there, and private" ;;
     *) red "The place for photos and videos isn't marked private" ;;
   esac
+  got=$(ask_google gcloud storage buckets describe "gs://$ID_BUCKET" --format=json | tr -d '[:space:]')
+  case "$got" in
+    "") red "There is no place for the pictures of coaches' IDs" "Run: bash live.sh make" ;;
+    *'"retentionDurationSeconds":"'[1-9]*) red "Google keeps deleted pictures of IDs for some days" "Run: gcloud storage buckets update gs://$ID_BUCKET --clear-soft-delete" ;;
+    *'"public_access_prevention":"enforced"'*) ok "The place for the pictures of coaches' IDs is there, private, and keeps nothing that was deleted" ;;
+    *) red "The place for the pictures of coaches' IDs isn't marked private" ;;
+  esac
+  missing=""
+  answer_has "serviceAccount:$RUN_SA" gcloud storage buckets get-iam-policy "gs://$ID_BUCKET" --project "$PROJECT" --format=json || missing="yes"
+  if [ -z "$missing" ]; then ok "The server may keep and show the pictures of IDs"; else red "The server may not keep the pictures of IDs" "Run: bash live.sh make"; fi
   missing=""
   answer_has "serviceAccount:$RUN_SA" gcloud storage buckets get-iam-policy "gs://$BUCKET" --project "$PROJECT" --format=json || missing="keep"
   answer_has "serviceAccount:$RUN_SA" gcloud iam service-accounts get-iam-policy "$RUN_SA" --project "$PROJECT" --format=json || missing="${missing:+$missing or }show"

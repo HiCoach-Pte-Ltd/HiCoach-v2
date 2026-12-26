@@ -508,7 +508,7 @@ Not given:
 | Google Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Calendars are off. | `backend/app/services/google_calendar.rb` |
 | Maps | `GOOGLE_MAPS_API_KEY` | Place search and distances are off. | `backend/app/services/places.rb`, `backend/app/services/trips.rb` |
 | Weather | `DATA_GOV_SG_API_KEY` | NEA's forecast and rain check need no key, so the code would still try them; the network stops that, see below. | `backend/app/services/rain.rb` |
-| Photos and videos | `MEDIA_BUCKET`, `MEDIA_SIGNER` | No file storage. | `backend/app/services/media_store.rb` |
+| Photos and videos, pictures of IDs | `MEDIA_BUCKET`, `MEDIA_SIGNER`, `ID_BUCKET` | No file storage. | `backend/app/services/media_store.rb` |
 | Push notifications | `FCM_PROJECT` | No push leaves the server. | `backend/app/services/push.rb` |
 | Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb` |
 | The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake` |

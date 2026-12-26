@@ -4,6 +4,9 @@ module Admin
   # reason. Each step is recorded (CoachVerification); coach_profiles holds the badge now (id_checked_at,
   # verified_at; Coach::Badge says it to students).
   class Verification
+    # An NRIC or FIN number, as somebody may type it.
+    NRIC = /\b[STFGM][\s-]?\d{4}[\s-]?\d{3}[\s-]?[A-Z]\b/i
+
     def initialize(coach_profile, by:, now: Time.current)
       @coach = coach_profile
       @by = by
@@ -12,8 +15,10 @@ module Admin
 
     # id, certificate: what staff ticked. An ID checked before counts. A coach with the old app's mark keeps it with the ID
     # alone, which is enough for their first payout (Payouts::IdFirst). Returns what staff read.
-    def give!(note, id:, certificate:)
-      record!(note, "Write what you checked, for example \"Saw passport and STA certificate\".") do
+    #
+    # The block, if any, runs inside the coach's lock, and may refuse (Admin::IdCheck). The pictures of the ID are deleted.
+    def give!(note, id:, certificate:, &before)
+      record!(note, "Write what you checked, for example \"Saw passport and STA certificate\".", before) do
         raise Refused, "#{name} is already verified." if @coach.both_checked?
         raise Refused.new("Tick \"ID\". A certificate alone gives no badge.", field: :id) unless id || @coach.id_checked?
         raise Refused.new("Tick \"Coaching certificate\" too. #{name}'s ID is already checked.", field: :certificate) if
@@ -22,7 +27,15 @@ module Admin
         @coach.update!(id_checked_at: @coach.id_checked_at || @now, verified_at: @coach.verified_at || (@now if certificate))
         certificate ? "given" : "id_checked"
       end
+      ::Coach::IdPictures.discard(@coach, now: @now)
       certificate ? "#{name} is verified." : "#{name}'s ID is checked."
+    end
+
+    # New pictures of the ID are asked for. note: what the coach reads.
+    def refuse_id!(note, &before)
+      record!(note, "Write what the coach should send instead. They read it.", before) { "id_refused" }
+      ::Coach::IdPictures.discard(@coach, now: @now)
+      "#{name} is asked for new pictures. The old ones are deleted."
     end
 
     def take_away!(note)
@@ -38,13 +51,15 @@ module Admin
     private
 
     # The block changes the badge and returns the action to record.
-    def record!(note, missing)
+    def record!(note, missing, before = nil)
       note = note.to_s.strip
       raise Refused.new(missing, field: :note) if note.empty?
       raise Refused.new("Keep the note under #{CoachVerification::NOTE_MAX} characters.", field: :note) if note.length > CoachVerification::NOTE_MAX
+      raise Refused.new("Leave the ID's number out. HiCoach doesn't keep it.", field: :note) if note.match?(NRIC)
 
       CoachLock.with(@coach) do
         @coach.reload
+        before&.call
         @coach.verifications.create!(staff: @by, action: yield, note: note, created_at: @now)
       end
     end

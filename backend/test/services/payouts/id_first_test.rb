@@ -30,7 +30,7 @@ class PayoutsIdFirstTest < ActiveSupport::TestCase
   def due(time = SUNDAY) = list(time).due.map { [ _1.withdrawal.coach_profile.user.name, _1.problem, _1.waits_for, _1.id_waits ] }
   def wallet(time = SATURDAY) = at(time) { Coach::Wallet.new(CoachProfile.find(mei.id)).call }
   def home(time = SATURDAY) = at(time) { Coach::HomeSummary.new(CoachProfile.find(mei.id), now: Time.current).call.fetch(:money) }
-  def checked = Coach::GetChecked.for(mei.reload)
+  def id_row(coach = mei) = Coach::IdPictures.new(coach.reload).row
 
   # What staff approve goes to Airwallex, and arrives or fails there. Returns the amounts sent, or what staff read instead.
   def approve(time = SUNDAY, only: nil, ends: "PAID")
@@ -93,6 +93,28 @@ class PayoutsIdFirstTest < ActiveSupport::TestCase
     assert_equal 1, asked.payouts.count
   end
 
+  test "the check taken away just before a payout is approved: it isn't made" do
+    withdraw
+    tick
+    withdraw(daniel)
+    # The list reads the balance first, and then each coach under their lock.
+    coach = mei
+    @fake.define_singleton_method(:balance_cents) { super().tap { coach.reload.update!(id_checked_at: nil) } }
+    assert_equal [ 139_956 ], approve
+    assert_empty Payout.joins(:withdrawal).where(withdrawals: { coach_profile_id: mei.id })
+  end
+
+  test "a second withdrawal waits while the first payout hasn't arrived and the check was taken away" do
+    withdraw
+    tick
+    approve(ends: "PENDING")
+    mei.reload.update!(id_checked_at: nil)
+    earn(2000)
+    withdraw(mei, "2026-12-14 09:00")
+    assert_kind_of String, approve("2026-12-20 10:00")
+    assert_equal 1, @fake.payouts.size
+  end
+
   test "the check taken away between approving and sending: Airwallex is never asked, and it waits again" do
     asked = withdraw
     tick
@@ -107,12 +129,10 @@ class PayoutsIdFirstTest < ActiveSupport::TestCase
     mei.update!(verified_at: t("2026-11-01 09:00"))
     withdraw
     assert_equal [ true ], due.map(&:last)
-    assert_equal [ "Get your ID checked",
-                   "Message us on WhatsApp. We look at your ID on a short video call. For your first payout your ID is enough. " \
-                   "Please don't send pictures of your ID." ], checked.values_at(:title, :line)
-    assert_match "Settings, \"Get your ID checked\".", wallet[:notice]
+    assert_equal [ "Send a picture of your ID", "HiCoach checks it before your first payout." ], id_row.values_at(:title, :line)
+    assert_nil Coach::GetChecked.for(mei)
     tick
-    assert_nil checked
+    assert_nil id_row
     assert mei.verified?
     assert_equal [ 5000 ], approve
   end
@@ -135,12 +155,12 @@ class PayoutsIdFirstTest < ActiveSupport::TestCase
   test "a closed coach's payout waits, staff read whom to write to, and it goes once the ID is ticked" do
     line = at(SATURDAY) { Identity::CloseAccount.new(mei.user, now: Time.current).call.to_json }
     assert_match "is paid to your OCBC account ending 5678 once HiCoach has checked your ID.", line
-    assert_match "message us on WhatsApp at", line
+    assert_match "You can't send a picture of your ID after closing, so send it first, under Settings.", line
     assert_no_match(/Sun 13 Dec/, line)
 
     withdraw
     unpaid = at(SATURDAY) { Coach::CloseAccount.new(mei, now: Time.current).unpaid }
-    assert_equal [ [ 5000, "The first payout waits until you have checked the coach's ID. The app can't tell them, so write to them." ] ],
+    assert_equal [ [ 5000, "The first payout waits until you have checked the coach's ID. They can't sign in to send a picture, so write to them." ] ],
                  unpaid.map { [ _1.cents, _1.line ] }
     tick
     assert_empty at(SATURDAY) { Coach::CloseAccount.new(mei.reload, now: Time.current).unpaid }
@@ -159,24 +179,21 @@ class PayoutsIdFirstTest < ActiveSupport::TestCase
 
   test "the coach reads it before withdrawing, on the withdrawal, in Wallet and on Home, and no Sunday is named" do
     before = wallet
-    assert_equal "HiCoach checks your ID on a short video call before your first payout. Until then no payout goes out, on any Sunday. " \
-                 "To start, open Settings, \"Get the Verified Coach mark\".", before[:notice]
+    assert_equal "Your first payout waits until HiCoach has checked your ID. Until then no payout goes out, on any Sunday.", before[:notice]
+    assert_equal({ title: "Send a picture of your ID", line: "HiCoach checks it before your first payout.", button: "Send" }, before[:id_check])
     assert_equal [ "You can withdraw now. It is paid on a Sunday, once HiCoach has checked your ID.",
                    "To be paid on a Sunday, once HiCoach has checked your ID." ], before[:withdraw].values_at(:line, :paid_line)
-    assert_equal "Your first payout waits until HiCoach has checked your ID.", home[:failed_line]
+    assert_equal "Send a picture of your ID. Your first payout waits until HiCoach has checked it.", home[:failed_line]
 
     withdraw
     after = wallet
     assert_equal [ WAITS, "S$50 waits until HiCoach has checked your ID." ], [ after[:withdrawals].sole[:line], after.dig(:on_the_way, :line) ]
-    assert_equal "Your first payout waits until HiCoach has checked your ID.", home[:failed_line]
-    assert_match "For your first payout your ID is enough.", checked[:line]
-    assert_match "I'd like to get my ID checked", CGI.unescape(checked[:url])
+    assert_equal "Send a picture of your ID. Your first payout waits until HiCoach has checked it.", home[:failed_line]
     assert_no_match(/\bSun \d/, after.values_at(:notice, :on_the_way, :withdrawals, :bank_account).to_json + after[:withdraw][:line])
 
     tick
     after = wallet
-    assert_equal [ "To be paid on Sun 13 Dec", nil, nil ], [ after[:withdrawals].sole[:line], after[:notice], home[:failed_line] ]
-    assert_no_match "first payout", checked[:line]
+    assert_equal [ "To be paid on Sun 13 Dec", nil, nil, nil ], [ after[:withdrawals].sole[:line], after[:notice], after[:id_check], home[:failed_line] ]
   end
 
   test "with nothing to be paid Home says nothing about it" do

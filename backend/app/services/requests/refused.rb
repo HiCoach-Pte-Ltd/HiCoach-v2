@@ -16,7 +16,7 @@ module Requests
                              promo_code promo_class promo_no_card
                              child_name child_birth_year child_twice
                              bank_unknown bank_account_number bank_account_name bank_account_refused
-                             calendar_pick disagree_text file_type file_size file_count
+                             calendar_pick disagree_text file_type file_size file_count id_sides
                              invalid_device invalid_phone_calendar review_stars review_words review_reason close_word].freeze
 
     attr_reader :code

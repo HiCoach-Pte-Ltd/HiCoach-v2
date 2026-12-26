@@ -193,6 +193,17 @@ class LiveSetupTest < ActiveSupport::TestCase
     end
   end
 
+  test "the pictures of IDs have a place of their own that keeps nothing deleted, and the list tells when it does" do
+    made!
+    assert_match(%r{buckets create gs://hicoach-live-ids .*--public-access-prevention --soft-delete-duration=0}, calls)
+    assert_match(%r{buckets update gs://hicoach-live-ids --cors-file=}, calls)
+    assert_match(/OK +The place for the pictures of coaches' IDs is there, private, and keeps nothing/, run_it("check").first)
+
+    said, well = run_it("check", KEEPS_DELETED: "604800")
+    assert_not well
+    assert_match(/RED +Google keeps deleted pictures of IDs/, said)
+  end
+
   test "the list is green after a good release, and red for each thing that would hurt" do
     made!
     release!

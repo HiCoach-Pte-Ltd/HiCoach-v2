@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -843,6 +843,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_050000) do
     t.index ["learner_id"], name: "index_guardian_links_on_learner_id"
     t.index ["parent_id", "learner_id"], name: "index_guardian_links_on_parent_id_and_learner_id", unique: true
     t.index ["parent_id"], name: "index_guardian_links_on_parent_id"
+  end
+
+  create_table "id_pictures", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.string "side", null: false
+    t.string "key", null: false
+    t.string "content_type", null: false
+    t.datetime "sent_at"
+    t.datetime "done_at"
+    t.datetime "created_at", null: false
+    t.index ["coach_profile_id"], name: "index_id_pictures_on_coach_profile_id"
   end
 
   create_table "invited_students", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1982,6 +1993,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_050000) do
   add_foreign_key "guardian_links", "learners"
   add_foreign_key "guardian_links", "users", column: "invited_by_id", on_delete: :nullify
   add_foreign_key "guardian_links", "users", column: "parent_id"
+  add_foreign_key "id_pictures", "coach_profiles"
   add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
   add_foreign_key "left_over_payments", "card_payments"

@@ -26,6 +26,7 @@ module StaffWork
     to_ask = Weather::AskTheCoach.to_ask(now).count
     due, refunds = CardRefund.waiting_for_staff.partition(&:due_after_bank?).map(&:size)
     payouts, unpaid = to_approve(now), unpaid_count
+    ids = Coach::IdPictures.waiting_count
     lines = [
       ([ disputes_said(disputes), :admin_disputes_path ] if disputes.any?),
       ([ said(to_record, "refund of a bank's enquiry waits to be recorded", "refunds of banks' enquiries wait to be recorded"), :admin_disputes_path ] if to_record.positive?),
@@ -34,6 +35,7 @@ module StaffWork
       ([ said(refunds, "card refund didn't go through", "card refunds didn't go through"), :admin_disagreements_path ] if refunds.positive?),
       ([ said(to_ask, "student asked to cancel a class for the weather, and the coach never answered: ask the coach",
               "students asked to cancel a class for the weather, and the coach never answered: ask the coach"), :admin_disagreements_path ] if to_ask.positive?),
+      ([ said(ids, "coach's ID waits to be checked", "coaches' IDs wait to be checked"), :admin_payouts_path ] if ids.positive?),
       ([ said(payouts, "payout waits to be approved", "payouts wait to be approved"), :admin_payouts_path ] if payouts.positive?),
       ([ said(unpaid, "case is on Unpaid", "cases are on Unpaid"), :admin_unpaid_lessons_path ] if unpaid.positive?)
     ].compact

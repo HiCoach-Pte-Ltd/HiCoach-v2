@@ -17,6 +17,7 @@
   "owed_line": null,
   "moved_credit_line": null,
   "notice": "Bank accounts come in a later update: on this test site no money is sent.",
+  "id_check": null,
   "bank_account": null,
   "withdrawals": [
     {

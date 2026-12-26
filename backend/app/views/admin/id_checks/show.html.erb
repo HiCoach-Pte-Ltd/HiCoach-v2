@@ -1,0 +1,53 @@
+<% user = @coach.user %>
+<% content_for :title, "#{user.name}'s ID" %>
+<p class="admin-back"><%= link_to "← #{user.name}", admin_coach_path(@coach, anchor: "badge") %></p>
+<h1 class="admin-title"><%= user.name %>'s ID</h1>
+<p class="admin-hint">Sent <%= sg_time(@pictures.map(&:sent_at).min) %>. HiCoach deletes the pictures as soon as you press one of the two buttons below.
+  Don't save them, and don't write down the number, the date of birth or the address.</p>
+
+<section class="admin-card" id="steps">
+  <h2 class="admin-subtitle">How to check it</h2>
+  <ol class="admin-list">
+    <li>The name on the card is <strong><%= user.name %></strong>, and the face is the one in the profile photo.</li>
+    <li>On <%= link_to "ICA's website", Admin::IdCheck::ICA_PAGE, target: "_blank", rel: "noopener noreferrer" %>, open
+      "<%= Admin::IdCheck::ICA_ENQUIRY %>". Type what it asks for from the card, such as the number and the date of issue. It should say that the card is valid.</li>
+  </ol>
+</section>
+
+<section class="admin-card" id="pictures">
+  <h2 class="admin-subtitle">The pictures</h2>
+  <p class="admin-hint">Press one to see it full size.</p>
+  <div class="admin-media">
+    <% @pictures.each do |picture| %>
+      <div>
+        <h3 class="admin-table-title"><%= Coach::IdPictures::LABELS.fetch(picture.side) %></h3>
+        <% path = picture_admin_coach_id_check_path(@coach, picture) %>
+        <%= link_to path, target: "_blank", rel: "noopener" do %><img src="<%= path %>" alt="<%= Coach::IdPictures::LABELS.fetch(picture.side) %> of <%= user.name %>'s ID, full size" class="admin-id-picture"><% end %>
+      </div>
+    <% end %>
+    <div>
+      <h3 class="admin-table-title">Profile photo</h3>
+      <% if (photo = @coach.photo_link) %><img src="<%= photo %>" alt="<%= user.name %>'s photo" class="admin-photo"><% else %><p class="admin-muted">No photo.</p><% end %>
+    </div>
+  </div>
+</section>
+
+<section class="admin-card" id="decide">
+  <h2 class="admin-subtitle">What did you find?</h2>
+  <%= form_with url: admin_coach_id_check_path(@coach), method: :post, class: "admin-inline-form" do %>
+    <% @pictures.each do |picture| %><%= hidden_field_tag "seen[]", picture.id, id: nil %><% end %>
+    <button type="submit" class="admin-button">The ID is fine</button>
+  <% end %>
+  <% if Identity::Access.refused?(user) %>
+    <p class="admin-note">The coach can't sign in, so they can't send new pictures. Write to them before you ask again: these are deleted.</p>
+  <% end %>
+  <%= form_with url: admin_coach_id_check_path(@coach), method: :delete, class: "admin-inline-form" do %>
+    <% @pictures.each do |picture| %><%= hidden_field_tag "seen[]", picture.id, id: nil %><% end %>
+    <label class="admin-field">
+      <span class="admin-label">Or ask again: why?</span>
+      <input type="text" name="note" required maxlength="<%= CoachVerification::NOTE_MAX %>" placeholder="The date of issue is too blurred to read">
+      <span class="admin-hint">The coach reads this in the app. They get no message about it.</span>
+    </label>
+    <button type="submit" class="admin-button admin-button-secondary">Ask again</button>
+  <% end %>
+</section>

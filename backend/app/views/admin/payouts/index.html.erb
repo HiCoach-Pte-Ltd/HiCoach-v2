@@ -42,6 +42,18 @@
   </section>
 <% end %>
 
+<% if @ids.any? %>
+  <section class="admin-note" id="ids" aria-labelledby="ids-title">
+    <h2 class="admin-subtitle" id="ids-title">IDs to check</h2>
+    <p>These coaches sent a picture of their ID. A first payout waits until you have checked it.</p>
+    <ul class="admin-list">
+      <% CoachProfile.includes(:user).where(id: @ids.keys).sort_by { @ids[_1.id] }.each do |coach| %>
+        <li><%= link_to coach.user.name, admin_coach_id_check_path(coach) %>: sent <%= sg_time(@ids[coach.id]) %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
 <% sent_twice = @list.sent_twice.to_a %>
 <% if sent_twice.any? %>
   <section class="admin-note" id="sent-twice" aria-labelledby="sent-twice-title">
