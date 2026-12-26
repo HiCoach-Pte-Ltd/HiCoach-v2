@@ -117,6 +117,8 @@ module OldScreens
     return true if s.kind == :cancel_all && (is - was).empty?
     # A weekly lesson that began since (broken_promise looks whether it kept its price), or that ended.
     return true if s.kind == :price_sheet && [ was - is, is - was ].map { |lines| lines.map { _1[/.+? S\$/] } }.reduce(:&).empty?
+    # The students left, so cancelling the class costs the coach nothing.
+    return true if s.kind == :coach_class_cancel && [ was - is, is - was ] == [ [ "Students have joined" ], [ "Nobody has joined" ] ]
     # A lesson of their own at the same time is gone or was moved there, or the class on a day they are away.
     return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/(\A|\.? )(This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } - [ "" ] }.uniq.one?
     # A place opened, so joining the waiting list gives it at once (GroupClasses::JoinWaitingList): when, where and price
