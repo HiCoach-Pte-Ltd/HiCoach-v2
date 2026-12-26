@@ -320,7 +320,8 @@ module Student
     end
 
     def nothing_recorded
-      if !to_pay? then nothing_charged
+      if lesson? && @subject.money_unclear_in_old_app? then Copy::OLD_APP_HANDLED
+      elsif !to_pay? then nothing_charged
       elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"

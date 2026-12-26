@@ -33,10 +33,10 @@ module Api
         # why it can't be used, before anything is paid. Nothing is counted.
         def show = render(json: screen)
 
-        # POST /api/v1/student/package_links/:code/buy {auto_renew, promo_code, shown_cents, shown, have_minutes, latest_purchase}: as hicoach.app's Pay button,
+        # POST /api/v1/student/package_links/:code/buy {auto_renew, promo_code, shown_cents, shown, shown_card, have_minutes, latest_purchase}: as hicoach.app's Pay button,
         # "Renew automatically" checked unless auto_renew is false. shown_cents is the screen's buy.shown_cents, sent back
         # as it came: when the price is no longer that, nothing is charged (package_price_changed) and the app reads the
-        # screen again. shown is buy.shown, the same for how long the credit lasts (shown_changed). A build that doesn't send it is charged the price as it is now, as before.
+        # screen again. shown is buy.shown, the same for how long the credit lasts, and buy.shown_card for the card (shown_changed). A build that doesn't send it is charged the price as it is now, as before.
         # Sent again by the login that bought it (a double tap, or an answer lost),
         # it answers as the first time did: nothing more is held or taken. Two at once wait for each other (the service).
         def buy
@@ -77,7 +77,7 @@ module Api
 
         def purchase
           ::Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                                   shown_cents: params[:shown_cents], shown: text_param(:shown), have_minutes: params[:have_minutes],
+                                                   shown_cents: params[:shown_cents], shown: text_param(:shown), shown_card: text_param(:shown_card), have_minutes: params[:have_minutes],
                                                    latest_purchase: params[:latest_purchase])
         end
 

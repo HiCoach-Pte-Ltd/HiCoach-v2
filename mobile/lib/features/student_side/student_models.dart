@@ -1031,6 +1031,7 @@ class ClassJoinStep {
       oneWeek = j['one_week'] == null ? const [] : jsonStrings(j, 'one_week'),
       oneWeekClass = jsonOptString(j, 'one_week_class'),
       shown = j['shown'] as String?,
+      shownCard = j['shown_card'] as String?,
       button = jsonString(j, 'button'),
       blocked = switch (jsonOptMap(j, 'blocked')) {
         final b? => (
@@ -1076,6 +1077,9 @@ class ClassJoinStep {
   /// as it is: when that has changed since, nobody joins ([shownChanged]).
   /// Null from an older server.
   final String? shown;
+
+  /// The same for the card [lines] name; null when none is saved.
+  final String? shownCard;
 
   /// "Add to the class", "Join the waiting list".
   final String button;
