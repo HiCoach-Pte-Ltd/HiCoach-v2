@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart' show slow;
 import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
@@ -301,6 +302,50 @@ void main() {
     expect(find.text('There is nothing more to withdraw yet.'), findsOneWidget);
     expect(find.text('To be paid on Sun 13 Dec'), findsOneWidget);
     expect(find.text('Paid on Sun 6 Dec'), findsOneWidget);
+  });
+
+  testPhone('withdrawing more than the wallet showed says what was taken', (
+    t,
+  ) async {
+    // Money that was pending became available meanwhile.
+    final json = _withdrawn();
+    ((json['withdrawals'] as List).first as Map)['amount_cents'] = 147568;
+    await openWallet(
+      t,
+      walletApp(replies: {('POST', _withdrawals): (_) => jsonReply(201, json)}),
+    );
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pumpAndSettle();
+    expect(
+      find.text(r'S$1,475.68 withdrawn. To be paid on Sun 13 Dec.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone("while a withdrawal is on its way it can't be asked for again", (
+    t,
+  ) async {
+    final app = walletApp(
+      replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+    );
+    await openWallet(t, app);
+    final button = find.byKey(const ValueKey('wallet-withdraw'));
+    await t.tap(button);
+    await t.pumpAndSettle();
+    final answer = slow(app);
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AlertDialog), findsNothing);
+    await t.tap(button);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AlertDialog), findsNothing);
+    answer();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _withdrawals), hasLength(1));
   });
 
   testPhone('a refused withdrawal says why and loads the wallet again', (

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dio/dio.dart' show RequestOptions;
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app_line.dart';
@@ -12,6 +12,7 @@ import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/home/earnings_trend.dart';
 import 'package:hi_coach/features/insights/earnings_models.dart';
+import 'package:hi_coach/features/insights/travel_models.dart';
 import 'package:hi_coach/features/notices/notices.dart';
 import 'package:hi_coach/features/setup/setup_controller.dart';
 import 'package:hi_coach/features/student_holiday/student_holiday_controller.dart';
@@ -20,6 +21,7 @@ import 'package:material_ui/material_ui.dart' show TextField;
 import '../support/coach_screens.dart';
 import '../support/fake_api.dart';
 import '../support/fake_push.dart';
+import '../support/parse_example.dart' show readExample;
 import '../support/student_screens.dart';
 
 // One phone, two people: Mei signs out and Ben signs in. Nothing of Mei may
@@ -133,6 +135,7 @@ void main() {
     FakePushPhone? push,
     List<String>? webView,
     String next = 'u2',
+    ResponseBody Function(RequestOptions)? travel,
   }) {
     var ben = false;
     final sides = [student ? 'student' : 'coach'];
@@ -147,6 +150,7 @@ void main() {
           });
         }
         if (ben) return offline(o);
+        if (o.path == '/api/v1/coach/travel') return travel?.call(o);
         return null;
       },
       android: true,
@@ -198,9 +202,14 @@ void main() {
 
   testPhone('what was picked, begun or closed while the app ran is gone for '
       'the next person', (t) async {
-    final app = phone(student: false);
+    final app = phone(
+      student: false,
+      travel: (_) => jsonReply(200, readExample('coach_travel')),
+    );
     await app.pump(t);
     final c = app.container;
+    await t.runAsync(() => c.read(travelLooksProvider.notifier).ask('2026-12'));
+    expect(c.read(travelLooksProvider).answers, isNotEmpty);
     c.read(earningsTrendPeriodProvider.notifier).pick('2025');
     c.read(skippedStepsProvider.notifier).add('sport');
     c.read(topStudentsPieProvider.notifier).show(true);
@@ -219,6 +228,7 @@ void main() {
     await _signIn(t, app);
     expect(c.read(earningsTrendPeriodProvider), isNull);
     expect(c.read(skippedStepsProvider), isEmpty);
+    expect(c.read(travelLooksProvider).answers, isEmpty);
     expect(c.read(topStudentsPieProvider), isFalse);
     expect(c.read(studentHolidayProvider), isNull);
     expect(c.read(newsProvider), (screens: null, latest: null));
