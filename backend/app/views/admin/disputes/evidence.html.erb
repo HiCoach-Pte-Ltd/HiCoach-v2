@@ -9,9 +9,10 @@
 <h1 class="admin-title">Evidence for a disputed <%= @evidence.what %></h1>
 <% recorded = purchase ? "the purchase, what became of its credit, the lessons paid with that credit and the chat" :
                         "the booking, its answers, the calendars it was written into, the reports and the chat" %>
-<p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
-  send it with the answer in Airwallex.
-  <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
+<p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>.
+  <%# For staff: the paper goes to the bank. %>
+  <span class="admin-no-print">Print it, or save it as a PDF, and send it with the answer in Airwallex.
+    <% if @evidence.chat %>Your opening of the chat is logged.<% end %></span></p>
 <p class="admin-hint admin-no-print">The page names whoever paid, the student and the coach, and no other student or parent. What somebody typed
   still can: a report, the chat, a file's name or a class's title. Read it before you send it.<% if left_out %> The place and the title
   of this class are left out: see the class's own page, and add the place in Airwallex if the bank needs it.<% end %></p>

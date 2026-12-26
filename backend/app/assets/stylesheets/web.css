@@ -1614,7 +1614,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 @media print {
   .web-tabs, .web-signout, .web-foot, .web-head-back, .web-history-pages { display: none; }
   .web-tabbed { padding-bottom: 0; }
-  .web-past { break-inside: avoid; }
+  /* Nothing that is there to be pressed. */
+  .web-button, .web-actions, nav.web-switch, .web-app-offer, .web-heart { display: none; }
+  .web-past, .web-agenda { break-inside: avoid; }
   /* A month keeps its name and total with its first payment. */
   .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
   /* !important: a coach's line, rating and marks in the band have stronger rules of their own, in light colours. */

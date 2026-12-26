@@ -337,8 +337,8 @@ fieldset.admin-field label { display: flex; align-items: center; min-height: 32p
 @media print {
   .admin-bar, .admin-no-print, .admin-flash { display: none; }
   .admin-card { break-inside: avoid; }
-  /* Paper can't scroll sideways: the lessons table fits the page. */
-  .admin-evidence-lessons { min-width: 0; }
+  /* Paper can't scroll sideways: a table fits the page. */
+  .admin-evidence-lessons, .admin-table-scroll .admin-table :is(td, .admin-text, .admin-words, .admin-when) { min-width: 0; }
   .admin-message { break-inside: avoid; }
 }
 
