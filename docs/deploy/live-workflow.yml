@@ -214,6 +214,7 @@ jobs:
       # Once, before any server starts: two servers changing the database at the same moment stop each other.
       # The same job, with other words, is what "bash live.sh staff" and "bash live.sh reviewers" run.
       - name: Prepare the database
+        id: prepare
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -224,6 +225,27 @@ jobs:
             --set-env-vars "$SETTINGS" \
             --set-secrets "$SECRETS,REVIEW_COACH_PASSWORD=live-review-coach-password:latest,REVIEW_STUDENT_PASSWORD=live-review-student-password:latest" \
             --execute-now --wait --quiet
+
+      # A refused step (config/initializers/patient_migrations.rb) leaves the old web server running, so its jobs may run too: no
+      # newer server has written anything they don't know. Only after this step: once the new web server may have started, it could have.
+      - name: The old jobs start again, when the database wasn't prepared
+        if: failure() && steps.prepare.outcome == 'failure' && env.JOBS_WERE_ON == '1'
+        run: |
+          image=$(jq -r --arg name "$WORKER" '[.[] | select(tostring | contains($name)) | .. | objects | .image? // empty][0] // empty' pools.json)
+          [ -n "$image" ] || { echo "::error::Couldn't read which version the old jobs ran."; exit 1; }
+          gcloud run worker-pools deploy "$WORKER" --project "$PROJECT" --region "$REGION" \
+            --image "$image" --args=./bin/jobs --instances 1 \
+            --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" --memory 2Gi --cpu 1 \
+            --set-env-vars "$SETTINGS" --set-secrets "$SECRETS" --quiet
+          for _ in $(seq 1 30); do
+            if curl -fsS -m 20 https://api.hicoach.app/up/jobs; then
+              echo "JOBS_BACK=1" >> "$GITHUB_ENV"
+              echo "**The database wasn't prepared, so nothing was released.** The version before goes on, and its jobs are on again." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The old jobs were started again, but https://api.hicoach.app/up/jobs doesn't say they are running."; exit 1
 
       # --concurrency: how many requests Google gives one server at a time. An open chat is one of them for as long as it is open.
       # 80 is Google's own number too, written here because 40 and 25 were tried: no faster, and 40 open chats shut everybody
@@ -262,7 +284,7 @@ jobs:
 
       # Pressed again with "as they are", there would be no jobs to keep, and they would stay off with a green run.
       - name: Say that the jobs are off, when the run is red
-        if: (failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'
+        if: (failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1' && env.JOBS_BACK != '1'
         run: |
           echo "**THE JOBS ARE OFF, or don't answer: no lesson is charged and no notice goes out.** Run this again with the jobs \`on\`, not \`as they are\`, within 20 hours and before the first class of the day. If the new version is what stopped it, type the version before. Don't press GitHub's Re-run: it asks for \`as they are\` again, and the jobs stay off." >> "$GITHUB_STEP_SUMMARY"
           echo "Stopped at \"The old jobs stop\"? Then the old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs" >> "$GITHUB_STEP_SUMMARY"

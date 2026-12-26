@@ -68,8 +68,7 @@ using it, and everybody who asks for that table then waits behind it. So a step 
 than 3, and the step was done by itself. Without a search, 13 steps on 57,000 made-up lessons took 2.5 seconds in all, and nobody noticed.
 
 **Refused 10 times, the step stops the release**, after a bit more than a minute. The run is red at "Prepare the database", nothing of that step is kept,
-and the version before goes on. The jobs were stopped before it. End the search and press **Live** again, with the jobs `on` ("Red, and the jobs are off", below). Can't you find
-the search? Type the version before, with the jobs `on`: it has no step to wait for. Then ask Claude.
+and the version before goes on. The jobs were stopped before it, and the run starts the ones of the version before again. End the search and press **Live** again. Can't you find it? Ask Claude.
 
 **Google's own backup each night, about 3 am:** Google's page "Cloud SQL backups overview" couldn't be opened from Claude's machine. Extracts of it say that a
 backup takes the whole disk, and later ones only what changed. They don't say whether it makes a table wait **(not checked)**.
@@ -166,6 +165,7 @@ matters only if the run is red, or if it hasn't cleared some minutes after a gre
 | "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
 | Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
 | Red, and the summary says "THE JOBS ARE OFF" | The old jobs were stopped, or were being stopped, and the new ones didn't start. No lesson is charged and no notice goes out. The site itself works | Below, "Red, and the jobs are off" |
+| Red, and the summary says "The database wasn't prepared, so nothing was released" | The version before goes on, and its jobs are on again. Acted out on 26 Dec 2026 against the stand-in | Nothing is urgent. Copy the red line to Claude, and release again once it is put right |
 | Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
 | Red: "There is no version …" | Nothing was changed, and the jobs still run if they did. With the jobs `off` they are off already | A letter is wrong. Copy all 40 from the summary of the last green run |
 | Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
