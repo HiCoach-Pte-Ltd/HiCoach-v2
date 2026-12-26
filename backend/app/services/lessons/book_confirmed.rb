@@ -210,6 +210,8 @@ module Lessons
                               starts_at: form.starts_at, ends_at: form.ends_at, status: "confirmed", created_via: VIA,
                               free_cancel_until: @now + FREE_FOR)
       refuse_unless_reserved!(lesson)
+      # A student already, or somebody who only bought a package until now (CoachStudent.bought).
+      CoachStudent.join!(@coach, payer: asked.payer, learner: asked.learner, on: @now.in_time_zone.to_date)
       Requests::DeclineCompeting.call(@coach, starts_at: lesson.starts_at, ends_at: lesson.ends_at, except: lesson, now: @now)
       tell(lesson)
       OtherParents.tell_of("booked", lesson)
