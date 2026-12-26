@@ -97,7 +97,7 @@ module Student
 
       def decline
         { question: @page.decline_question, line: @page.decline_line, button: LessonLinks::Page::DECLINE_BUTTON,
-          keep: LessonLinks::Page::KEEP_BUTTON }
+          keep: LessonLinks::Page::KEEP_BUTTON, shown: @page.decline_shown }
       end
     end
   end

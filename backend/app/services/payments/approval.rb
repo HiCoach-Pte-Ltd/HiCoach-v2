@@ -198,7 +198,7 @@ module Payments
       again = self.class.new(@lesson.reload, @user, now: @now)
       not_waiting("nothing_to_approve") unless again.reason
       check_shown!(shown_cents, cents = again.amount_cents)
-      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
+      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, approval_opened_at: @now, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
       # Let go while Airwallex made it, when it had nothing there to cancel (somebody else accepted the same lesson link, or

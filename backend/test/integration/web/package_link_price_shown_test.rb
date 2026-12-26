@@ -111,6 +111,52 @@ class WebPackageLinkPriceShownTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Lisa's credit is gone, and lessons on her card use all of the 10 hours.
+  def ten_hours_booked
+    CreditBatch.where(payer: lisa).destroy_all
+    5.times { |week| create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 10:00") + week.weeks, ends_at: t("2026-12-14 12:00") + week.weeks) }
+  end
+  RENEWS = "What renewing takes from your card has changed, so nothing is bought yet. Check it and press again.".freeze
+  AT_ONCE = "With \"Renew automatically\" on, it renews at once: another S$955 is taken from your card, as your coming lessons use all of its credit.".freeze
+
+  test "lessons booked since the page was drawn make it renew at once: Pay takes nothing, and the page says so with the box off" do
+    with_payments do |fake|
+      get path
+      stale = form_fields
+      assert_equal "1", stale["auto_renew"]
+      ten_hours_booked
+
+      post "#{path}/buy", params: stale
+      assert_empty fake.held + fake.captured
+      follow_redirect!
+      assert_equal [ RENEWS ], top_error
+      assert_includes css_select("#buy .web-money").map(&:text), AT_ONCE
+      assert_equal "0", form_fields["auto_renew"]
+
+      post "#{path}/buy", params: form_fields.merge("auto_renew" => "1")
+      assert_equal [ [ purchases.sole.intent_id, 95_500 ] ], fake.captured
+      assert purchases.sole.auto_renew
+    end
+  end
+
+  test "the same at the bank's step: the form isn't opened, and the step then says what renewing takes" do
+    with_payments do |fake|
+      get "#{path}?approve=1&auto_renew=1"
+      assert_empty css_select("section .web-money").map(&:text) & [ AT_ONCE ]
+      fields = -> { css_select("#pay-start").sole.then { |button| approve_fields.merge(shown: button["data-shown"]) } }
+      stale = fields.call
+      ten_hours_booked
+
+      post "#{path}/setup", params: stale, as: :json
+      assert_equal({ "error" => RENEWS, "reload" => true }, response.parsed_body)
+      assert_empty fake.held
+      get path
+      assert_includes css_select("section .web-money").map(&:text), AT_ONCE
+      post "#{path}/setup", params: fields.call, as: :json
+      assert_response :ok
+    end
+  end
+
   test "any other refusal of the bank's step doesn't ask the page to open again" do
     with_payments do
       get "#{path}?approve=1"

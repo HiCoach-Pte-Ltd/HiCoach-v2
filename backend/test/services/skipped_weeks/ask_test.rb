@@ -179,6 +179,17 @@ module SkippedWeeks
       assert_equal "week_not_open", refusal(times.last(1), week: week).code
     end
 
+    test "who owes for a lesson can't ask for another time until it is paid" do
+      give_card(lisa)
+      times = free_times(1)
+      with_payments do
+        owed = UnpaidCharge.create!(lesson: lessons(:marcus_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        assert_equal "payment_owed", refusal(times).code
+        owed.update!(paid_at: now)
+        assert_equal "waiting_for_coach", ask(times).status
+      end
+    end
+
     test "a coach who takes no requests to move a lesson still takes these" do
       coach.update!(reschedule_times_limit: 0)
       assert_equal Ask::MAX_TIMES, Ask.limit(coach)

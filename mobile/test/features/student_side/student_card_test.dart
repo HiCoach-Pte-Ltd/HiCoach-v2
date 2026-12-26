@@ -1338,6 +1338,21 @@ void main() {
       });
     }
 
+    testPhone('opened over the lesson once it is booked: approved, the lesson '
+        'is read again', (t) async {
+      final app = _app(lesson: _example('lesson'));
+      await app.pump(t);
+      final router = app.container.read(routerProvider);
+      unawaited(router.push(Routes.studentLesson(_lessonId)));
+      await t.pumpAndSettle();
+      unawaited(router.push(Routes.studentLessonPayment(_lessonId)));
+      await t.pumpAndSettle();
+      final reads = _count(app, 'GET', _lessonPath);
+      await _tap(t, _filled('Approve with your bank'));
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(_count(app, 'GET', _lessonPath), reads + 1);
+    });
+
     testPhone('from a lesson\'s alert, and back on the lesson read again', (
       t,
     ) async {

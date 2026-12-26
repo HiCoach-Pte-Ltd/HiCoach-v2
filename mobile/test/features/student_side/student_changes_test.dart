@@ -360,6 +360,48 @@ void main() {
     });
   });
 
+  testPhone('a double tap on Accept accepts once', (t) async {
+    final app = await _openLesson(
+      t,
+      _app(
+        lesson: _lesson({'coach_request': _request}),
+        reply: (o) => o.path == '$_lessonPath/requests/r1/accept'
+            ? jsonReply(200, _changed('The lesson is now Sun 13 Dec.'))
+            : null,
+      ),
+    );
+    final accept = find.words('Accept Sun 13 Dec, 9:00 am');
+    await t.tap(accept);
+    await t.tap(accept);
+    await t.pumpAndSettle();
+    expect(_posts(app, 'requests/r1/accept'), hasLength(1));
+  });
+
+  testPhone(
+    'cancelled from a lesson opened on Lessons, Lessons is read again',
+    (t) async {
+      const lessons = '/api/v1/student/lessons';
+      final app = _app(
+        reply: (o) => o.method == 'POST'
+            ? jsonReply(200, _changed('The lesson is cancelled.', _cancelled))
+            : null,
+      );
+      await app.pump(t);
+      final router = app.container.read(routerProvider)
+        ..go(Routes.studentLessons);
+      await t.pumpAndSettle();
+      unawaited(router.push(Routes.studentLesson(_id)));
+      await t.pumpAndSettle();
+      final read = app.requestsTo('GET', lessons).length;
+      await _tap(t, find.text('Cancel lesson'));
+      await _tap(t, _button<OutlinedButton>('Cancel lesson'));
+      expect(_posts(app, 'cancel'), hasLength(1));
+      router.pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', lessons).length, greaterThan(read));
+    },
+  );
+
   group('Taking a request back', () {
     testPhone('one whose answer was lost is gone once it is read again', (
       t,
@@ -416,6 +458,7 @@ void main() {
           lesson: _lesson({
             'status': 'Waiting for Daniel',
             'buttons': {..._noButtons, 'take_back': 'Take back request'},
+            'take_back_shown': '8000',
           }),
           reply: (o) => o.path == '$_lessonPath/take_back'
               ? jsonReply(
@@ -435,7 +478,7 @@ void main() {
       );
       expect(find.text('Move lesson'), findsNothing);
       await _tap(t, find.text('Take back request'));
-      expect(_posts(app, 'take_back'), hasLength(1));
+      expect(_posts(app, 'take_back').single.data, {'shown': '8000'});
       expect(find.text('Your request is taken back.'), findsOneWidget);
       expect(find.text('Take back request'), findsNothing);
     });

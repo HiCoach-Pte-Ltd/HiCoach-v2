@@ -5,9 +5,11 @@ import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app_line.dart';
+import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/offline/last_loaded.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/home/earnings_trend.dart';
@@ -16,6 +18,7 @@ import 'package:hi_coach/features/insights/travel_models.dart';
 import 'package:hi_coach/features/notices/notices.dart';
 import 'package:hi_coach/features/setup/setup_controller.dart';
 import 'package:hi_coach/features/student_holiday/student_holiday_controller.dart';
+import 'package:hi_coach/features/student_side/student_providers.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../support/coach_screens.dart';
@@ -150,6 +153,10 @@ void main() {
           });
         }
         if (ben) return offline(o);
+        // Signed out: the server answers nobody.
+        if (o.headers['Authorization'] == null) {
+          return errorReply(401, 'unauthorized');
+        }
         if (o.path == '/api/v1/coach/travel') return travel?.call(o);
         return null;
       },
@@ -217,6 +224,20 @@ void main() {
         .read(studentHolidayProvider.notifier)
         .start(learnerId: 'l1', learnerName: 'Chloe');
     c.read(newsProvider.notifier).came('seen by Mei');
+    c.read(requestsWaitingProvider.notifier).set(4);
+    c.read(unreadMessagesProvider.notifier).set(3);
+    c.read(unreadNoticesProvider.notifier).set(2);
+    c.read(requestsSnoozeProvider.notifier).set(DateTime.utc(2027));
+    c.read(requestsAlarmClosedProvider.notifier).close(['r1']);
+    final olds = [
+      screensOldSinceProvider,
+      homeOfflineSinceProvider,
+      studentHomeOfflineSinceProvider,
+      scheduleOfflineSinceProvider,
+    ];
+    for (final old in olds) {
+      c.read(old.notifier).set(DateTime.utc(2026, 12, 11));
+    }
     final line = c.read(appLineProvider.notifier)
       ..fromStaff('Chat is off today.')
       ..close()
@@ -232,7 +253,59 @@ void main() {
     expect(c.read(topStudentsPieProvider), isFalse);
     expect(c.read(studentHolidayProvider), isNull);
     expect(c.read(newsProvider), (screens: null, latest: null));
+    expect(c.read(requestsWaitingProvider), 0);
+    expect(c.read(unreadMessagesProvider), 0);
+    expect(c.read(unreadNoticesProvider), 0);
+    expect(c.read(requestsSnoozeProvider), isNull);
+    expect(c.read(requestsAlarmClosedProvider), isNull);
+    for (final old in olds) {
+      expect(c.read(old), isNull, reason: "Mei's page, not Ben's");
+    }
     expect(line, c.read(appLineProvider.notifier));
+  });
+
+  testPhone('hearts tapped and reports sent are gone for the next person', (
+    t,
+  ) async {
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => switch ((o.method, o.path)) {
+        ('POST', '/api/v1/sessions') => jsonReply(201, {
+          'token': 'bens',
+          'user': {
+            ...userJson(sides: ['student']),
+            'id': 'u2',
+          },
+        }),
+        ('DELETE', _) => jsonReply(200, <String, Object?>{}),
+        ('PUT', _) => jsonReply(200, {
+          'favourite': true,
+          'heart_label': 'Remove Ada',
+        }),
+        ('POST', '/report') => jsonReply(200, {
+          'line': 'Thanks.',
+          'reported_line': 'You reported this coach.',
+        }),
+        (_, '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    final c = app.container;
+    unawaited(
+      c.read(favouriteHeartsProvider.notifier).set('ada-low', on: true),
+    );
+    unawaited(c.read(sentReportsProvider.notifier).send('/report', 'Rude.'));
+    await t.pumpAndSettle();
+    expect(c.read(favouriteHeartsProvider), hasLength(1));
+    expect(c.read(sentReportsProvider), hasLength(1));
+
+    await _signOut(t, app);
+    await _signIn(t, app);
+    expect(c.read(favouriteHeartsProvider), isEmpty);
+    expect(c.read(sentReportsProvider), isEmpty);
   });
 
   for (final (side, student, pages) in [

@@ -282,6 +282,52 @@ void main() {
     expect(app.requestsTo('GET', _homePath), hasLength(2));
   });
 
+  testPhone('a double tap on the yes cancels once', (t) async {
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/leave'
+            ? jsonReply(200, {'notice': _cancelled, 'group_class': null})
+            : null,
+      ),
+    );
+    await _askToCancel(t);
+    await t.tap(_yes);
+    await t.tap(_yes);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/leave'), hasLength(1));
+  });
+
+  testPhone('a weekly class cancelled late says the charge before the choice', (
+    t,
+  ) async {
+    const cost =
+        "It's less than 24 hours before the class, so you pay S\$60 for the "
+        'place.';
+    await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'GET' && o.path == _path
+            ? jsonReply(
+                200,
+                _class({
+                  'weekly': true,
+                  'learners': [
+                    _learner({
+                      'note': 'The entire series is every Wednesday.',
+                      'cost': cost,
+                    }),
+                  ],
+                }),
+              )
+            : null,
+      ),
+    );
+    await _askToCancel(t);
+    expect(find.text('The entire series is every Wednesday.'), findsOneWidget);
+    expect(find.text(cost), findsOneWidget);
+  });
+
   testPhone('a place cancelled late stays, with what it costs', (t) async {
     final app = await _open(
       t,
@@ -1267,6 +1313,23 @@ void main() {
       expect(app.requestsTo('POST', joinPath), hasLength(1));
       // A notice the API gives is said.
       expect(find.text('Chloe is in.'), findsOneWidget);
+    });
+
+    testPhone('a double tap joins once', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {'notice': null, 'group_class': _class()}),
+          ),
+        ),
+      );
+      await openSheet(t);
+      await t.tap(send);
+      await t.tap(send);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
     });
 
     const placeUrl =
@@ -2312,6 +2375,27 @@ void main() {
       });
       expect(_at(phone), Routes.studentClass(_id));
       expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('a time not offered is said, and the times are read again', (
+      t,
+    ) async {
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.path, o.method)) {
+            (weather, 'GET') => jsonReply(200, _example('class_weather')),
+            (weather, _) => errorReply(422, 'invalid_time'),
+            (_path, _) => jsonReply(200, open),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Report weather'));
+      await _tap(t, find.words('8:30 am · 30 min counts as played'));
+      await _tap(t, find.text('Report weather'));
+      expect(find.text('test message for invalid_time'), findsOneWidget);
+      expect(phone.requestsTo('GET', weather), hasLength(2));
     });
 
     testPhone('before the class it asks the coach to cancel, with no time', (

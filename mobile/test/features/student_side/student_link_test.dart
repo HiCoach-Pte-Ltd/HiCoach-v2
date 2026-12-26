@@ -360,6 +360,21 @@ void main() {
       expect(_at(app), Routes.studentLink(_code));
     });
 
+    testPhone('a double tap accepts once', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/accept'
+              ? jsonReply(200, {'notice': _accepted, 'lesson_link': _booked})
+              : null,
+        ),
+      );
+      await t.tap(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
+    });
+
     testPhone('asks for a new child and a typed place, and sends them', (
       t,
     ) async {
@@ -923,6 +938,10 @@ void main() {
     await t.pumpAndSettle();
 
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
+    // What the sheet said, sent back as it came.
+    expect(app.requestsTo('POST', '$_path/decline').single.data, {
+      'shown': '0',
+    });
     expect(find.text(_notice), findsOneWidget);
     expect(_at(app), Routes.studentHome);
     expect(find.text('Accept this lesson?'), findsNothing);

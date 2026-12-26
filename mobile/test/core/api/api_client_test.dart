@@ -521,6 +521,29 @@ void main() {
     );
   });
 
+  test('only a change with no answer the app can read has the screens read '
+      'again', () async {
+    // A page that failed would otherwise be asked for again and again.
+    var lost = 0;
+    for (final (answer, ask, again) in [
+      (json(500, null), (ApiClient c) => c.get('/api/v1/x'), 0),
+      (json(500, null), (ApiClient c) => c.post('/api/v1/x', asks: true), 0),
+      (json(500, null), (ApiClient c) => c.post('/api/v1/x'), 1),
+      (json(200, ['?']), (ApiClient c) => c.get('/api/v1/x'), 0),
+      (json(200, ['?']), (ApiClient c) => c.post('/api/v1/x', asks: true), 0),
+      (json(200, ['?']), (ApiClient c) => c.post('/api/v1/x'), 1),
+    ]) {
+      lost = 0;
+      final c = client(
+        FakeAdapter((_) => answer),
+        InMemoryTokenStore(),
+        onAnswerLost: () => lost++,
+      );
+      await expectLater(ask(c), throwsA(isA<ApiError>()));
+      expect(lost, again);
+    }
+  });
+
   test('an answer the app cannot read counts as lost, a refusal does not', () {
     ApiError answered(int status) => ApiError('code', 'message', status);
     expect(answerLost(answered(200)), isTrue);

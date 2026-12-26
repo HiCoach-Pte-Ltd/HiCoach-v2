@@ -60,7 +60,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
       assert_equal "held", called_off.card_payments.sole.status
       new_one = lesson(starts_at: t("2026-12-17 10:00"))
       run_job
-      assert_equal %w[held released], [ kept, called_off ].map { _1.card_payments.sole.status }
+      assert_equal %w[held released], [ kept, called_off ].map { _1.reload.card_payments.sole.status }
       assert_empty new_one.card_payments
       assert_empty fake.captured
     end

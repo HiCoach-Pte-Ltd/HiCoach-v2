@@ -210,12 +210,11 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
-      # A charge's answer was lost before the report was accepted.
-      return Money.new(state: :checking) if cancellation&.reason == "coach_no_show" && CardPayment.still_checking?(@lesson)
-      return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
+      checking = Payments::TakenEarly.unsure?(@lesson)
+      return Money.new(state: checking ? :checking : :not_charged) unless cancellation&.reason == "failed_hold"
 
       note = hold_failed(cancellation)
-      Money.new(state: !%i[not_approved approval_shut].include?(note) && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
+      Money.new(state: checking ? :checking : :not_charged, note: note)
     end
 
     def hold_failed(cancellation)

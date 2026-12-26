@@ -441,6 +441,68 @@ Codemagic's and Google's were compared with extracts of their help pages.
   `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone, except as B says.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
 
+**The next build (from 1 January, when Codemagic's minutes start again)**
+
+Everything for it is ready. It is **2.0.1**, and its number comes by itself: 29, unless a store has had a higher one. You press one button (step 2 below), or say "start the test build" to Claude. It needs the same
+names in Codemagic's settings as build 28. One check is new: a wrong `APPLE_REDIRECT_URI` now stops the build in its first minutes and prints the right address ("The step that checks the settings" below). Then steps 4 and 5, where it says 2.0.1 and 29 in place of 2.0.0 and 28, and N1 to N15 in
+[two-phones.md](two-phones.md#the-next-build-201-what-is-new-and-only-a-phone-can-show).
+
+**Before you press the button, look at two values (2 minutes),** because a wrong one costs minutes of the month. In Codemagic: **Teams → Global variables and secrets**, group `hicoach_app_config`. `APPLE_REDIRECT_URI` must be
+exactly this, with nothing before or after it:
+
+```text
+https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/api/v1/sessions/apple/callback
+```
+
+`API_BASE_URL` must be the same address up to `.run.app`. If Codemagic hides a value, type it in again from here.
+
+**What Claude checked on 26 Dec 2026,** on a fresh copy of `main` (`34220899d2`), with Codemagic's own steps and made-up settings:
+
+- **Android: built.** All 4,641 tests pass, and both files were made: 2.0.1, build 29. Against build 28 it asks for the same permissions, and still needs Android 7 or later. On a pretend Android 15 phone it was put over build 28,
+  opened, was left and opened again, and showed the email sign-in. Nobody was signed in, and the key was a test one, so Google Play's own signing wasn't tried.
+- **iPhone: only read, because it needs a Mac.** The permissions and their sentences are those of build 28, and it still needs iOS 15 or later. Two places in `AppDelegate.swift` are new, and Codemagic will be the first to build them. If the
+  iPhone's step is red, look there first.
+- **Packages:** four are newer. Two of them (`firebase_core` 5.3.0, `firebase_messaging` 17.2.0) bring newer code of Google's for notices on both phones, and ask for no new setting. That is why notices are second in the list.
+- **Not looked at:** Codemagic itself, its values and its minutes. By extracts of its news page it builds with Xcode 27.2 since 29 Nov, so build 28 had that one too, and 27.3 is there but not used by itself yet. Apple asks for Xcode 27 from April 2027.
+
+**The words for the testers.** For Apple: App Store Connect → **TestFlight** → the build → **Test Details**, the box **What to Test**. For Google: step 5.1, the box **Release notes**; it has a line
+like `<en-SG>` above and below, and the words go between them. The names of these boxes weren't checked on the screen. Both boxes may stay as they are: only you read them.
+
+```text
+HiCoach 2.0.1, for the test site: made-up people, no real money. Never type a real card.
+
+Please try, in this order:
+N1. Update without deleting the app first. You should still be signed in.
+N2. A booking request on a locked phone: the notice, and on Android the alarm.
+N3. iPhone: an all-day event marked Busy in Apple Calendar closes that day for students.
+N4. Continue with Google or Apple as somebody new: HiCoach asks if you are 18 or over.
+N5. Sign out: HiCoach's notices leave the phone's list.
+N6. Buy the same package twice: HiCoach asks first.
+N7. Android with the largest text: no word is broken in two.
+N10. The phone's time zone set to London: lessons keep their Singapore times, and the page says so.
+N11. Change a coach's weekly hours without saving, close the app, and open it again: the change is still there.
+
+Tell us the number with its N, what you saw, and which phone. A picture helps.
+```
+
+For Google, which takes 500 characters:
+
+```text
+For the test site: made-up people, no real money. Never type a real card.
+Try:
+N1 update without deleting the app: still signed in
+N2 a request on a locked phone: the alarm shows
+N4 Google sign-in as somebody new: asks if you are 18
+N5 sign out: HiCoach's notices are gone
+N6 the same package twice: HiCoach asks first
+N7 largest text: no broken words
+N10 time zone London: times stay Singapore's
+N11 weekly hours changed, app closed: still there
+Tell us the number, what you saw, which phone.
+```
+
+**Claude, once this build is made:** raise the version name in `mobile/pubspec.yaml` to 2.0.2, for the store (`releases.md`, rule 7), and write the build's commit at the top of A.
+
 **The steps**
 
 **Steps 1 to 3 are done for build 28.** They are here for a next build. Claude can do them: tell it "start the test build", in a session that runs in the Default environment.
@@ -468,7 +530,7 @@ Look first whether Codemagic has minutes left (the end of this step).
       can't be installed. If you aren't sure, send Claude a screenshot of the choices before you answer.
    3. In the menu on the left, under **Internal Testing**, open the group. Your Apple Account's email must be in its list. If it
       isn't, press **Invite Testers**, tick yourself and press **Add**. The new build should be in the group's list too. If it
-      isn't, press **Add Builds**, choose it, press **Next**, type "Test build" as what to test, and press **Add**.
+      isn't, press **Add Builds**, choose it, press **Next**, paste the words for the testers above, and press **Add**.
    4. On the iPhone, install **TestFlight** from the App Store, sign in with that same Apple Account and open it. Press
       **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number, 28.
 5. **The Android phone.**

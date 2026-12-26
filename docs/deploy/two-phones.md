@@ -70,13 +70,37 @@ No need to report these. The next build has the repair.
 - From Android 15, the phone's own three buttons are white on a light bar.
 - Under **Account**, Lisa has no **Payments**, no **Your name** and no **Sign out on all phones**.
 
+## The next build (2.0.1): what is new and only a phone can show
+
+Compared on 26 Dec 2026: build 28 (`0792a3d`) and the app of that day. What could do most harm comes first. **Don't delete the app before the first one.** These are N1 to N15: send Claude the number with its N. "Try 3" without an N is one of "The hour" above.
+What is new and looks the same in a browser isn't here: Claude can press that itself.
+
+- [ ] **N1. Update over build 28** (both phones), signed in as Daniel or Lisa. Good: it opens, still signed in. Bad: it closes by itself, or asks you to sign in.
+- [ ] **N2. Notices and the alarm: tries 3 and 5 again.** The part that receives them is newer on both phones. Good: as there, also with HiCoach swiped away.
+- [ ] **N3. An all-day event marked Busy** (iPhone, Daniel, after try 9). In the iPhone's Calendar make an all-day event on a day Lisa can book, and set **Show As** to **Busy**. Open HiCoach and wait a minute. Good: Lisa can't book that day. Then set it to **Free**, and do the same. Good: she can.
+  Then look at the days with a birthday or a public holiday in your Calendar. Good: still open. This is new iPhone code that was never on an iPhone.
+- [ ] **N4. Somebody new** (both phones). **Continue with Google** or **Continue with Apple**, with an account you didn't use in try 2. Good: "Only people of 18 and over have their own sign-in.", and **Make my account** works only after the tick.
+- [ ] **N5. The next person on the phone** (both). With a HiCoach notice in the phone's list, sign out. Good: it is gone from the list.
+- [ ] **N6. The same package again: try 7.** Good: "Buy another?" with **Buy another for S$750** and **Not now**. Press **Not now**: nothing is bought.
+- [ ] **N7. Large text on Android 14 or later.** Daniel on Android with the phone's font size at its largest, Lisa on the iPhone. As Lisa, ask for a lesson as in try 3, and open Daniel's app. Good: no word is broken in two on the request ("Decline", "Accept"). Swipe back from the screen's edge: the request closes, and the page under it stays.
+- [ ] **N8. The phone's own three buttons on Android 15 or later** (only if yours shows buttons and not a line). Good: dark on the light bar, also after you leave HiCoach and come back. They were on a pretend phone.
+- [ ] **N9. The yellow lines are gone** (Android). Close the alarm of try 5 without answering, then open Lisa's Home in flight mode. Good: "Unlock your phone to use HiCoach." and "Last updated ..." have no yellow line under them.
+- [ ] **N10. A phone abroad** (both). Set the phone's time zone to London by hand, and open **Schedule** as Daniel and a lesson as Lisa. Good: the lessons keep their times, and "Times are Singapore time." stands near the top. Set it back.
+- [ ] **N11. Half-done work comes back** (both). As Daniel: his photo, **Weekly hours**, change one day, don't save. Go to the phone's home screen, then swipe HiCoach away, and open **Weekly hours** again. Good: "The hours you changed are still here. They aren't saved yet." Leave without saving.
+- [ ] **N12. Two quick taps** (both) on **Cancel** on a lesson. Good: the sheet opens and stays, and nothing is cancelled.
+- [ ] **N13. Less movement** (iPhone). Settings → Accessibility → Motion → **Reduce Motion**, then sign out. Good: the ball on the first page stands still.
+- [ ] **N14. VoiceOver says what is wrong** (iPhone; step 7 of [A](joshua-steps.md#a-a-test-build-on-your-phones-about-an-hour) turns it on). As Lisa: **Account**, **Change password**, then the button **Change password** with both boxes empty. Good: it says "Type your current password."
+- [ ] **N15. Share on an iPad,** if you have one. As Daniel, share your booking page. Good: Apple's list opens beside the button.
+
+**New, and this test build can't show it:** that signing out also signs out hicoach.app's pages inside the app, because the app opens only the real hicoach.app inside itself; that a sign-in now lasts 30 days after its last use; and a parent
+who takes over a child's sign-in, because the test site has no such child. The first belongs to the first build for the live server.
+
 ## Not in this hour
 
 **When you have more time, with build 28:** the card from Thailand, `3569 5999 9909 7585`, which must be refused while the card before it stays. Then no signal, a photo and a video, moving a lesson with the calendar on, installing from a coach's page, and a holiday changed on two phones. The last five are numbers 8 to 11 and 13 of
 "The tries on a test build" in [the roadmap](../roadmap.md). Its number 12, Google Calendar, waits for its key ([E](joshua-steps.md#e-google-calendar-20-minutes-then-googles-review)).
 
-**Only with the next build:** the pop-up for a second package, "I'm 18 or over" for somebody new, listening to a booking with VoiceOver, a parent who takes over a child's sign-in, a phone set to another
-country's time, and an all-day event marked Busy in Apple Calendar.
+**Only with the next build:** the section above this one.
 
 **Not before a second version is in the stores:** "Update required".
 

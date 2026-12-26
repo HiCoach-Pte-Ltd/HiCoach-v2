@@ -209,6 +209,24 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "in line and owing for a lesson: no change to joining automatically, and no place for who had picked that" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      %i[lisa nina].zip(%i[chloe_dec_19 marcus_today]).each do |user, lesson|
+        UnpaidCharge.create!(lesson: lessons(lesson), payer: users(user), amount_cents: 8000, reason: "issuer_declined")
+      end
+      assert_equal "payment_owed", refusal { change_way(group_class, :nina, "automatic", at: now + 3.minutes) }
+
+      held = fake.held.size
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_equal [ false, "missed", held ], [ in_class?(group_class, :lisa), wait_of(:lisa).status, fake.held.size ]
+      assert_equal "owed", told(:lisa, "class_place_missed").sole.data["reason"]
+    end
+  end
+
   test "automatic joining stops 3 hours before: after that everyone in line is told, nothing is held, and whoever joins first has it" do
     with_payments do |fake|
       group_class = full_class

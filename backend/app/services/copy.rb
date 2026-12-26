@@ -155,6 +155,7 @@ module Copy
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
+    "new_time_card" => "The new time is now too soon to put your card right afterwards, so nothing is moved yet. Put your card right first.",
     "new_time_late" => "The new time can no longer be cancelled free, so nothing is moved yet. Check it and press again.",
     "class_changed" => "Something about this class has changed, so no place is booked yet. Check it and press again.",
     "class_wait_changed" => "Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again.",
@@ -338,6 +339,8 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
+    "decline_money_changed" => "What happens to the money for this lesson has changed, so it isn't declined yet. Check it and press again.",
+    "take_back_money_changed" => "What happens to the money for this lesson has changed, so your request isn't taken back yet. Check it and press again.",
     "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",

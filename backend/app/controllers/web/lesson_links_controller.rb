@@ -68,11 +68,11 @@ module Web
     def decline
       return redirect_to(page_path) unless current_user
 
-      LessonLinks::Decline.new(@link, current_user, now: Time.current).call
+      LessonLinks::Decline.new(@link, current_user, now: Time.current, shown: text_param(:shown)).call
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:confirm_error] = e.message unless e.code == "link_closed" && page_now.declined_by_viewer?
-      redirect_to page_path
+      redirect_to(e.code == Shown::CODE ? "#{page_path}/decline" : page_path)
     end
 
     private
