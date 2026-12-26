@@ -4115,6 +4115,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   3. Words typed in a box stay dark while the box is off. The brand's table says grey.
   4. With text at 200%, a date on two lines is centred in its box. On one line it is at the left.
 - **S780. A turning circle has a name** (#2311). Where a button or a page of the app shows only a turning circle, a screen reader now says what is going on. The bank account's button says "Saving…" (Claude's choice, 26 Dec 2026).
+- **S781. No Sunday is promised that can't be kept** (#2319; Claude's choice, 27 Dec 2026). A coach changes their bank account before their ID is checked. The notice and the email named the Sunday the money can go. Now they read: "Your first payout waits until HiCoach has checked your ID. It can't go to your UOB account ending 7890 before Sun 20 Dec." The email leaves the bank's name out, as before. Every other coach reads what they read before.
 
 ### Seen on 24 Dec, and left for now
 
