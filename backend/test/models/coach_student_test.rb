@@ -54,6 +54,21 @@ class CoachStudentTest < ActiveSupport::TestCase
     assert_equal [ "Chloe", lisa.name ], listed.map(&:first).sort
   end
 
+  test "a buyer the coach books straight away stays on the list with their note when a child books later" do
+    buy
+    own = Learner.find_by!(user: lisa)
+    coach.student_notes.create!(learner: own, body: "Wants Saturdays")
+    CoachSport.find_or_create_by!(coach_profile: coach, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    params = { sport_id: sports(:tennis).id, student: { learner_id: own.id, payer_id: lisa.id },
+               starts_at: "2026-12-21T08:00:00+08:00", duration_minutes: 60, repeats: false,
+               place_chosen_by: "coach", location_name: "Kallang Tennis Hub", court_booker: "student" }
+    travel_to(now) { Lessons::BookConfirmed.new(coach, ActionController::Parameters.new(params), now: now).call }
+
+    CoachStudent.join!(coach, payer: lisa, learner: learners(:chloe), on: now.to_date)
+    assert_equal [ "Chloe", lisa.name ], listed.map(&:first).sort
+    assert_equal own, coach.student_notes.sole.learner
+  end
+
   test "a child with a note already keeps it, and the buyer's comes after it" do
     buy
     own = Learner.find_by!(user: lisa)
