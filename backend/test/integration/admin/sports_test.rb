@@ -103,6 +103,18 @@ class AdminSportsTest < ActionDispatch::IntegrationTest
     assert_nil Sport.find_by(id: paddle.id)
   end
 
+  test "whichever listing a coach keeps, staff come back to the same merge, with the next coach on it" do
+    paddle, padel = %w[Paddle Padel].map { Sport.create!(name: _1) }
+    %i[daniel mei].each { |coach| [ paddle, padel ].each { |sport| CoachSport.create!(coach_profile: coach_profiles(coach), sport: sport, hourly_rate_cents: 9000) } }
+    compare = "/admin/sports/#{paddle.id}/compare?with=#{padel.id}"
+    get compare
+    keep = css_select("form[action='/admin/sports/#{paddle.id}/keep']").find { _1["data-ask"].start_with?("Keep Paddle for Daniel Reyes and remove their Padel listing?") }
+    post keep["action"], params: keep.css("input").to_h { [ _1["name"], _1["value"] ] }
+    assert_redirected_to compare
+    follow_redirect!
+    assert_equal [ "Mei" ], css_select("form[action$='/keep']").map { _1["data-ask"][/Daniel|Mei/] }.uniq
+  end
+
   test "keeping a listing is refused once the coach no longer teaches both" do
     paddle = Sport.create!(name: "Paddle")
     padel = Sport.create!(name: "Padel")

@@ -49,6 +49,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
     get admin_unpaid_lessons_path
     assert_select "[aria-label='To give back by hand'] input[name=amount][value='80.00']", 1
+    # The question is about what is typed, and says so when that isn't the lesson's price.
+    form = css_select("form[action='#{admin_old_app_refunds_path}']").sole
+    assert_equal "Mark S${amount} as given back to #{lisa.name}? This moves no money: do it once you have refunded it in Stripe.", form["data-ask"]
+    assert_equal "The lesson was S$80, and you typed another amount.", form["data-ask-other"]
 
     [ "", "0", "eighty", "-5", "80.5" ].each do |typed|
       post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: typed }
@@ -69,7 +73,15 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     get admin_lesson_path(lesson)
     assert_match(/Given back by hand, in Stripe.*S\$84\.50: the coach didn.*t show up/m, response.body)
 
-    2.times { delete admin_old_app_refund_path(refund) }
+    get admin_unpaid_lessons_path
+    assert_equal "Put #{lisa.name}'s S$84.50 back on the list to give back? This moves no money, and doesn't put the lesson on again.",
+                 css_select("form[action='#{admin_old_app_refund_path(refund)}']").sole["data-ask"]
+    delete admin_old_app_refund_path(refund)
+    # A colleague whose page still has the button: who took it back, and when, stays.
+    travel_to t("2026-12-12 09:30")
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    delete admin_old_app_refund_path(refund)
+    assert_equal [ sam, t("2026-12-12 08:45") ], [ refund.reload.undone_by, refund.undone_at ]
     assert_equal "#{lisa.name}'s S$84.50 is to give back again. The lesson isn't put on again.", flash[:notice]
     get admin_unpaid_lessons_path
     assert_includes response.body, "Unpaid (1)"
@@ -286,7 +298,9 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
   test "an approver marks a lesson as paid to the coach in person" do
     owed = owed_lesson
     sign_in_approver
-    post paid_admin_unpaid_lesson_path(owed), params: { to: "coach" }
+    page
+    form = css_select("form").find { _1.text.strip == "Paid the coach directly" }
+    post form["action"], params: form.css("input").to_h { [ _1["name"], _1["value"] ] }
     body = back_on_the_page
     assert_includes body, "#{lisa.name}'s S$80 is marked as paid to Daniel Reyes."
     assert_includes body, "To the coach in person, marked by Sam Staff"
@@ -295,6 +309,33 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     # Marking it again is refused.
     post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
     assert_includes back_on_the_page, "That lesson is paid already."
+  end
+
+  test "a card still held for the lesson while Airwallex can't be reached: it isn't marked paid, and staff read to try again" do
+    owed = owed_lesson
+    CardPayment.create!(lesson: owed.lesson, payer: lisa, payment_card: give_card(lisa), status: "held", amount_cents: 8000, intent_id: "int_1")
+    sign_in_approver
+    with_payments do |fake|
+      fake.down = true
+      post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
+      assert_includes back_on_the_page, "Airwallex can't be reached just now, so it isn't marked yet. Try again in a few minutes."
+      assert_not owed.reload.paid?
+    end
+  end
+
+  test "what is owed the longest stands first, and what was given back last does" do
+    sign_in_staff
+    lessons = [ [ "2026-12-10 10:00", users(:marcus) ], [ "2026-12-09 10:00", lisa ] ].map do |at, payer|
+      create_confirmed(learner: :chloe, payer: payer, status: "completed", starts_at: t(at), ends_at: t(at) + 1.hour)
+    end
+    lessons.zip([ "2026-12-11 09:00", "2026-12-10 09:00" ]) do |lesson, at|
+      UnpaidCharge.create!(lesson: lesson, payer: lesson.payer, amount_cents: 8000, reason: "declined", created_at: t(at))
+      OldAppRefund.create!(lesson: lesson, amount_cents: 8000, given_back_at: t(at), given_back_by: users(:nina))
+    end
+    page
+    names = ->(table) { css_select("#{table} tbody tr").map { |row| row.text[/#{lisa.name}|#{users(:marcus).name}/] } }
+    assert_equal [ lisa.name, users(:marcus).name ], names.call("table[class=admin-table]")
+    assert_equal [ users(:marcus).name, lisa.name ], names.call("[aria-label='Given back by hand']")
   end
 
   test "staff not named to approve payouts see the page but not the buttons, and can't use them" do

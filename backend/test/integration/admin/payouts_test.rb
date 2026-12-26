@@ -75,8 +75,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     withdrawal = asked
     sign_in_staff
     sent = { recipient_id: "ben_daniel", bank: "dbs", last4: "4321", staff: User.find_by!(email: "sam@hicoach.app"), status: "paid" }
-    2.times { withdrawal.payouts.create!(**sent, amount_cents: 131_956, request_id: "number #{_1}", created_at: t(SUNDAY) + _1.hours) }
-    withdrawal.update!(status: "paid", amount_cents: 131_956, extra_cents: 131_956, extra_at: t(SUNDAY) + 2.hours)
+    [ 131_956, 139_956 ].each_with_index { |cents, i| withdrawal.payouts.create!(**sent, amount_cents: cents, request_id: "number #{i}", created_at: t(SUNDAY) + i.hours) }
+    withdrawal.update!(status: "paid", amount_cents: 139_956, extra_cents: 131_956, extra_at: t(SUNDAY) + 2.hours)
     page
     assert_select ".admin-nav a", "Payouts (1)"
     assert_select "#sent-twice li", text: /S\$1,319\.56 is off the wallet, and the coach is told\./
@@ -262,6 +262,43 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a payout held back by a colleague while the list is being sent: staff read how many went, and that one didn't" do
+    with_payments do |fake|
+      asked
+      meis = mei_asks
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        balance = fake.balance
+        fake.define_singleton_method(:balance_cents) do
+          Payouts::Hold.new(meis, by: StaffMember.sole.user, now: Time.current).hold!("The bank asked us to wait") unless meis.reload.held?
+          balance
+        end
+        body = approve(count: 2, total_cents: 144_956)
+        assert_includes body, "Approved. 1 payout is being sent: S$1,399.56 in all."
+        assert_includes body, "1 of the 2 on your list changed meanwhile, or someone else approved them, so you didn&#39;t send them."
+        assert_equal daniel, Payout.sole.withdrawal.coach_profile
+      end
+    end
+  end
+
+  test "a payout made smaller since the coach asked says by how much, and is sent again as what is left" do
+    with_payments do
+      withdrawal = asked
+      withdrawal.update!(amount_cents: 131_956, reduced_cents: 8000)
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        page
+        assert_match(/\AS\$1,319\.56\s*less S\$80 for a payment a student gets back\z/, css_select("[aria-label='Payouts to send now'] tbody td")[1].text.strip)
+        withdrawal.update!(status: "failed")
+        page
+        form = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
+        assert_includes form["data-ask"], "Send S$1,319.56 again"
+        post form["action"], params: form.css("input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+        assert_includes back_on_the_page, "S$1,319.56 is being sent again."
+      end
+    end
+  end
+
   test "a payout held back with a reason stays off the list until it is released" do
     with_payments do |fake|
       daniels = asked
@@ -270,6 +307,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       travel_to t(SUNDAY) do
         post hold_admin_payout_path(daniels)
         assert_includes back_on_the_page, "Type why this payout is held back."
+        # The page puts it beside that coach's box, and what was typed back in it.
+        assert_equal [ "#{hold_admin_payout_path(daniels)} ", "reason" ], %w[data-form data-field].map { |name| css_select("[data-refused]").sole[name] }
         post hold_admin_payout_path(daniels), params: { reason: "a" * 501 }
         assert_includes back_on_the_page, "Keep the reason to 500 characters."
         assert_not daniels.reload.held?
@@ -515,6 +554,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           assert_includes body, text
         end
         assert_not_includes body, "Approve and send"
+        assert_not_includes body, "Go to Approve"
         assert_includes approve(count: 1, total_cents: 139_956), "Only staff named to approve payouts can send them."
         assert_equal [ 0, "requested" ], [ Payout.count, withdrawal.reload.status ]
         assert_no_enqueued_jobs

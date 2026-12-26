@@ -210,6 +210,9 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     refund.package_purchase.update!(paynow: true)
     get admin_coach_path(coach)
     assert_includes css_select("table#paid-back form[action='#{again}']").first["data-ask"], "915.12 back to Sarah Koh's bank account again?"
+    perform_enqueued_jobs(only: CardRefundsJob) { post again }
+    assert_equal "S$915.12 is being sent back to the bank account again.", flash[:notice]
+    assert_equal "failed", refund.reload.status
     refund.package_purchase.update!(paynow: false)
 
     @fake.refuse_refund = false

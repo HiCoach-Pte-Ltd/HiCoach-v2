@@ -81,6 +81,20 @@ class AdminFeesTest < ActionDispatch::IntegrationTest
     assert_select "form[action='/admin/fees/new'] input[name=percent][value='5']"
   end
 
+  test "a cancelled change ends no fee and is before none, and the latest start day stands first" do
+    sign_in_approver
+    post "/admin/fees", params: TYPED
+    delete "/admin/fees/#{Fees.coming.id}"
+    post "/admin/fees", params: TYPED.merge(percent: "4", starts_on: "2027-01-08")
+    travel_to t("2027-01-08 09:00")
+    sign_in_approver
+    get "/admin/fees"
+    rows = css_select("[aria-label='Every change to the fee'] tbody tr").map { |row| [ row.at_css("td"), row.at_css("td:nth-child(4) div") || row.at_css("td:nth-child(4)"), row.at_css("td:last-child") ].map { _1.text.squish } }
+    assert_equal [ [ "Fri 8 Jan 2027", "3.6% + S$1", "In force" ],
+                   [ "Tue 5 Jan 2027", "3.6% + S$1", "Cancelled by sam@hicoach.app on Tue 22 Dec 2026, 10:00 am" ],
+                   [ "HiCoach's start", "None", "Ended Fri 8 Jan 2027" ] ], rows
+  end
+
   test "a refused change says why, saves nothing and keeps what was typed in the boxes" do
     sign_in_approver
     get "/admin/fees/new", params: TYPED.merge(starts_on: "2026-12-30")
@@ -91,6 +105,8 @@ class AdminFeesTest < ActionDispatch::IntegrationTest
     assert_select "input[name=package_hour][value='0.75']"
     post "/admin/fees", params: TYPED.merge(percent: "25")
     assert_equal "The percentage is from 0 to 20, with up to 2 decimal places, like 3.6.", flash[:alert]
+    follow_redirect!
+    { percent: "25", flat: "2", package_flat: "1.00", package_hour: "0.75", starts_on: "2027-01-05" }.each { |name, value| assert_select "input[name=#{name}][value='#{value}']", 1 }
     post "/admin/fees", params: TYPED.merge(flat: [ "2" ])
     assert_equal "The amount for each payment is in dollars from 0 to 10, like 1 or 0.50.", flash[:alert]
     assert_equal 1, Fee.count

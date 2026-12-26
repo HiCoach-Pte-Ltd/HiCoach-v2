@@ -184,6 +184,16 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_includes rows.sole.text, "Left by Sam Staff, Mon 14 Dec 2026, 10:00 am"
   end
 
+  test "the report dealt with last stands first under Dealt with" do
+    [ "Ana Lim", "Ben Ong" ].each_with_index do |name, i|
+      open = report(make_review(daniel, name: name), at: NOW - (5 - i).hours)
+      travel 1.hour
+      post "/admin/review_reports/#{open.id}/leave"
+    end
+    get "/admin/reviews", params: { view: "dealt_with" }
+    assert_equal [ "Ben Ong", "Ana Lim" ], rows.map { _1.text[/Ana Lim|Ben Ong/] }
+  end
+
   test "the coach's page lists every review, the last changed first, each with its state and open report" do
     shown = make_review(daniel, name: "Ana Lim", words: "Great coach.", at: NOW - 1.day)
     hidden = make_review(daniel, name: "Ben Ong", at: NOW - 2.days)
