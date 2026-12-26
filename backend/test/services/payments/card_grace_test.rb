@@ -634,6 +634,24 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "a lesson moved later and back again is asked about at once: the last notice counts, not an earlier one with the same time" do
+    joined
+    lesson = lesson_on(14, at: "09:00")
+    with_payments do
+      run_at(t("2026-12-11 10:00"))
+      assert_match(/by Sun 13 Dec, 9:00 am/, told.sole.body)
+
+      lesson.update!(starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+      run_at(t("2026-12-12 10:00"))
+      assert_match(/by Wed 16 Dec, 9:00 am/, told.last.body)
+
+      lesson.update!(starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+      2.times { run_at(t("2026-12-12 12:00") + _1.minutes) }
+      assert_equal 3, told.count
+      assert_match(/by Sun 13 Dec, 9:00 am/, told.last.body)
+    end
+  end
+
   test "credit that pays for all of it, for somebody who joined here: nothing is asked" do
     joined
     give_credit(sarah, 60)

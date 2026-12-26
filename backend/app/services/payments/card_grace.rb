@@ -178,12 +178,12 @@ module Payments
       asked.to_h { [ _1["id"] || _1["lesson_id"] || _1["place_id"], _1["by"] || _1["add_by"] ] }
     end
 
-    # When the payer was last told about this lesson. A notice that gave them longer than they have now doesn't count.
+    # When the payer was last told about this lesson: only its newest notice counts, and not when that gave them longer
+    # than they have now.
     def self.last_told(told, lesson, ask)
-      told.reverse.find { |notice|
-        asked = asked_about(notice)
-        asked.key?(lesson.id) && !(ask[:add_by] && asked[lesson.id] && Time.zone.parse(ask[:add_by]) < Time.zone.parse(asked[lesson.id]))
-      }&.created_at
+      notice = told.reverse.find { asked_about(_1).key?(lesson.id) } or return
+      by = asked_about(notice)[lesson.id]
+      notice.created_at unless ask[:add_by] && by && Time.zone.parse(ask[:add_by]) < Time.zone.parse(by)
     end
 
     def self.daily?(last, now) = now >= next_reminder(last, now)
