@@ -117,14 +117,14 @@ also has to start the job each time.
 
 ## The hours of the night
 
-Joshua decides. The hours are Claude's sums for a start at 1 am, **not measured (Recommended: Claude's choice, 26 Dec 2026)**. After the load it adds up to
-75 to 80 minutes with no fault in it, so a start at 1 am leaves about ten minutes to spare. An earlier start waits for Joshua's answer (Q97). Try them against the clock in the rehearsal. Write them on paper, and set an alarm for each before step 1.
+Joshua decides. The hours are Claude's sums for a start at 1 am, **not measured (Recommended: Claude's choice, 26 Dec 2026)**. With no fault the jobs
+are on at about 3:50 am and HiCoach opens at about 4:05 am ("How long each step took"), so a start at 1 am leaves about ten minutes to spare. An earlier start waits for Joshua's answer (Q97). Try them against the clock in the rehearsal. Write them on paper, and set an alarm for each before step 1.
 
 | At this hour | If you aren't here yet, it is a no-go |
 |---|---|
 | **2:00 am** | Step 1 is done: the old app has stopped and its last charge and payout went through. From now on there is no time for a second copy either |
 | **2:30 am** | "Loaded." (step 4). 2 am is better |
-| **3:00 am** | "Every number passes." (step 8). Whoever runs the old app rings Joshua now if they have heard nothing |
+| **3:10 am** | "Every number passes." (step 8). Whoever runs the old app rings Joshua now if they have heard nothing |
 | **3:30 am** | The checks by hand and the last look are right, and you said "Go". Only then start on the old app's holds |
 | **4:00 am** | "Jobs are running." If the check's last note gives a time, take one hour before that time when it is earlier than 4 am. Write down the earlier of the two at step 8 |
 
@@ -621,12 +621,12 @@ Every time must be before the minute the copy began. **(Tried on the made-up cop
 | The copy fails, or is an old one | `live load` says STOPPED, or the first line of `live import dry` gives a time hours too early | On: take or load it again. Back if "Loaded." isn't there by 2:30 am | The old app's holds are released (step 9) |
 | **The old app took a booking after the copy** | The last look, above: a time later than the copy | Before "Go", on: first find how it got in and close that. Then a new copy, `live load`, `live import empty` and everything after it again. After 2 am there is no time for that: back. `live import check` doesn't show a late cancellation even with the new copy loaded, so don't go by it | The old app's holds are released |
 | The same, seen only after "Go" | A student or coach says a lesson is missing | On. Write down who and when, and the coach books it in v2. A package bought that late was paid in Stripe: send Claude the name and the hours | Too late to go back for one booking |
-| The import stops: "stopped and nothing was written" | Step 6. The dry run says it first | Send Claude the lines. Back if the check hasn't passed by 3 am | The old app's holds are released |
+| The import stops: "stopped and nothing was written" | Step 6. The dry run says it first | Send Claude the lines. Back if the check hasn't passed by 3:10 am | The old app's holds are released |
 | **The jobs are on too early, before the import** | `live import empty` and `write` refuse: "The jobs are on" | On: switch them `off`, wait 5 minutes, run it again. Nobody was in v2 to hear anything | The old app's holds are released |
 | **The jobs are on too early, after the import** | `live import fill` and `check` refuse with the same words. `cards-write` doesn't | On: switch them `off` at once, then `fill`, `cards-write` and `check`. An hour of it, tried: 1 person was asked for a card that came over in the next step, and every number passed. Tell those people they need do nothing. A lesson about 24 hours away can be cancelled in that hour for want of the card (not tried): tell Claude how long the jobs were on, so that it looks. With the cards already in, prices are held too: release the old app's holds for those lessons, or they are held twice | The first email. After it, "Going back", the row "jobs on, not released" |
 | `hicoach.app` or `api.hicoach.app` stops opening during the night | A phone with Wi-Fi off. Try a second phone first | The commands of steps 4 to 8 go on: they don't use these addresses. **No "Go" until all three open.** Not by 3:30 am: back | The old app's holds are released |
 | A command stops, or Cloud Shell closes | "If a step stops halfway", above | On: run it again | The old app's holds are released |
-| **Close HiCoach** isn't in the admin panel | Step 5 | Don't empty. Only staff who may approve payouts can use it: sign in with that account. Still not there: send Claude what the page shows. Back if "Loaded." and "v2 is empty." aren't both there by 2:30 am | The old app's holds are released |
+| **Close HiCoach** isn't in the admin panel | Step 5 | Don't empty. Only staff who may approve payouts can use it: sign in with that account. Still not there: send Claude what the page shows. Back if "v2 is empty." isn't there by 2:40 am | The old app's holds are released |
 | **The bank says no to the one real card**, or v2 asks for the card again | Step 7 | First find out if it is only this card: save it again in v2 by hand and send the request once more. If that works, the moved cards are at fault: tell Claude, and no "Go" before you both know why. If that fails too, try another person's card. If no card can be held at all: back, because nobody could pay | The old app's holds are released |
 | **A check by hand fails** | Step 8 | Back if nobody can sign in with an email and password, if no staff account can sign in with Google, or if a credit balance differs from the old app's and Claude can't say why by 3:30 am. If it is one person's sign-in and others get in: write the name down and go on | The old app's holds are released |
 | A hold in the old app can't be released | Step 9 | On. Write it down and go on with the next. The student sees the price held twice until the bank lets the old one go, in about a week **(not checked)**. The old app is off, so it takes nothing. Try that one again in the morning | |
@@ -964,10 +964,25 @@ can ask for a custom time, or the coach sends a lesson link.
 
 ## How long each step took
 
-**For Joshua: HiCoach is closed for about 2 hours that night, and the longest step is waiting up to an hour for the old app to take
-the money for its last lesson.** The 2 hours are the times in "The night on one page" added up. They leave out the old app's last
-copy, switching the jobs off and on, and the photos and videos, which nobody has timed on Google. So keep to the 1 am to 5 am in
-the announcement. The longest thing a computer does is loading the copy: 5 min 32 s.
+**For Joshua: with no fault, HiCoach is closed for about 3 hours that night.** From a stop at 1 am it opens at about 4:05 am. The longest step is waiting up to an
+hour for the old app to take the money for its last lesson. Only the copy, the load and the import's commands were ever timed. The rest is a guess, so keep to
+the 1 am to 5 am in the announcement. Whether it starts earlier is Joshua's to say (Q97).
+
+| Step | Minutes | Known from | Done at about |
+|---|---|---|---|
+| 1. The last charges and the payout | up to 60 | not timed | 2:00 am |
+| 2. The snapshot | 10 | not timed | 2:10 am |
+| 2. The last copy | 13 | timed on 12 Dec | 2:23 am |
+| 4. The load. The jobs go off meanwhile (step 3) | 6 | timed on Google, 5 min 32 s | 2:29 am |
+| 5. Close v2, the backup, empty it, the staff list | 7 | a guess: the backup isn't timed on Google | 2:36 am |
+| 6 to 8. `dry`, `write`, `fill-dry`, `fill`, `cards-dry`, `cards-write`, `check` | 20 | the commands took 24 to 45 s each on Google, the two for the cards not timed there. Starting each one and Claude's reading are a guess | 2:56 am |
+| 7. One real card, before the check | 10 | a guess | 3:06 am |
+| 8. The checks by hand | 20 | a guess | 3:26 am |
+| The last look, then the old app's holds | 11 | a guess | 3:37 am |
+| 9. The jobs on | 10 to 15 | not timed on Google | 3:50 am |
+| 9. Watching for 10 minutes, the reviewers, "Open HiCoach" | 13 | the 10 are fixed, the rest a guess | 4:05 am |
+
+The photos and videos (step 9b) aren't in it: they can wait for another day. Nor is the time the stores need.
 
 From the first rehearsal. Each time is from starting the job to its end.
 
