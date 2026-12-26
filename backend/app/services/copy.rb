@@ -325,6 +325,7 @@ module Copy
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
     "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
+    "link_other_weeks" => "The weeks of these lessons have changed, so nothing is booked yet. Check them and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
     "book_price_changed" => "The price changed. Check the new price and try again.",

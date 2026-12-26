@@ -175,6 +175,30 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a weekly lesson: a week the page left out isn't booked unseen, nor one fewer than it said" do
+    @link = make_link(repeats: true, starts_at: "2026-12-17T08:00:00+08:00")
+    changed = "The weeks of these lessons have changed, so nothing is booked yet. Check them and press again."
+    accept = ->(shown) { post path("accept"), params: { shown: shown }, headers: auth(:lisa) }
+    refused = lambda do |shown|
+      accept.(shown)
+      assert_equal [ 409, "shown_changed", changed ], [ response.status, *error.values_at("code", "message") ]
+      assert_equal "waiting_for_student", @link.first_lesson.reload.status
+    end
+
+    old = accept_screen.dig("accept", "shown")
+    holiday = CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 1, 7), ends_on: Date.new(2027, 1, 7))
+    refused.(old)
+    old = accept_screen.dig("accept", "shown")
+    holiday.destroy!
+    refused.(old)
+
+    2.times do
+      accept.(accept_screen.dig("accept", "shown") || old)
+      assert_response :ok
+    end
+    assert_equal "confirmed", @link.first_lesson.reload.status
+  end
+
   # Daniel changes the link's lesson in his app.
   def daniel_changes(**changes)
     patch "/api/v1/coach/lessons/#{lesson.id}", params: changes, headers: auth(:daniel), as: :json
