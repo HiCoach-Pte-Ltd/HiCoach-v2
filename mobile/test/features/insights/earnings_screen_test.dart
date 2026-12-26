@@ -257,6 +257,10 @@ void main() {
     expect(find.text('23.5'), findsOneWidget);
     expect(find.text(r'January looks like S$1,944'), findsOneWidget);
     expect(find.text('Marcus is away for part of January.'), findsOneWidget);
+    expect(
+      find.text("Amounts are after HiCoach's fee, except what students paid."),
+      findsOneWidget,
+    );
     // It is the Wallet tab's second part; the first is the balance.
     await tap(t, find.text('Balance'));
     expect(find.text('Available'), findsOneWidget);
