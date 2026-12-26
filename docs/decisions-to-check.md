@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M274, P61, P62, Q86, Q94, Q95, Q96, D69 and D110 to D130 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M275, P61, P62, Text 16, Q86, Q94, Q95, Q96, D69 and D110 to D130 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 64 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 65 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -117,6 +117,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 |---|---|---|
 | M114 (true words) | A lesson that is on while the move runs, and no card came over. Is it all right that HiCoach asks for the money afterwards? | Yes, all right |
 | M274 | A coach says after the move that the old app still owes them money. Who looks, and how are they paid? | You look in Stripe, and pay by bank transfer |
+| M275 | A student's bank wants to approve the payment at booking, and the student leaves that page. Does the coach still get the request? | Yes, as today |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
@@ -142,6 +143,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | P62 | Shall HiCoach delete, after each month, how many travel distances it looked up for each account? | Yes, and the two privacy documents name it |
 | P53 (details) | Which proof do staff ask for before they remove a parent, who of them may do it, and how long are the note about it and the reason they type kept? Shall staff cancel the lessons which that parent booked? How long is a child's profile kept after the last parent's account has closed? Until then staff ask you each time | None: only you can say |
 | Q58 (Text 15 on the page) | hicoach.app's privacy page still says that all-day events don't count. In HiCoach one that is marked Busy now does. May the page say so? The words are under Q58 | None: read the sentence first |
+| Text 16 | The terms don't say yet that an amount a bank takes back comes off the coach's wallet. Shall they? The words are on the page | None: read the sentence first |
 | Q84 | How long does HiCoach keep two small records? | As I suggest for both |
 | Q86 | When staff switched somebody off and the account is closed 3 years later, does HiCoach keep the id of their Google or Apple sign-in, only to refuse them? | Yes, keep it for this only |
 | Q77 | A coach is ill and cancels the day. Keep the penalty points? | Staff take them off |
@@ -1158,6 +1160,10 @@ Still open, and on the page where you tap:
 - **M274. A coach says that the old app still owes them.** In the second week after the move Daniel writes that two lessons of S$80 in the old app were never paid out to him. The new app can't show it, and his new wallet starts at S$0.
   Recommended: you look the lessons up in Stripe. If he is right, you pay him by bank transfer, as you decided on 18 Dec for a coach who was owed money then. Staff tell him: "You're right, S$[amount] for [lessons] wasn't paid. We send it to your bank account by [day]." Nothing is added to his new wallet, so HiCoach's sums stay right. Until you have looked, staff promise nothing.
   Other way: staff add it to his new wallet. That needs a new button, and the money would have to be put into Airwallex first. Not built.
+- **M275. The bank's approval at booking, left open.** Sarah asks Daniel for a lesson of S$80. Her bank wants to approve the payment, and she closes that page. Today Daniel gets the request all the same, and Sarah's lesson page goes on asking her to approve. If Daniel accepts and she
+  never does, the lesson is cancelled 24 hours before it starts, or soon after he accepts when it is nearer than that. Nothing is charged. A lesson link from a coach already works the other way: without the approval nothing is booked.
+  The spec says both. A sentence marked as decided says that the booking is not made, and a later one, Claude's choice, says what happens today.
+  Recommended: as today. Sarah doesn't lose the time because of one step, and is asked again. Other way: the request goes to Daniel only once her bank has approved. Then he never keeps a time for a lesson that may fall away, but a student who misses the step has booked nothing. Not built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -2361,6 +2367,7 @@ Still open, and on the page where you tap:
   - Never: the 3 hours end on 31 December, and Daniel is paid for them without teaching.
   Recommended: the rule. HiCoach wouldn't enforce it: it goes into the handbook for your staff.
   Answered on 24 Dec: yes, the rule. It is in the staff handbook (#1652). The panel itself still takes any day up to a year.
+- **Text 16 (legal). What a bank takes back from a coach.** The terms don't say yet that an amount a bank takes back comes off the coach's wallet, though the spec says that coaches agree to it there. The proposed words are on the page. Nothing in the terms is changed.
 - **Q58. All-day events in a coach's calendar.** Daniel writes "Family trip" over the whole of Saturday and marks it "Busy". On the iPhone HiCoach takes no notice of all-day events,
   so students can still book that Saturday. From Google it does, and the day is closed. The spec has the iPhone's rule only.
   - "Busy" blocks the day on both: nobody books Daniel on his trip. A birthday that is marked "Busy" closes a day too. The iPhone's part is in the
