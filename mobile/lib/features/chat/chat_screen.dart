@@ -17,6 +17,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_foot.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
@@ -54,6 +55,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     text: widget.draft ?? _halfTyped[widget.id],
   );
   bool _sending = false;
+  bool _sendingCard = false;
   bool _loadingEarlier = false;
   String? _error;
 
@@ -179,7 +181,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       case _Add.lesson:
         unawaited(context.push(Routes.chatLesson(widget.id)));
       case _Add.bookingPage:
+        setState(() => _sendingCard = true);
         await _try(chat.sendBookingPage);
+        if (mounted) setState(() => _sendingCard = false);
       case _Add.whatsapp:
         final url = thread.whatsappUrl;
         if (url != null && !await sharing.open(Uri.parse(url))) {
@@ -271,8 +275,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     } else {
-      body = (_) =>
-          Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = (_) => const Center(child: HcWaiting());
     }
 
     return Scaffold(
@@ -299,7 +302,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       : (_) => ChatComposer(
                           side: ChatSide.coach,
                           controller: _text,
-                          sending: _sending,
+                          sending: _sending || _sendingCard,
                           error: _error,
                           onSend: _send,
                           onChanged: () => setState(() {}),

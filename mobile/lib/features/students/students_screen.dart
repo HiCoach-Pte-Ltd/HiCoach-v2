@@ -18,6 +18,7 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/page_top.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
@@ -77,7 +78,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     } else {
       children = [
         const SizedBox(height: HiCoachShape.space40),
-        Center(child: CircularProgressIndicator(color: c.emerald700)),
+        const Center(child: HcWaiting()),
       ];
     }
 

@@ -35,7 +35,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Claude, who has to mend it first (25 Dec) | Website |
 | 10 | [airwallex-tries.md](airwallex-tries.md), "Joshua's part": one paste on Airwallex's test site, with C2 in it. Then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once), and "Ten minutes on the test site" in [not-seen-yet.md](not-seen-yet.md#ten-minutes-on-the-test-site-any-day) | Knowing that nobody is charged, refunded or paid out twice | 50 minutes, and 30 on another day | Nothing | Nothing | Live |
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
-| 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
+| 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** The page to tick off is [two-phones.md](two-phones.md) | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
 | 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | The sentence about crash reports on hicoach.app/privacy, for items 6 and 7. You said yes to it on 24 Dec (Q23). It goes there once you have read the texts (row 6). The live half of item 6 needs row 15 | Live |
 | 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Claude's line in the list of what is kept (Q9, your yes of 24 Dec). The live half, at its end, needs row 15 | Live |
@@ -412,7 +412,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 
 ### A. A test build on your phones (about an hour)
 
-**Start here:** the build is done, so steps 1 to 3 are behind you. Read "Before you start", then go to "The try over the old app". It sends you to steps 4 and 5 at the right moment.
+**Start here:** the build is done, so steps 1 to 3 are behind you. Read "Before you start", then open [two-phones.md](two-phones.md). It sends you to the other steps at the right moment.
 
 The test app goes to you through TestFlight on the iPhone and Google Play's internal testing on Android. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
@@ -481,7 +481,7 @@ Look first whether Codemagic has minutes left (the end of this step).
       link to the phone.
    4. On the phone, open the link, accept, and follow it to Google Play. Press **Install** or **Update**. The test version
       can take some minutes to show. If Play offers only **Open**, wait and look again.
-6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
+6. Do the tries: [two-phones.md](two-phones.md), one page to tick off. It takes about an hour, with "The try over the old app" in it. Send Claude what you saw.
 7. **Listen to a booking once (5 minutes, with the next build: in build 28 some buttons and prices are still read badly).** Only a real phone says how a
    blind person hears HiCoach. Use the iPhone.
    1. Open HiCoach, signed in as Lisa (`lisa.moh@example.sg`, the sample people's password).
@@ -520,15 +520,8 @@ HiCoach back first ("Before you start" says how).
      deleted. Sign out there (the photo at the top of Home, then the bottom of the page), and go on.
    - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude. To get today's
      HiCoach back, see "Before you start".
-6. Press **Sign in with email** and sign in as `daniel@example.sg`, with the sample people's password.
-   - The first time can take half a minute. If it asks for a WhatsApp number, type your own and press **Continue**.
-   - You should see: Daniel's Home. If you allowed notices in the old app, "Turn on notifications" doesn't come again. Tell Claude if it
-     does. If you said no there, allow HiCoach's notices in the phone's own Settings now, or tries 2 and 3 can't work.
-   - Android may ask something else, once: "Show requests over the lock screen". Press **Open settings** and allow it. Try 3
-     needs it, and it doesn't come a second time.
-7. Swipe the app away and open it again. You are still signed in as Daniel. Both phones are Daniel now: the first of the tries
-   says who signs out.
-8. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
+6. Go on with try 2 in [two-phones.md](two-phones.md).
+7. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
    Claude a picture of any that comes.
 
 **If a step turns red**

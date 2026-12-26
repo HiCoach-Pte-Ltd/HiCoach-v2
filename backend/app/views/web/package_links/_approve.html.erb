@@ -12,7 +12,7 @@
   <p class="web-error" id="pay-error" role="alert" hidden></p>
   <div id="pay-form" class="web-card-form" hidden></div>
   <noscript><p class="web-hint"><%= Payments::PageBand::NO_SCRIPT %></p></noscript>
-  <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>" data-have-minutes="<%= @have %>" data-latest-purchase="<%= @latest %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
+  <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>" data-shown="<%= @page.shown %>" data-have-minutes="<%= @have %>" data-latest-purchase="<%= @latest %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
   <p class="web-hint"><%= Payments::PageBand.safe_line %></p>
   <a class="web-keep" id="pay-not-now" href="<%= page_with(@page.promo_code, auto_renew: @auto_renew) %>"><%= Payments::PageBand::NOT_NOW %></a>
 </section>
@@ -92,7 +92,7 @@
       say("");
       box.innerHTML = ""; // a form the bank's answer was refused for
       hicoachSend(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew"), promo_code: button.getAttribute("data-promo-code"),
-                                     shown_cents: button.getAttribute("data-shown-cents"), have_minutes: button.getAttribute("data-have-minutes"),
+                                     shown_cents: button.getAttribute("data-shown-cents"), shown: button.getAttribute("data-shown"), have_minutes: button.getAttribute("data-have-minutes"),
                                      latest_purchase: button.getAttribute("data-latest-purchase") }, sorry, path)
         .then(function (j) {
           // Nothing for the bank to approve (a promo code took the whole price, or the package is bought

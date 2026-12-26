@@ -14,6 +14,10 @@ module GroupClasses
   # stays as it is today. So a change planned before and not started is replaced, and with today's price and place it is
   # called off, and the students are told that too. The same change sent twice tells them once.
   #
+  # changed names what the coach changed on the screen ("rates", "place", "starts_on"), with only the class sizes changed in
+  # rates. The rest stays as it is by now, planned or not, so an old screen can't undo what another phone saved. Without it
+  # (an older app) the change is everything sent.
+  #
   # Not for a class a student started: its price holds the distance to the place the student asked for.
   class ChangeTerms
     PLACE = %i[location_name place_id location_detail].freeze
@@ -27,6 +31,7 @@ module GroupClasses
       @series = group_class.group_class_series
       @group_class = group_class
       @params = params
+      @changed = Array(params[:changed]) if params.key?(:changed)
       @now = now
     end
 
@@ -34,9 +39,11 @@ module GroupClasses
       CoachLock.with(@group_class.coach_profile) do
         refuse("class_over") unless self.class.open?(@group_class.reload, now: @now)
         @series.reload.settle_terms!(@now)
-        rates, place = read_rates, read_place
+        rates = read_rates if changed?("rates")
+        place = read_place if changed?("place")
         higher = rates && higher?(rates)
-        later = { next_rates: (rates.to_h if higher), **(place || {}).transform_keys { :"next_#{_1}" } }.compact
+        kept = planned.reject { |field, _| field == :next_on || changed?(field == :next_rates ? "rates" : "place") }
+        later = { **kept, next_rates: higher ? rates.to_h : kept[:next_rates], **(place || {}).transform_keys { :"next_#{_1}" } }.compact
         next if later.any? && !(rates && !higher) && planned.except(:next_on) == later && same_start?
 
         later[:next_on] = read_day if later.any?
@@ -47,6 +54,8 @@ module GroupClasses
     end
 
     private
+
+    def changed?(what) = @changed.nil? || @changed.include?(what)
 
     # later: what starts on a day of its own. lower: rates that start at once.
     def change(later, lower:)
@@ -131,6 +140,7 @@ module GroupClasses
       return if @params[:rates].blank?
 
       rates = Rates.read(@params[:rates])
+      rates = Rates.new((planned[:next_rates] || @series.rates).merge(rates.to_h)) if @changed
       rates.refuse_unless_set!(from: @series.min_students, up_to: @series.capacity)
       rates unless sizes.all? { rates.for(_1) == @series.rate_card.for(_1) }
     end
@@ -160,6 +170,8 @@ module GroupClasses
     def earliest = PriceChange.earliest_rise_on(@now)
 
     def asked_day
+      return planned[:next_on] if !changed?("starts_on") && planned[:next_on]&.>=(earliest)
+
       @params[:starts_on].blank? ? earliest : Date.iso8601(@params[:starts_on].to_s)
     rescue ArgumentError
       refuse_day

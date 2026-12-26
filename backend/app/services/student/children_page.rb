@@ -38,7 +38,13 @@ module Student
     def self.field(code) = FIELDS[code]
 
     def title = "Your children"
-    def intro = "Add each child you book lessons for. A coach sees the child's name and the age they reach this year."
+
+    def intro
+      [ "Add each child you book lessons for. A coach sees the child's name and the age they reach this year.",
+        ("Lessons moved from the old HiCoach app stay in your name, also when they're for a child." if moved_lessons?) ]
+        .compact.join(" ")
+    end
+
     def none_line = "You haven't added a child yet"
     def none_hint = "Add one below, and you can then book lessons for them."
     def years = Children.years(@now)
@@ -118,6 +124,14 @@ module Student
     def self.parent_removed_notice(parent, child) = "#{parent.name} is no longer a parent of #{child.name}."
 
     private
+
+    # The old app had no children, so a parent's lessons came over in the parent's own name, and nobody can change that on a
+    # lesson. Said while one is still to come, or a week of a weekly one that came over.
+    def moved_lessons?
+      came = ->(table) { V1Import.where(v2_table: table).select(:v2_id) }
+      ahead = Lesson.where(payer: @user, learner: Learner.where(user: @user), status: Lesson::OPEN_STATUSES, starts_at: @now..)
+      ahead.where(id: came.("lessons")).or(ahead.where(recurring_series_id: came.("recurring_series"))).exists?
+    end
 
     def in_line?(parent, child) = GroupClassWait.waiting.exists?(payer_id: parent.id, learner_id: child.id)
 

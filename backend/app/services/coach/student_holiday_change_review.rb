@@ -27,7 +27,7 @@ module Coach
       { id: @change.holiday.id, title: title, intro_lines: intro_lines, warning: warning, lines: lines.map(&:to_h),
         rejoin_lines: rejoin_lines, nothing_line: nothing_line, resume_lines: resume_lines, waive: waive, told_line: told_line,
         button: button, keep_label: keep_label, starts_on: starts_on, ends_on: ends_on,
-        seen_starts_on: was[0], seen_ends_on: was[1] }
+        seen_starts_on: was[0], seen_ends_on: was[1], shown: shown }
     end
 
     # "Chloe's holiday, Sat 19 Dec – Sat 9 Jan, is set. Lisa and Tom have been told."

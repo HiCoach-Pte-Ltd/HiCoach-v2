@@ -586,6 +586,7 @@ class BookingDetails {
       cardLine = j['card_line'] as String?,
       steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : null,
       shownCents = jsonShownCents(j),
+      shown = j['shown'] as String?,
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
           question: jsonString(w, 'question'),
@@ -631,6 +632,10 @@ class BookingDetails {
   /// it came; null while the request would be refused.
   final int? shownCents;
 
+  /// The same for the coach's rules these words and [weekly] say: free
+  /// cancelling, and what counts when weather stops a lesson.
+  final String? shown;
+
   /// Asked before sending while "Repeat every week" is off. The first time
   /// with this coach, "Just this lesson" is the green button (an older server
   /// doesn't say).
@@ -657,7 +662,8 @@ class PickedPlace {
   }) : name = jsonString(j, 'name'),
        address = jsonOptString(j, 'address'),
        chargeCents = jsonInt(j, 'charge_cents'),
-       chargeLine = jsonOptString(j, 'charge_line');
+       chargeLine = jsonOptString(j, 'charge_line'),
+       shown = j['shown'] as String?;
 
   final String ticket;
 
@@ -669,6 +675,10 @@ class PickedPlace {
   /// Sent back as `place_charge_cents`; never shown or added up here.
   final int chargeCents;
   final String? chargeLine;
+
+  /// Sent back as `place_shown`: what [chargeLine] says of a lesson that no
+  /// trip is made for.
+  final String? shown;
 }
 
 /// What sending answers.

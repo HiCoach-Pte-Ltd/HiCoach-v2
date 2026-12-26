@@ -50,6 +50,7 @@ module Student
     def starts_on = @plan.starts_on.iso8601
     def ends_on = @plan.ends_on.iso8601
     def learner_ids = @plan.learners.map(&:id)
+    def shown = @plan.shown
 
     private
 

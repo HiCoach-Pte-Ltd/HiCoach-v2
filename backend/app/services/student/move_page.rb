@@ -60,6 +60,8 @@ module Student
     def lesson_path = "/home/lessons/#{@lesson.id}"
     def move_path = "#{lesson_path}/move"
 
+    def shown = Reschedules::Ask.shown(@lesson)
+
     def series? = Reschedules::Ask.series?(@lesson)
     def series_change? = Reschedules::Ask::SERIES_SCOPES.include?(@scope)
 

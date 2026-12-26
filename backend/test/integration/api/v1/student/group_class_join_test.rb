@@ -327,7 +327,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_equal [ "joined", [ "You're next in line." ] ], [ body.dig("group_class", "state"), body.dig("group_class", "waits").pluck("line") ]
     assert_equal [ [ lisa.id, "automatic" ] ], GroupClassWait.waiting.pluck(:payer_id, :way)
     assert_equal({ "way" => "tell", "button" => %(Change to "Tell me when there's a place"), "api_path" => "#{path(group_class)}/wait_way" },
-                 body.dig("group_class", "waits").sole["other_way"])
+                 body.dig("group_class", "waits").sole["other_way"].except("shown"))
 
     send_wait(group_class, { child_names: [ "Chloe" ] })
     assert_response :conflict

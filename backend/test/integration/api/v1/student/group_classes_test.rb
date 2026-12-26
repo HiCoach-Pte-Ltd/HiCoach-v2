@@ -101,7 +101,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
                  body["invite"].values_at("title", "line", "button")
     assert_equal({ "url" => group_class.url, "shown" => shown, "code" => group_class.display_code, "heading" => "Beginners' clinic with Daniel Reyes",
                    "message" => "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. " \
-                                "3 places are left. See the details and join here: #{shown}" }, body.dig("invite", "share"))
+                                "See the details and join here: #{shown}" }, body.dig("invite", "share"))
     assert_equal [ group_class.url, "https://hicoach.app/chat/daniel-reyes" ], body.values_at("web_url", "chat_url")
   end
 
@@ -302,7 +302,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "waiting", "Chloe is on the waiting list" ], body.values_at("state", "title")
     assert_equal [ { "learner_id" => chloe.id, "line" => "1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list",
                      "other_way" => { "way" => "tell", "button" => %(Change to "Tell me when there's a place" for Chloe),
-                                      "api_path" => "#{path(group_class)}/wait_way" } } ], body["waits"]
+                                      "api_path" => "#{path(group_class)}/wait_way", "shown" => body.dig("wait", "shown") } } ], body["waits"]
     assert_equal [ nil, "Add someone else to the waiting list" ], body["buttons"].values_at("join", "wait")
 
     post path(group_class, "stop_waiting"), params: { learner_id: learners(:marcus).id }, headers: auth(:lisa), as: :json

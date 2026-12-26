@@ -13,6 +13,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import 'rates_screen.dart' show SettingsPage;
 
@@ -335,13 +336,9 @@ class _Switches extends ConsumerWidget {
               ),
             ),
           ] else
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: HiCoachShape.space24,
-              ),
-              child: Center(
-                child: CircularProgressIndicator(color: c.emerald700),
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: HiCoachShape.space24),
+              child: Center(child: HcWaiting()),
             ),
         ],
       );
