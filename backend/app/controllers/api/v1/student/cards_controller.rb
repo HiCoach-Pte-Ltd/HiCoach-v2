@@ -34,11 +34,12 @@ module Api
         # POST /api/v1/student/card {intent_id, shown_cents}: Airwallex's screen finished; check with Airwallex, keep
         # the card, and pay what is owed with it. shown_cents is the screen's, sent back as it came: when what is owed
         # is no longer that, the card is kept but pays nothing (amount_changed) and the app reads the screen again.
+        # The screen, with what was paid with the card (CardPage.paid_line) as notice, or nil.
         def create
           paid = ::Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current, shown_cents: params[:shown_cents]).paid
           return render_error(:conflict, paid.refusal, Copy.refusal(paid.refusal)) if paid.refusal == "amount_changed"
 
-          render json: screen
+          render json: { **screen, notice: paid.notice }
         rescue ::Payments::Unavailable => e
           unavailable(e, "card_unavailable")
         end

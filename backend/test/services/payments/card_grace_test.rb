@@ -183,7 +183,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
         travel_to(now) { perform_enqueued_jobs(only: PushJob) }
         assert_equal 1, fake.sent.size
         assert_equal "Add your card to keep your lesson on Tue 15 Dec", notice.reload.title
-        assert_equal "Your card didn't move over from the old HiCoach app, so the payment for your lesson with Daniel " \
+        assert_equal "You have no card saved in the new HiCoach app, so the payment for your lesson with Daniel " \
                      "on Tue 15 Dec, 10:00 am can't be held yet. Add your card by Mon 14 Dec, 10:00 am, or the lesson is cancelled.",
                      notice.body
       end
@@ -235,7 +235,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     with_payments do
       assert_enqueued_emails(1) { 2.times { run_at(now) } }
       notice = told.sole
-      body = "Your card didn't move over from the old HiCoach app. These lessons need one: " \
+      body = "You have no card saved in the new HiCoach app. These lessons need one: " \
              "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am. " \
              "Your lesson with Daniel on Thu 17 Dec, 10:00 am is cancelled if there is no card by Wed 16 Dec, 10:00 am."
       assert_equal [ "Add your card for 2 lessons", body ], [ notice.title, notice.body ]
@@ -325,7 +325,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     soon
     lesson_on(15, learner: :chloe)
     with_payments { run_at(now) }
-    assert_equal "Your card didn't move over from the old HiCoach app. These lessons need one: " \
+    assert_equal "You have no card saved in the new HiCoach app. These lessons need one: " \
                  "Your lesson with Daniel on Sun 13 Dec, 7:00 am goes ahead, and S$80 is taken when it ends. " \
                  "Chloe's lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am.", told.sole.body
   end
@@ -764,7 +764,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert card_missing?(now)
       notice = reminders.sole
       assert_equal "Add your card to pay for your lesson on Sun 13 Dec", notice.title
-      assert_equal "Your card didn't move over from the old HiCoach app, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
+      assert_equal "You have no card saved in the new HiCoach app, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
                    "The lesson goes ahead. Add your card now, and S$80 is taken when it ends.", notice.body
       assert_equal [ "S$80 to pay", "Sarah has no card saved yet. #{goes_ahead}" ], note[:payment].values_at(:line, :note)
       assert_equal "Remind Sarah Koh to add a card. #{goes_ahead}", note[:card_missing_line]

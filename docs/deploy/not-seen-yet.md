@@ -8,7 +8,7 @@ lists what has never been seen with the real one, the worst first. **It gives no
 
 1. **Other companies' answers.** Airwallex's approval and its written yes (rows 1 and 2), Amazon's yes to emails for everybody (row 3), Google on Android (row 5), and the stores' reviews (row 20). The saved cards take longest, about 4 weeks, but the night can go without them.
 2. **About 2 hours at a computer** for tries that need nothing first: rows 3, 7, 10 and 11, and "Ten minutes" below.
-3. **About 1 hour with two phones** (row 12). No try of the new app on a real phone is written down.
+3. **About 1 hour with two phones** (row 12), with [two-phones.md](two-phones.md) to tick off. No try of the new app on a real phone is written down.
 4. **The live server, which isn't made yet** (rows 15 to 18). Most of what is unknown about Google's servers can only be seen there.
 5. **Whoever runs the old app**, who has to say how it is stopped and opened again (row 6).
 
@@ -23,17 +23,17 @@ lists what has never been seen with the real one, the worst first. **It gives no
 | 5 | **The night's commands** move the old app's data on Google Cloud. The import ran on a real copy once, the rest never there | No date for the night until they are mended. The old app is only copied | An evening, with Claude | Row 16: [cutover.md](cutover.md), "The rehearsal, in clicks" |
 | 6 | **HiCoach can go back to an earlier hour** when its data is damaged. Making the copy has a try of its own, moving HiCoach onto it had none | On the worst day, the way back is tried for the first time | 45 minutes, half of it waiting | "Going back an hour", below, in row 17 |
 | 7 | **HiCoach can go back to the version before**, and the jobs go off and on | A bad release stays up, and cards may be charged wrongly meanwhile | 30 minutes | Row 18: S, tries 4 and 5 |
-| 8 | **Phones let the new app land on the old one**, and it opens | Everybody who updates on the night is stuck. After the release there is no way back | 15 minutes, two phones | Row 12: [A](joshua-steps.md#a-a-test-build-on-your-phones-about-an-hour), "The try over the old app" |
+| 8 | **Phones let the new app land on the old one**, and it opens | Everybody who updates on the night is stuck. After the release there is no way back | 15 minutes, two phones | Row 12: [two-phones.md](two-phones.md), try 1 |
 | 9 | **Google** lets HiCoach be installed on Android, and both **stores** say yes | No night, or a night for iPhones only | 2 minutes, then 1 hour of forms. Up to 7 days of waiting, sometimes longer | Rows 5 and 20 |
 | 10 | **Airwallex may charge the cards that move from the old app**, without the student there | Everybody who pays by card adds it again. The night can go on | 30 minutes, and about 4 weeks of waiting | Rows 1, 21 and 22 |
-| 11 | **Sign-in with Google and Apple** works on phones, in the browser, and for people from the old app | Those people can't get in. An account from the old app that signs in this way has no password to fall back on | 4 minutes on phones, 10 in the browser. A moved person only on the night | Row 12, try 6. Row 8. [cutover.md](cutover.md), step 9 |
+| 11 | **Sign-in with Google and Apple** works on phones, in the browser, and for people from the old app | Those people can't get in. An account from the old app that signs in this way has no password to fall back on | 5 minutes on phones, 10 in the browser. A moved person only on the night | Row 12, try 2. Row 8. [cutover.md](cutover.md), step 9 |
 | 12 | **Google's sign-in lets your staff into the admin panel** | Nobody can approve a payout or decide a disagreement | 2 minutes | "Ten minutes", below |
-| 13 | **Notices reach a locked phone** (Firebase, Apple, Google) | A coach misses a request. The urgent ones go by email too | 11 minutes, then once more on the live server, where another program sends them | Row 12, tries 2 and 3. `live.md`, step 6, item 3 |
-| 14 | **The phone's card form** and the bank's page inside the app | Nobody can add a card in the app. hicoach.app in a browser is the way round | 6 minutes | Row 12, try 4 |
+| 13 | **Notices reach a locked phone** (Firebase, Apple, Google) | A coach misses a request. The urgent ones go by email too | 11 minutes, then once more on the live server, where another program sends them | Row 12, tries 3 and 5. `live.md`, step 6, item 3 |
+| 14 | **The phone's card form** and the bank's page inside the app | Nobody can add a card in the app. hicoach.app in a browser is the way round | 5 minutes | Row 12, try 6 |
 | 15 | **"Update HiCoach"** stops an old version of the app | A version with a bad fault can't be called back | Can't be tried before a second version is in the stores. Try it with that one | [K](joshua-steps.md#k-making-old-versions-of-the-app-update-2-minutes-only-when-an-old-version-must-stop-working) |
 | 16 | **You hear when something breaks**: Google's alerts, the log, Sentry | A fault goes on until somebody complains | 5 minutes, and 20 for Sentry | `live.md`, step 7. Row 13. The log: "Ten minutes", below |
-| 17 | **A coach's own calendar** blocks their hours (Google, and Apple's on the iPhone) | A coach is booked over a dentist's appointment | 20 minutes for Google, 4 for Apple | Row 11. Row 12, try 7 |
-| 18 | **A hicoach.app link opens the app** | It opens the browser instead. Everything still works there | 5 minutes, then 2 on the phones | Row 7. Row 12, try 5 |
+| 17 | **A coach's own calendar** blocks their hours (Google, and Apple's on the iPhone) | A coach is booked over a dentist's appointment | 20 minutes for Google, 5 for Apple | Row 11. Row 12, try 9 |
+| 18 | **A hicoach.app link opens the app** | It opens the browser instead. Everything still works there | 5 minutes, then 2 on the phones | Row 7. Row 12, try 8 |
 | 19 | **Google Maps** finds a place and opens it on a phone | The place is typed by hand, and a distance charge may be missing | 3 minutes | "Ten minutes", below |
 | 20 | **WhatsApp** opens with the message ready | The coach copies the text by hand | 2 minutes | "Ten minutes", below |
 | 21 | **Apple ends a sign-in** when an account closes | Apple can hold the app back in its review | 15 minutes | Row 14 |

@@ -145,6 +145,7 @@
         <% end %>
         <p class="web-money"<%= " data-answer" if @page.promo_code %>><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
         <% if @page.charges? %>
+          <%= hidden_field_tag :shown_card, @page.shown_card, id: nil %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <button type="submit" class="web-link-button" formaction="<%= @page.path %>/card">Change</button></p>
         <% end %>
         <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>" id="buy-pay" data-busy="<%= @page.buying_label %>"><%= @asking ? @page.another_by_card_button : @page.by_card_button %></button>

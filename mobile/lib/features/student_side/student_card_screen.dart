@@ -149,6 +149,8 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     // As the screen said when the button was pressed: it can be read again
     // under Airwallex's.
     final shown = ref.read(cardScreenProvider).value?.shownCents;
+    final messenger = ScaffoldMessenger.of(context);
+    String? paid;
     if (_unanswered == null) {
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
@@ -162,17 +164,21 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     if (_unanswered case final intent?) {
       if (mounted) setState(() => _saving = true);
       try {
-        await control.save(intent, shownCents: shown);
+        paid = await control.save(intent, shownCents: shown);
         _unanswered = null;
       } on ApiError catch (e) {
         if (_turnedDown(e)) _unanswered = null;
         rethrow;
       }
     }
-    if (!mounted || !stillOpen(this) || !widget.closes) return;
-    if (ref.read(cardScreenProvider).value?.owed == null) {
+    if (paid != null && saidOnceClosed(this, messenger, paid)) return;
+    if (!mounted || !stillOpen(this)) return;
+    if (widget.closes && ref.read(cardScreenProvider).value?.owed == null) {
+      if (paid != null) sayNotice(messenger, paid);
       leaveSaved(context, Routes.studentAccount, true);
+      return;
     }
+    setState(() => _notice = paid);
   });
 
   Future<void> _refresh() async {

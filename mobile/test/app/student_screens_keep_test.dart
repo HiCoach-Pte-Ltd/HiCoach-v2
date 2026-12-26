@@ -511,6 +511,7 @@ void main() {
         'promo_code': 'SUMMER',
         'shown_cents': 99900,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });

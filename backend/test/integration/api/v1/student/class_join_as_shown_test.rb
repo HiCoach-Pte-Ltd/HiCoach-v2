@@ -108,6 +108,16 @@ class StudentClassJoinAsShownTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "late to cancel by now is no news on the waiting list, which doesn't say it: the first press goes through" do
+    full_class
+    travel_to @class.cancellation_window_closes_at - 5.minutes
+    old = screen["wait"]
+    travel_to @class.cancellation_window_closes_at + 5.minutes
+    press(old, way: "tell")
+    assert_response :ok
+    assert_equal [ "tell" ], waits.map(&:way)
+  end
+
   test "the next class is cancelled: nobody joins from the week after unseen" do
     old = screen["join"]
     GroupClasses::ExtendWeekly.new(@class.group_class_series, now: Time.current).call

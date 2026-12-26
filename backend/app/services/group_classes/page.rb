@@ -40,16 +40,20 @@ module GroupClasses
 
     # What joining the class, or its waiting list, agrees to, to compare and never to show (Shown): when it is, the price
     # at each class size, the place, and what its other weeks cost and where they are when that differs. The court isn't in
-    # it: only those with a place read it, and they are told of another one. For a weekly class, whether its next class is
-    # late to cancel by now (late_week_line); a one-off class's page names that time itself.
+    # it: only those with a place read it, and they are told of another one.
     # shortcut: the other weeks are compared by their sentence, so new words for it ask everyone with an open page to
     # press once more; compare the facts if that ever matters.
     def self.shown(group_class, now)
-      if (series = group_class.group_class_series)
-        others = [ group_class.change_line(series.coming_weeks(now), court: false), now > group_class.cancellation_window_closes_at ]
-      end
+      others = group_class.group_class_series&.then { group_class.change_line(_1.coming_weeks(now), court: false) }
       Digest::SHA256.hexdigest([ group_class.starts_at.to_i, group_class.ends_at.to_i, Price.rows(group_class).map { _1.values_at(:students, :price_cents) },
                                  group_class.location_name, group_class.place_id, others ].to_json)
+    end
+
+    # The same for joining now: for a weekly class also whether its next class is late to cancel by now
+    # (late_week_line), which the waiting list doesn't say. A one-off class's page names that time itself.
+    def self.shown_to_join(group_class, now)
+      late = group_class.group_class_series && now > group_class.cancellation_window_closes_at
+      [ shown(group_class, now), ("late" if late) ].compact.join("-")
     end
 
     # one_week: the page shows a week of theirs other than the next class, so nobody joins from it.
@@ -70,6 +74,7 @@ module GroupClasses
     end
 
     def shown = @shown ||= self.class.shown(@group_class, @now)
+    def shown_to_join = self.class.shown_to_join(@group_class, @now)
 
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
@@ -605,7 +610,9 @@ module GroupClasses
     # Joining needs a saved card while payments are on, as confirming a lesson link does.
     def card = @user&.usable_card(@now.in_time_zone.to_date)
     # Which card pays: beside the card page's "Change" on hicoach.app, a line of its own in the app.
-    def paying_with = ("Paying with #{card.label}" if Payments.on? && card)
+    def paying_with = shown_card&.then { "Paying with #{_1}" }
+    # Sent back with the press, so that no other card pays (Shown.check_card!).
+    def shown_card = (card&.label if Payments.on?)
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 
@@ -761,7 +768,7 @@ module GroupClasses
     # 2026). The friend opens the class's own link, so whatever the page says to anyone applies.
     #   line     "2 places are left. Send your friends the link and they can join the class themselves."
     #   message  "I've booked a place in Daniel's tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis
-    #            Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
+    #            Centre. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     #            (with a title: "...in Daniel's group class, Beginners' clinic: ..."; weekly: "...in
     #            Daniel's weekly tennis group class: every Wednesday, 8:00 am at ...")
     INVITE_TITLE = "Bring a friend".freeze
@@ -776,7 +783,7 @@ module GroupClasses
       # The page's "2 of 4 taken" is this week's: a friend joins for every week, which can have fewer places.
       left += " every week" if spaces_for_new < spaces_here
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
-                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
+                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
                  heading: "#{@group_class.every_week_title} with #{coach_name}",
                  summary: "#{Share.time_of(@group_class).upcase_first} · #{@group_class.location_name}",

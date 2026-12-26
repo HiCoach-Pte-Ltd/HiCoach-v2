@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M274, P61, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M274, P61, Q86, Q94, Q95, Q96, D69 and D110 to D129 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 61 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 62 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -177,6 +177,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D126 | May a coach move a group class to another day or time? | Yes, after the opening |
 | D127 | Shall three staff pages start with what staff look for? | Yes |
 | D128 | Shall Payments say which card paid for a package, as it does for a lesson? | Yes |
+| D129 | Five small words and places on pages that are loading or didn't load: change them? | Yes, all five |
 | D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
@@ -3974,6 +3975,16 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S719. A dispute whose last day is over** (#2121) says "HiCoach didn't answer in time", not "Needs HiCoach's answer". It stays in the list, below the ones that can still be answered.
 - **S720. Stats and Earnings for a coach with years of lessons** (#2123) go through less. With 3 years of made-up lessons, Stats for all time took 351 milliseconds, not 527. The figures are the same.
 - **S721. Photos in Find a coach** (#2124). HiCoach asks Google for the links of a page's 20 photos together. If Google takes 80 milliseconds for each, the first visitor waits 0.3 seconds, not 1.9. Google's real time wasn't measured.
+- **S705. The same as S704 for the coach's choice after a late cancel in a class** (#2146). The button says "S$60 each, the rate for 2". If somebody joined or left since, nothing is saved: "What the other students pay has changed, so nothing is saved yet. Check it and choose again."
+- **S706. Two phones of one coach** (#2147). "Change price or place", a package's form and "Distance charge" save only what the coach changed there. Before, adding a court could call off a price rise planned on the other phone. When both change the same thing, the later one counts.
+- **S714. After a press that was refused, the page behind it shows the new state too** (#2145): Home and Lessons for a class, and the times and prices for a booking.
+- **S722. The support answers, pressed as the person who gets them** (#2128). Six said something that wasn't so, for example that hicoach.app has a bell. Seven are new, 36 to 42, such as "I bought 4 hours and see 3". When somebody writes that their number is wrong, staff write to their address and wait for the reply, because a sender can be faked.
+- **S723. Home says what booked lessons hold** (#2132), in the app and on hicoach.app: "Another 1 h is kept for your coming lessons."
+- **S726. A link or message opened later, or by somebody else** (#2134). A package link that somebody else bought says so, not "That link isn't right". "Invite a friend" no longer counts the places left. Whoever opens "Pay now" from an email while signed out reads "Sign in to add yours, or to pay for a lesson."
+- **S728. More of S704** (#2144): "this and all future lessons", asking to move a lesson that was moved already, joining a weekly class whose next lesson can't be cancelled free any more, all future classes, and a cancel or a holiday that gives back less credit than the page said.
+- **S729. The first two days, for people from the old app** (#2142). Adding a card while S$80 is owed says "S$80 paid. Thank you." The coach reads "Victor had no card to charge", not that a payment didn't go through. "Your children" says that lessons from the old app stay in the parent's name.
+- **S731. Pages that load say so** (#2125, #2126, #2131). The coach's pages say "Loading" to a screen reader, and after 5 seconds why it takes long. If signing in with Google or Apple gets no answer, hicoach.app gives up after 30 seconds.
+- **S732. Pressed twice on a slow signal** (#2140). In "Your booking page", Done on the keyboard could add the same student twice, and in a chat "My booking page" could be sent twice. Now each happens once.
 
 ### Seen on 24 Dec, and left for now
 
@@ -4252,6 +4263,12 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   after the opening, because it touches money that is held already. Everybody in it is told, keeps the place and may leave free. How long they may, and what happens to the held money, are questions for then. Other way: it stays cancel and make a new one. Not built.
 - **D127. The order on three staff pages.** On a coach's page, Disagreements and Staff, what staff open the page for stands further down. Recommended: put it first, and say "this student" after the title, where the page repeats the name now. Only the order and a few words change. Other way: leave it. Not built.
 - **D128. Which card paid for a package.** Lisa has changed her card since she bought 10 hours. For a lesson, Payments says which card paid, like "Visa ending 4242". For the package it says only "Card". Recommended: say it there too. HiCoach then keeps the kind of card and its last 4 digits with the purchase, never the whole number. Other way: leave it. Not built.
+- **D129. Pages that are loading or didn't load.** Five points, seen when every page of the coach's app was opened with the server slow or gone. Recommended: all five. Other way: leave them, or name the numbers you want. None is built.
+  1. "Who is away?" says once that it couldn't load, with one button.
+  2. The loading circle of "New rate" and "Group class rates" gets the same room around it as elsewhere.
+  3. A student's lesson or chat that didn't load has the title "Lesson" or "Chat".
+  4. hicoach.app says "Looking for places" while it looks for a place.
+  5. It says "Checking this time" while a time the student typed is checked.
 - **#2033. Codes and notices while Airwallex is silent.** HiCoach asks Airwallex every 5 minutes about each lesson to charge and each card to hold. When Airwallex gives no answer, these questions pile up, and sign-in codes and notices wait
   behind them: in a test with 80 lessons and 60 cards, over 28 minutes. With this change a code takes 2 seconds. What it costs: after such a silence a card can be held or charged up to 25 minutes later than today. No amount
   changes. **Answered on 25 Dec 2026: yes, and it is in.**

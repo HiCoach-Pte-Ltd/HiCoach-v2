@@ -695,6 +695,6 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     leave(first, :priya, learners(:priya))
     invite = page(first, :marcus).invite
     assert_match(/\A2 places are left every week\. /, invite.line)
-    assert_includes invite.message, "2 places are left every week."
+    assert_no_match(/left/, invite.message, "read later, in a chat, a count would no longer be true")
   end
 end
