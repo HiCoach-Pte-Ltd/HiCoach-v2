@@ -2127,15 +2127,15 @@ Still open, and on the page where you tap:
   One line stays on purpose, because the lesson is lost without it: "Dan's bank wants Dan to approve the payment for this lesson. Ask Dan to approve it now."
   **Joshua said yes on 25 Dec** (#1903).
 - **P61. A tax invoice, and GST.** Lisa's employer pays for her lessons and wants an invoice with your company's name, its registration number and the GST. The Payments page is a list of what she paid. It has none of these and says nothing about GST. Is your company registered for GST? Only you know, so nothing is recommended here.
+  - Not registered: staff answer "HiCoach isn't registered for GST, so we can't give a tax invoice. Under Account, Payments, you can print a list of everything you paid." Nothing has to be built.
+  - Registered: before anybody is charged, ask your accountant what an invoice for a lesson must show, and whether the GST is on the whole lesson or only on HiCoach's fee. Then the invoice gets built.
+  Until you answer, staff send whoever asks to you.
 - **P62 (privacy). How many travel distances were looked up for somebody.** HiCoach asks Google how far a coach travels to a lesson. It counts these for each account and month, so that one person can't use up everybody's (#2029). It keeps only the
   number, not the places. Once the month is over nothing uses the number, but it isn't deleted, and neither the list of what HiCoach keeps nor the notes for the stores' privacy forms name it.
   Recommended: yes, delete it within a day after its month, and add these words. To the list of what HiCoach keeps: "How many travel distances were looked up for each account, by month", kept "Until the month is over". To the notes for the stores,
   after "When the person last used HiCoach": "and how many travel distances were looked up for them this month". Other way: keep it until the account closes, and name it all the same. Not built, and neither document is changed.
 - **P63 (privacy). Finished background jobs.** A background job is work HiCoach does by itself, like sending an email. `docs/data-retention.md` says that finished ones are kept 7 days. In truth they go after 1 day, which is the standard setting of the part that runs them. Failed ones stay 30 days, as written.
   Recommended: the document says 1 day. HiCoach then keeps less than it said, and nothing in the app changes. Other way: keep them 7 days, as written, which is a small change of the setting. The document is yours, so nothing is changed.
-  - Not registered: staff answer "HiCoach isn't registered for GST, so we can't give a tax invoice. Under Account, Payments, you can print a list of everything you paid." Nothing has to be built.
-  - Registered: before anybody is charged, ask your accountant what an invoice for a lesson must show, and whether the GST is on the whole lesson or only on HiCoach's fee. Then the invoice gets built.
-  Until you answer, staff send whoever asks to you.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
