@@ -107,6 +107,7 @@ module OldScreens
     said.grep_v(/\AYou add a card next/).map { _1.gsub(LET_GO, "").chomp(".").sub(HELD, 'At most \2 for each student').sub("is held on your card, not taken", "is paid by card")
                                                        .sub(/\AYou're on holiday on (.*), so that week/, '\1 is taken, so that week')
                                                        .sub("on lessons you've booked or asked for", "on lessons you've booked").sub(HELD_NOW, "Each")
+                                                       .sub("is held on your card 6 days before the lesson", "is held on your card when you accept")
                                                        .sub(/Nobody has joined yet|Its (\d+ )?students? (is|are) told, and nobody is charged/, "nobody pays") }
   end
 
@@ -116,8 +117,8 @@ module OldScreens
     return true if s.kind == :cancel_all && (is - was).empty?
     # A weekly lesson that began since (broken_promise looks whether it kept its price), or that ended.
     return true if s.kind == :price_sheet && [ was - is, is - was ].map { |lines| lines.map { _1[/.+? S\$/] } }.reduce(:&).empty?
-    # A lesson of their own at the same time is gone, or the class on a day they are away.
-    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/\.? (This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } }.uniq.one?
+    # A lesson of their own at the same time is gone or was moved there, or the class on a day they are away.
+    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/(\A|\.? )(This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } - [ "" ] }.uniq.one?
     # A place opened, so joining the waiting list gives it at once (GroupClasses::JoinWaitingList): when, where and price
     # are as shown. The page has no waiting list then, so only those are read (screen_class_join).
     return true if s.kind == :class_wait && (is - was).empty?
