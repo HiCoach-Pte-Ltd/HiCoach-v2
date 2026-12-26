@@ -660,4 +660,25 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  test "a card found from before while something is owed keeps the way back to the class, and who was picked" do
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+        UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        # A card form was finished, and its answer never came.
+        fake.complete_setup(Payments::StartCard.new(lisa).call.with_indifferent_access.fetch(:intent_id))
+        post "/account/card/setup", params: { return_to: path }, as: :json
+        assert_equal "/account/card?#{{ return_to: path }.to_query}", response.parsed_body["next"]
+        get response.parsed_body["next"]
+        assert_select "form[action='/account/card/pay'] input[name=return_to][value='#{path}']"
+        post "/account/card/pay", params: { return_to: path }
+        get path
+        assert_select "input[name='children[]'][value=Chloe][checked]"
+      end
+    end
+  end
 end

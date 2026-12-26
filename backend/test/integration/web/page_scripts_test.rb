@@ -235,6 +235,20 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "a card found as its form is opened, with something owed: the page still knows the way back to the package" do
+    signed_in(lisa)
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments do |fake|
+      back = package_page
+      open_page("/account/card?#{{ return_to: back }.to_query}")
+      fake.complete_setup(Payments::StartCard.new(lisa).call.with_indifferent_access.fetch(:intent_id))
+      next_page { find("#card-start").click }
+      assert_button "Pay S$80 now"
+      assert_selector "a.web-head-back[href='#{back}']"
+    end
+  end
+
   test "a new card: what the bank refuses is said and the same form takes another, and a card saved is asked for once" do
     signed_in(lisa)
     with_payments do |fake|
