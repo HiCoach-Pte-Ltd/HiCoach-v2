@@ -139,6 +139,58 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     assert_equal "id_waiting", refused { upload("front") }
   end
 
+  test "a server that stops just after staff decided leaves nothing behind" do
+    stops = Class.new(StandardError)
+    [ -> { check.ask_again!("Blurred", seen: waiting) }, -> { check.fine!(card: "nric", seen: waiting) } ].each do |press|
+      send_both
+      # Both are saved or neither: what staff decided, and that the pictures go.
+      decided = -> { [ mei.reload.id_checked_at, mei.verifications.count, waiting.size ] }
+      before = decided.call
+      Coach::IdPictures.stub(:done_with, ->(*, **) { raise stops }) { assert_raises(stops, &press) }
+      assert_equal before, decided.call
+
+      Coach::IdPictures.stub(:delete_due, ->(*, **) { raise stops }) { assert_raises(stops, &press) }
+      assert_equal [ [], 2 ], [ waiting, keys.size ]
+      travel 1.hour
+      assert_equal 2, Coach::IdPictures.clear!(now: Time.current)
+      assert_empty keys
+    end
+  end
+
+  test "another coach's uploads can't be sent, nor pictures while others were sent meanwhile" do
+    daniels = Coach::IdPictures.new(coach_profiles(:daniel))
+    id = daniels.start!(side: "back", content_type: "image/jpeg", byte_size: 5000)[:id]
+    @store.put(IdPicture.find(id).key, byte_size: 5000, content_type: "image/jpeg")
+    front = upload("front")
+    assert_equal "media_missing", refused { pictures.send!([ front, id ]) }
+
+    # Sent from the other phone while this one's files are looked at.
+    back, others = upload("back"), [ upload("front"), upload("back") ]
+    info = @store.method(:info)
+    @store.define_singleton_method(:info) do |key|
+      IdPicture.where(id: others).update_all(sent_at: Time.current)
+      info.call(key)
+    end
+    assert_equal "id_waiting", refused { pictures.send!([ front, back ]) }
+    assert_equal others.sort, waiting.sort
+  end
+
+  test "the row stays while its upload link works, so a file sent once more is deleted too" do
+    send_both
+    check.ask_again!("Blurred", seen: waiting)
+    key = keys.first
+    @store.put(key, byte_size: 5000, content_type: "image/jpeg")
+    travel 16.minutes
+    assert_equal 2, Coach::IdPictures.clear!(now: Time.current)
+    assert_nil @store.info(key)
+  end
+
+  test "removing a coach with no payout waiting deletes them at once" do
+    send_both
+    Admin::CoachRemovals.remove(mei, reason: "Stopped answering", by: nina, now: Time.current)
+    assert_equal [ [], 2 ], [ waiting, @store.deleted.size ]
+  end
+
   test "what can't be uploaded" do
     assert_equal "id_sides", refused { pictures.start!(side: "middle", content_type: "image/jpeg", byte_size: 10) }
     assert_equal "file_type", refused { pictures.start!(side: "front", content_type: "image/svg+xml", byte_size: 10) }
@@ -200,7 +252,7 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
 
   test "kept for a time after the check, should Joshua want that: out of sight at once, deleted after it, and closing changes nothing" do
     send_both
-    Coach::IdPictures.discard(mei, now: Time.current, kept: 30.days)
+    Coach::IdPictures.done_with(mei, now: Time.current, kept: 30.days)
     assert_empty waiting
     close
     travel 29.days

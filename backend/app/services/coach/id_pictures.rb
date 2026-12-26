@@ -36,13 +36,23 @@ module Coach
     def self.waiting?(coach) = IdPicture.waiting.exists?(coach_profile_id: coach.id)
     def self.waiting_count = IdPicture.waiting.distinct.count(:coach_profile_id)
 
-    # Staff no longer have to look at this coach's pictures: they stop showing at once, and the files are deleted, those that
-    # were sent after `kept`. Never inside a lock: it asks the bucket.
-    def self.discard(coach, now:, kept: 0.seconds)
+    # Staff no longer have to look at this coach's pictures: they stop showing at once, and are to be deleted, those that were
+    # sent after `kept`. In the same transaction as what staff decided, so that a server that stops in between leaves none.
+    def self.done_with(coach, now:, kept: 0.seconds)
       pictures = IdPicture.where(coach_profile_id: coach.id)
       pictures.waiting.update_all(delete_at: now + kept)
       pictures.where(delete_at: nil).update_all(delete_at: now)
-      pictures.where(delete_at: ..now).to_a.each { delete(_1, now: now) }
+    end
+
+    # Deletes the files that are to be deleted by now. Never inside a lock: it asks the bucket. The daily job does what this
+    # can't, or never came to.
+    def self.delete_due(coach, now:)
+      IdPicture.where(coach_profile_id: coach.id, delete_at: ..now).to_a.each { delete(_1, now: now) }
+    end
+
+    def self.discard(coach, now:)
+      done_with(coach, now: now)
+      delete_due(coach, now: now)
     end
 
     # The coach closed their account or was removed. They can't send pictures again, so those that a first payout waits for

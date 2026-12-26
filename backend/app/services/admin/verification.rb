@@ -26,16 +26,20 @@ module Admin
           !certificate && @coach.id_checked?
 
         @coach.update!(id_checked_at: @coach.id_checked_at || @now, verified_at: @coach.verified_at || (@now if certificate))
+        ::Coach::IdPictures.done_with(@coach, now: @now, kept: ::Coach::IdPictures::KEPT_AFTER_CHECK)
         certificate ? "given" : "id_checked"
       end
-      ::Coach::IdPictures.discard(@coach, now: @now, kept: ::Coach::IdPictures::KEPT_AFTER_CHECK)
+      ::Coach::IdPictures.delete_due(@coach, now: @now)
       certificate ? "#{name} is verified." : "#{name}'s ID is checked."
     end
 
     # New pictures of the ID are asked for, and the coach is told (D134, Joshua, 26 Dec 2026). note: what they read on the page.
     def refuse_id!(note, &before)
-      record!(note, "Write what the coach should send instead. They read it.", before) { "id_refused" }
-      ::Coach::IdPictures.discard(@coach, now: @now)
+      record!(note, "Write what the coach should send instead. They read it.", before) do
+        ::Coach::IdPictures.done_with(@coach, now: @now)
+        "id_refused"
+      end
+      ::Coach::IdPictures.delete_due(@coach, now: @now)
       unless Identity::Access.refused?(@coach.user)
         waits = Payouts::IdFirst.waits?(@coach) && @coach.withdrawals.to_send.exists?
         Notify.record(user: @coach.user, kind: "id_picture_needed", data: { payout_waits: waits })
