@@ -183,6 +183,41 @@ void main() {
       expect(count.right, lessThanOrEqualTo(t.getRect(_bell).right));
     });
 
+    for (final (count, shown) in [(12, '12'), (99, '99'), (120, '99+')]) {
+      testPhone('says $shown for $count unread', (t) async {
+        await _app(unread: () => count).pump(t);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('notice-bell-count')),
+            matching: find.text(shown),
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testPhone('keeps its number when it can\'t be read again', (t) async {
+      var fails = false;
+      final app = _app(unread: () => fails ? throw StateError('no signal') : 3);
+      await app.pump(t);
+      fails = true;
+      final asked = app.requestsTo('GET', _unread).length;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _unread).length, greaterThan(asked));
+      expect(find.bySemanticsLabel('Notifications, 3 unread'), findsOneWidget);
+    });
+
+    testPhone('takes the number that comes with the list', (t) async {
+      final app = _app(unread: () => 5);
+      await _openList(t, app);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.home);
+      expect(find.bySemanticsLabel('Notifications, 3 unread'), findsOneWidget);
+    });
+
     testPhone('shows no number with nothing unread', (t) async {
       final app = _app(unread: () => 0);
       await app.pump(t);
@@ -372,6 +407,84 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('An older one'), findsOneWidget);
       expect(find.text('Show more'), findsNothing);
+    });
+
+    testPhone('Show more that fails says why, and can be pressed again', (
+      t,
+    ) async {
+      var fail = true;
+      final app = _app(
+        list: (page) => page == '2'
+            ? (fail ? _failed() : _older())
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('Something went wrong.'), findsOneWidget);
+      expect(_dots, findsNWidgets(3));
+
+      fail = false;
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+    });
+
+    testPhone('a notice moved on to the next page by a newer one shows once', (
+      t,
+    ) async {
+      final app = _app(
+        list: (page) => jsonReply(200, {
+          ..._notices(),
+          'next_page': page == '2' ? null : 2,
+        }),
+      );
+      await _openList(t, app);
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('Show more'), findsNothing);
+      expect(_row('student-row'), findsOneWidget);
+    });
+
+    testPhone('a row opened while the next page loads stays read', (t) async {
+      final second = Completer<void>();
+      Future<ResponseBody> page2() async {
+        await second.future;
+        return _older();
+      }
+
+      final app = _app(
+        list: (page) => page == '2'
+            ? page2()
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      second.complete();
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+      expect(find.descendant(of: _row(id), matching: _dots), findsNothing);
+    });
+
+    testPhone('pulled down, it is read again', (t) async {
+      var later = false;
+      final app = _app(
+        list: (_) => later ? _older() : jsonReply(200, _notices()),
+      );
+      await _openList(t, app);
+      later = true;
+      await t.fling(_row('student-row'), const Offset(0, 1200), 1500);
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+      expect(_row('student-row'), findsNothing);
     });
 
     testPhone('a next page asked for before the list was read again is '

@@ -965,6 +965,7 @@ module Acts
   def answer_what_waits(share)
     p = [ share * 5, 0.6 ].min
     lessons.where(status: "waiting_for_coach", recurring_series_id: nil).to_a.each do |l|
+      next if on_a_screen?(l.id)
       next unless chance(p) && !@gone[coach_of(l).user_id]
       u = coach_user(coach_of(l))
       chance(0.88) ? call(:post, u, "coach/bookings/#{l.id}/accept") : call(:post, u, "coach/bookings/#{l.id}/decline")

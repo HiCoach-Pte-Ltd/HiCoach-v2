@@ -58,12 +58,19 @@ Map<String, dynamic> _answer(RequestOptions o) {
               'picked': picked.contains(tag['key']),
             },
         ];
-  final base = {...page, 'sport': sport, 'tags': tags, 'area': q['area']};
+  final listed = [for (final a in page['areas'] as List) (a as Map)['key']];
+  final base = {
+    ...page,
+    'sport': sport,
+    'tags': tags,
+    'area': listed.contains(q['area']) ? q['area'] : null,
+  };
   if (q['page'] == '2') {
     return {
       ...base,
       'favourites': <Object?>[],
       'coaches': [_ownCard],
+      'classes': <Object?>[],
       'page': 2,
       'next_page': null,
     };
@@ -218,6 +225,8 @@ void main() {
       'Kallang Tennis Centre',
       'About 6 km from Tampines',
       '2 of 4 places left',
+      r'Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 '
+          'with 4.',
       'What you need first: Can hit 10 rallies in a row',
     ]) {
       expect(find.words(line), findsOneWidget, reason: line);
@@ -309,6 +318,7 @@ void main() {
       'Show more coaches',
       'Tennis, S\$70 an hour',
       'No reviews yet',
+      'About 4 km from Tampines',
     ]) {
       expect(find.text(words), findsWidgets, reason: words);
     }
@@ -409,15 +419,117 @@ void main() {
       'and goes once there is none', (t) async {
     final app = _app();
     await app.pump(t);
-    await _open(t, app, '${Routes.studentFind}?area=tampines');
+    await _open(
+      t,
+      app,
+      '${Routes.studentFind}?sport=tennis&tags=kid_friendly&area=tampines',
+    );
     expect(find.text('Mei Tan'), findsNothing);
 
     await _tap(t, find.text('Show more coaches'));
-    expect(_asked(app), {'area': 'tampines', 'page': '2'});
+    expect(_asked(app), {
+      'sport': 'tennis',
+      'tags[]': ['kid_friendly'],
+      'area': 'tampines',
+      'page': '2',
+    });
     expect(find.text('Mei Tan'), findsOneWidget);
     // The first page's cards stay above it.
     expect(find.text('Ada Low'), findsOneWidget);
     expect(find.text('Show more coaches'), findsNothing);
+    // The favourites and the classes came with the first page only.
+    expect(find.text('Your favourites'), findsOneWidget);
+    await _tap(t, find.text('Group classes'));
+    expect(find.text("Beginners' clinic"), findsOneWidget);
+  });
+
+  testPhone('Show more coaches that fails says why, and can be pressed '
+      'again', (t) async {
+    var fail = true;
+    final app = _app(
+      reply: (o) => fail && o.queryParameters['page'] == '2'
+          ? errorReply(500, 'server_error')
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, find.text('Show more coaches'));
+    expect(find.text('test message for server_error'), findsOneWidget);
+    expect(find.text('Ada Low'), findsOneWidget);
+
+    fail = false;
+    await _tap(t, find.text('Show more coaches'));
+    expect(find.text('Mei Tan'), findsOneWidget);
+  });
+
+  testPhone('a coach of two sports shows both prices, and one whose ID alone '
+      'was checked says only that', (t) async {
+    final app = _app(
+      reply: (o) => o.path == _explore
+          ? jsonReply(200, {
+              ..._answer(o),
+              'favourites': <Object?>[],
+              'coaches': [
+                {
+                  ..._ownCard,
+                  'badge': {
+                    'label': 'ID checked',
+                    'spoken': 'ID checked',
+                    'seal': false,
+                  },
+                  'sport_lines': [
+                    r'Tennis, S$70 an hour',
+                    r'Pickleball, S$55 an hour',
+                  ],
+                },
+              ],
+            })
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app);
+    expect(find.text(r'Tennis, S$70 an hour'), findsOneWidget);
+    expect(find.text(r'Pickleball, S$55 an hour'), findsOneWidget);
+    expect(find.text('ID checked'), findsOneWidget);
+    expect(find.text('Verified Coach'), findsNothing);
+  });
+
+  testPhone('a second filter picked before the first one answers is sent with '
+      'it', (t) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app, '${Routes.studentFind}?sport=tennis');
+    final answer = slow(app);
+    await t.tap(_tag('kid_friendly'));
+    await t.pump();
+    await t.tap(_tag('court_provided'));
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(_asked(app), {
+      'sport': 'tennis',
+      'tags[]': ['kid_friendly', 'court_provided'],
+    });
+  });
+
+  testPhone('pulled down, it reads the coaches again', (t) async {
+    var later = false;
+    final app = _app(
+      reply: (o) => later && o.path == _explore
+          ? jsonReply(200, {
+              ..._answer(o),
+              'coaches': [_ownCard],
+              'next_page': null,
+            })
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app);
+    later = true;
+    await t.fling(find.text('Your area'), const Offset(0, 1200), 1500);
+    await t.pumpAndSettle();
+    expect(find.text('Mei Tan'), findsOneWidget);
+    expect(find.text('Ada Low'), findsNothing);
   });
 
   testPhone("a coach who isn't there leads to Find a coach", (t) async {
@@ -482,6 +594,25 @@ void main() {
     expect(find.byTooltip('Keep Ada Low again'), findsOneWidget);
     expect(_filled(t, _heart('ada-low')), isFalse);
     semantics.dispose();
+  });
+
+  testPhone('a heart tapped twice quickly is sent once', (t) async {
+    final app = _app(
+      reply: (o) => o.method == 'PUT' && o.path == _adaHeart
+          ? jsonReply(200, {'favourite': true, 'heart_label': 'Remove Ada Low'})
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app);
+    final answer = slow(app);
+    await t.tap(_heart('ada-low'));
+    await t.pump();
+    await t.tap(_heart('ada-low'));
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('PUT', _adaHeart), hasLength(1));
+    expect(_filled(t, _heart('ada-low')), isTrue);
   });
 
   testPhone('a heart the API refuses stays as it was, with its reason', (
@@ -596,6 +727,19 @@ void main() {
     expect(await kept.read(), isNull);
   });
 
+  testPhone('a kept area the phone can\'t read back shows the coaches '
+      'anywhere', (t) async {
+    final app = _app(lastArea: RecordingTokenStore(failReads: true));
+    await app.pump(t);
+    _router(app).go(Routes.studentFind);
+    // Not settled: the wait's spinner would never let it.
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Ada Low'), findsOneWidget);
+    expect(_asked(app), isEmpty);
+  });
+
   testPhone('screen readers hear each card by the coach\'s name, and the '
       'heart by the API\'s name; every target is 44 or more', (t) async {
     final semantics = t.ensureSemantics();
@@ -652,6 +796,21 @@ void main() {
     await t.pumpAndSettle();
     expect(_asked(app)['sport'], 'pickleball');
     expect(_asked(app)['area'], 'tampines');
+
+    // Every tag of the link is asked for, also one tag in place of another.
+    for (final tag in ['balls_provided', 'group_lessons']) {
+      _router(app)
+          .go('${Routes.studentFind}?sport=tennis&tags=kid_friendly&tags=$tag');
+      await t.pumpAndSettle();
+      expect(_asked(app)['tags[]'], ['kid_friendly', tag]);
+    }
+
+    // An area HiCoach doesn't list reads as anywhere.
+    _router(app).go('${Routes.studentFind}?area=johor');
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Anywhere in Singapore'), findsOneWidget);
+    expect(find.text('Ada Low'), findsOneWidget);
   });
 
   testWidgets('at twice the text size on a 390 by 844 phone nothing '

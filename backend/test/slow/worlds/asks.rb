@@ -158,6 +158,7 @@ module Asks
     code = LessonLink.find_by!(lesson_id: id).display_code
     return if accept(s, code).ok?
 
+    travel_to(now + 1.second) # of two payments, the later one counts
     setup = call(:post, s, "student/payments/lessons/#{id}/setup", note: "TRIP")
     return unless setup.ok? && setup["session"]
 

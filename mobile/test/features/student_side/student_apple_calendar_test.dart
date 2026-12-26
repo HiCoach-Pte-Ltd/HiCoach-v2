@@ -73,13 +73,16 @@ class _Server {
   bool here;
   bool elsewhere;
 
+  /// Google stopped HiCoach's access to the Google Calendar connected.
+  bool lost = false;
+
   /// `GET /api/v1/student/calendar` fails while this is set.
   bool fails = false;
 
   bool get _on => here || elsewhere;
 
   Map<String, dynamic> screen() {
-    final base = google
+    final base = google && !lost
         ? _example('calendar')
         : googleOn
         ? _example('calendar_disconnected')['screen'] as Map<String, dynamic>
@@ -89,7 +92,7 @@ class _Server {
       ...base,
       'available': googleOn,
       'state': google
-          ? 'connected'
+          ? (lost ? 'access_lost' : 'connected')
           : _on
           ? 'apple'
           : 'not_connected',
@@ -581,6 +584,34 @@ void main() {
       expect(_key('calendar-disconnect'), findsNothing);
       expect(_key('calendar-connect'), findsOneWidget);
       expect(_key('apple-turn-off'), findsOneWidget);
+    });
+
+    testPhone('a Google Calendar that lost its access is replaced after '
+        'asking too', (t) async {
+      final app = _app(_Server(google: true)..lost = true, phone: _Phone());
+      await _open(t, app);
+      await _tap(t, 'apple-use');
+      expect(_text(replaceGoogle['title'] as String), findsOneWidget);
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(_turnOns(app), [
+        {'phone_id': _phoneId, 'replace': true},
+      ]);
+      expect(_key('apple-turn-off'), findsOneWidget);
+    });
+
+    testPhone('turned on, Account\'s row says so on the way back', (t) async {
+      final app = _app(_Server(), phone: _Phone());
+      await _open(t, app);
+      await _tap(t, 'apple-use');
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: _key('account-calendar'),
+          matching: _text('Apple Calendar connected'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testPhone('with Apple Calendar on, connecting Google Calendar asks '
