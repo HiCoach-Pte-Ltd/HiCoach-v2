@@ -732,8 +732,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         // The code stays in its row, opened to fix it or take it out.
         if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
-      // The new price or rule shows, with everything else as it was typed; on the times
-      // and the custom time too, for who goes back.
+      // The new price or rule shows, with everything else as it was typed; on
+      // the times and the custom time too, for who goes back.
       if (code == 'book_price_changed' || code == shownChanged) {
         ref.invalidate(bookingScreenProvider(_key));
         if (custom != null) await _readCustom(custom.query);
