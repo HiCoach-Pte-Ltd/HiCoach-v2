@@ -26,7 +26,7 @@ module Prices
                       raise(::Requests::Refused.new("not_found", "That isn't one of your sports."))
         plan = Plan.new(@coach, coach_sport, @params, now: @now)
         plan.check_shown!
-        plan.series.each(&:save!)
+        plan.series.select(&:has_changes_to_save?).each(&:save!)
         change = record(plan)
         coach_sport.update!(hourly_rate_cents: plan.rate_cents)
         # A package priced as a discount off the rate follows it (Joshua, 20 Dec 2026).
