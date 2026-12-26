@@ -728,6 +728,62 @@ void main() {
       expect(app.requestsTo('POST', '$_list/student-row/read'), hasLength(1));
     });
 
+    testPhone('a number asked for before a row was read is asked for again', (
+      t,
+    ) async {
+      final app = _app();
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final reply = app.adapter.reply;
+      final late = Completer<void>();
+      app.adapter.reply = (o) async {
+        if (o.method != 'GET' || o.path != _unread) return reply(o);
+        if (late.isCompleted) return jsonReply(200, {'unread': 2});
+        await late.future;
+        return jsonReply(200, {'unread': 3});
+      };
+      unawaited(app.container.read(unreadNoticesProvider.notifier).refresh());
+      await t.pump();
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+      late.complete();
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+    });
+
+    testPhone(
+      'a list asked for before a row was read does not show it unread again',
+      (t) async {
+        final app = _app();
+        await _openList(t, app);
+        final id = (_notices()['notifications'] as List)[1]['id'] as String;
+        final reply = app.adapter.reply;
+        var asked = 0;
+        final late = Completer<void>();
+        app.adapter.reply = (o) async {
+          if (o.method != 'GET' || o.path != _list) return reply(o);
+          if (asked++ == 0) {
+            await late.future;
+            return jsonReply(200, _notices());
+          }
+          final now = _notices();
+          (now['notifications'] as List)[1]['read'] = true;
+          return jsonReply(200, {...now, 'unread': 2});
+        };
+        app.container.invalidate(noticesProvider);
+        await t.pump();
+        await t.tap(_row(id));
+        await t.pumpAndSettle();
+        late.complete();
+        await t.pumpAndSettle();
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+        expect(find.descendant(of: _row(id), matching: _dots), findsNothing);
+        expect(app.container.read(unreadNoticesProvider), 2);
+      },
+    );
+
     testPhone('works in the browser, which has no push', (t) async {
       final app = _app(web: true);
       await _openList(t, app);
