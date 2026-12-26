@@ -183,6 +183,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
   display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4) var(--space-5);
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
+.web-sign-in[aria-busy] { opacity: 0.5; pointer-events: none; }
 .web-sign-in > * { width: 100%; max-width: 360px; }
 .web-sign-in > .web-box-title { text-align: center; }
 .web-sign-in .web-hint { margin-bottom: var(--space-2); font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
