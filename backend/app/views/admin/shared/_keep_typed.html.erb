@@ -25,6 +25,7 @@
 
       var form = Array.from(document.forms).find(function (form) { return called(form) === kept.form; });
       if (!form) return;
+      form.setAttribute("data-typed", "");
       boxes(form).forEach(function (box) {
         // A tick goes back to what was ticked, never to what stands in its place now.
         var tick = /^(checkbox|radio)$/.test(box.type);

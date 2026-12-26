@@ -145,10 +145,12 @@
         // the message is above that box and the box has the focus.
         function boxToPutRight(sentTo, name) {
           var boxes = Array.from(document.getElementsByName(name)).filter(function (box) { return box.type !== "hidden"; });
-          return boxes.find(function (box) {
+          var sent = boxes.filter(function (box) {
             var method = box.form && box.form.querySelector("input[name=_method]");
             return box.form && box.form.getAttribute("action") + " " + (method ? method.value : "") === sentTo;
-          }) || (boxes.length === 1 && boxes[0]);
+          });
+          // Of forms at one address, the one that was sent (admin/shared/_keep_typed).
+          return sent.find(function (box) { return box.form.hasAttribute("data-typed"); }) || sent[0] || (boxes.length === 1 && boxes[0]);
         }
         // After a search (Admin::SearchedList) that is the list, or the line that says nothing matches.
         function found() {
