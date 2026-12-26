@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:hi_coach/features/lesson/weather_options.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -168,10 +169,12 @@ void main() {
   testPhone('reporting posts stopped_at; the lesson shows the weather line and '
       '"Make an exception for Marcus"', (t) async {
     final app = await openWeatherSheet(t);
+    final readAgain = await holdPages(t, app);
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();
     await t.tap(find.text('Weather stop at 9:20 am'));
     await t.pumpAndSettle();
+    expect(readAgain(), ['home', 'schedule', 'requests']);
     final post = app
         .requestsTo('POST', '/api/v1/coach/lessons/$marcusId/weather_report')
         .single;
@@ -362,6 +365,22 @@ void main() {
     await t.tap(find.text('Weather stop at 9:20 am'));
     await t.pumpAndSettle();
     expect(find.text('test message for not_reportable'), findsOneWidget);
+    expect(find.text('When did weather stop play?'), findsNothing);
+    expect(app.requestsTo('GET', '/api/v1/coach/lessons/$marcusId').length, 2);
+  });
+
+  testPhone("an answer the app can't read is said, and the sheet closes", (
+    t,
+  ) async {
+    final app = await openWeatherSheet(
+      t,
+      reportReply: (_) => jsonReply(200, <String, Object?>{}),
+    );
+    await t.tap(find.text('9:20 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.pumpAndSettle();
+    expect(find.text(unreadableAnswer), findsOneWidget);
     expect(find.text('When did weather stop play?'), findsNothing);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$marcusId').length, 2);
   });

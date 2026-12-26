@@ -227,11 +227,12 @@ TestApp linksApp({
   FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic>? lesson,
   List<Override> overrides = const [],
+  DateTime? now,
 }) {
   final base = lessonApp(lesson ?? lessonWithLink()).adapter.reply;
   return TestApp(
     token: 'tok',
-    now: saturdayMorning,
+    now: now ?? saturdayMorning,
     overrides: overrides,
     reply: (o) {
       final own = reply?.call(o);
@@ -1920,12 +1921,16 @@ void main() {
   group('Invite', () {
     testPhone('shows the booking page and the students to invite', (t) async {
       final sharing = FakeSharing();
-      await open(
+      final app = await open(
         t,
         linksApp(overrides: [sharingProvider.overrideWithValue(sharing)]),
         Routes.invite,
       );
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(
+        find.textContaining('Hi Marcus, you can now book'),
+        findsOneWidget,
+      );
       expect(
         find.text(
           'Students see your free times here and ask you for a lesson.',
@@ -1944,7 +1949,14 @@ void main() {
       final share = find.text('Share').hitTestable();
       await t.tap(share);
       await t.pumpAndSettle();
-      expect(sharing.shared, hasLength(1));
+      expect(sharing.shared, [
+        (inviteJson()['booking_page'] as Map)['message'],
+      ]);
+      // Copying and sharing each finish the set-up path's Invite step.
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/setup/invite_done'),
+        hasLength(2),
+      );
       expect(sharing.from.single.contains(t.getCenter(share)), isTrue);
     });
 
@@ -2310,6 +2322,198 @@ void main() {
       );
       expect(find.text('Marcus Tan'), findsNothing);
       expect(find.text('Ready to invite'), findsNothing);
+    });
+
+    testPhone("each student's buttons are for that student, and the count "
+        'follows', (t) async {
+      final sharing = FakeSharing();
+      final json = inviteJson(sent: true);
+      final marcus = (json['students'] as List).single as Map;
+      final app = await open(
+        t,
+        linksApp(
+          overrides: [sharingProvider.overrideWithValue(sharing)],
+          reply: (o) {
+            if (o.method == 'DELETE') return ResponseBody.fromString('', 204);
+            if (!o.path.contains('/invited_students')) return null;
+            return jsonReply(200, {
+              ...json,
+              'students': [
+                marcus,
+                {
+                  ...marcus,
+                  'id': 's2',
+                  'name': 'Priya Lim',
+                  'sent': false,
+                  'whatsapp_url': 'https://wa.me/6598765432?text=Hi%20Priya',
+                },
+              ],
+            });
+          },
+        ),
+        Routes.invite,
+      );
+      expect(find.text('1 of 2 sent'), findsOneWidget);
+      await tapText(t, 'Send on WhatsApp');
+      expect(sharing.opened.single.path, '/6598765432');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students/s2/sent'),
+        hasLength(1),
+      );
+
+      await t.ensureVisible(find.byTooltip('Remove Priya Lim'));
+      await t.tap(find.byTooltip('Remove Priya Lim'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('DELETE', '/api/v1/coach/invited_students/s2'),
+        hasLength(1),
+      );
+      expect(find.text('1 of 1 sent'), findsOneWidget);
+    });
+
+    testPhone('removing the only student sent to opens the set-up step again', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '/api/v1/coach/setup') => jsonReply(
+              200,
+              readExample('coach_setup'),
+            ),
+            ('GET', '/api/v1/coach/invited_students') => jsonReply(200, {
+              ...inviteJson(sent: true),
+              'students': [
+                ...inviteJson(sent: true)['students'] as List,
+                {
+                  ...(inviteJson()['students'] as List).single as Map,
+                  'id': 's2',
+                  'name': 'Priya Lim',
+                },
+              ],
+            }),
+            ('DELETE', _) => ResponseBody.fromString('', 204),
+            _ => null,
+          },
+        ),
+        Routes.setup,
+      );
+      await tapText(t, 'Invite your students');
+      final read = app.requestsTo('GET', '/api/v1/coach/setup').length;
+      await t.ensureVisible(find.byTooltip('Remove Marcus Tan'));
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('1 student'), findsOneWidget);
+      await tapText(t, 'Done');
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/setup').length,
+        greaterThan(read),
+      );
+    });
+
+    testPhone('a new address: one taken is said on its sheet, and the page '
+        'shows the one saved', (t) async {
+      var taken = true;
+      var slug = 'daniel-reyes';
+      Map<String, dynamic> page() => {
+        ...inviteJson()['booking_page'] as Map<String, dynamic>,
+        'slug': slug,
+        'shown': 'hicoach.app/$slug',
+      };
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path == '/api/v1/coach/invited_students') {
+              return jsonReply(200, {...inviteJson(), 'booking_page': page()});
+            }
+            if (o.method != 'PATCH') return null;
+            if (taken) return errorReply(422, 'slug_taken');
+            slug = (o.data as Map)['slug'] as String;
+            return jsonReply(200, page());
+          },
+        ),
+        Routes.invite,
+      );
+      const box = 'Address: hicoach.app/…';
+      await tapText(t, 'Change');
+      expect(boxText(t, box), 'daniel-reyes');
+      await typeIn(t, box, ' Daniel-Tennis ');
+      await tapText(t, 'Save');
+      expect(find.text('test message for slug_taken'), findsOneWidget);
+      taken = false;
+      await tapText(t, 'Save');
+      expect(
+        app
+            .requestsTo('PATCH', '/api/v1/coach/booking_page')
+            .map((r) => r.data),
+        [
+          {'slug': 'daniel-tennis'},
+          {'slug': 'daniel-tennis'},
+        ],
+      );
+      expect(find.text('Change your address'), findsNothing);
+      expect(find.text('hicoach.app/daniel-tennis'), findsOneWidget);
+    });
+
+    testPhone('a contact refused is said by name, and the others are added', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        linksApp(
+          overrides: [
+            contactsPickerProvider.overrideWithValue(
+              FakeContacts(const [
+                PickedContact(name: 'Ann Lee', mobile: '123'),
+                PickedContact(name: 'Ben Ong', mobile: '+65 9111 2222'),
+              ]),
+            ),
+          ],
+          reply: (o) => o.method != 'POST'
+              ? null
+              : (o.data as Map)['name'] == 'Ann Lee'
+              ? errorReply(422, 'invite_mobile')
+              : jsonReply(201, inviteJson()),
+        ),
+        Routes.invite,
+      );
+      await tapText(t, 'Add from contacts');
+      expect(
+        find.text('Ann Lee: test message for invite_mobile'),
+        findsOneWidget,
+      );
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students'),
+        hasLength(2),
+      );
+    });
+
+    testPhone('a list that does not load can be tried again, and is read again '
+        'on the next visit', (t) async {
+      var fail = true;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => fail && o.path == '/api/v1/coach/invited_students'
+              ? errorReply(404, 'not_found')
+              : null,
+        ),
+        Routes.invite,
+      );
+      expect(find.text("Couldn't load your invite list."), findsOneWidget);
+      fail = false;
+      await tapText(t, 'Try again');
+      expect(find.text('Marcus Tan'), findsOneWidget);
+
+      int reads() =>
+          app.requestsTo('GET', '/api/v1/coach/invited_students').length;
+      final before = reads();
+      await tapText(t, 'Done');
+      app.container.read(routerProvider).push(Routes.invite);
+      await t.pumpAndSettle();
+      expect(reads(), before + 1);
     });
 
     testPhone('one removed with the answer lost leaves the list on the next '
