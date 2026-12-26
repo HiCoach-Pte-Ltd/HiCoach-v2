@@ -787,7 +787,7 @@ void main() {
     expect(said.hitTestable(), findsOneWidget);
   });
 
-  testPhone('changing a package sends its price, weeks and payout', (t) async {
+  testPhone('changing a package sends what was changed', (t) async {
     final app = packagesApp();
     await openSaved(t, app);
     // Its sport and hours are fixed: only the rest can be typed.
@@ -800,15 +800,34 @@ void main() {
     expect(previews(app).last.queryParameters, {
       'id': _package,
       'price_cents': '70000',
-      'expiry_weeks': '52',
-      'payout': 'per_lesson',
     });
     await tapText(t, 'Save changes');
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/packages/$_package').single.data,
-      {'price_cents': 70000, 'expiry_weeks': 52, 'payout': 'per_lesson'},
+      // Not the weeks: another phone may have changed them since.
+      {'price_cents': 70000},
     );
     expect(find.text('Add a package'), findsOneWidget);
+  });
+
+  testPhone('after a lost answer the old price typed again is sent', (t) async {
+    final app = packagesApp(
+      replies: {('PATCH', '/api/v1/coach/packages/$_package'): noAnswer},
+    );
+    await openSaved(t, app);
+    for (final price in ['700', '750']) {
+      await t.enterText(box('package-price'), price);
+      await t.pump();
+      await tapText(t, 'Continue');
+      await tapText(t, 'Save changes');
+    }
+    // S$700 may be saved, so S$750 is a change again.
+    expect(
+      app
+          .requestsTo('PATCH', '/api/v1/coach/packages/$_package')
+          .map((r) => (r.data as Map)['price_cents']),
+      [70000, 75000],
+    );
   });
 
   testPhone('pausing a package', (t) async {

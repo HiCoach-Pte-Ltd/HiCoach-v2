@@ -61,7 +61,7 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(edited) }
         end
 
-        # PATCH /api/v1/coach/group_classes/:id/terms {rates, location_name, place_id, location_detail, starts_on}: a weekly
+        # PATCH /api/v1/coach/group_classes/:id/terms {rates, location_name, place_id, location_detail, starts_on, changed}: a weekly
         # class's price and place from now on (GroupClasses::ChangeTerms). Answers the class as it is now.
         def terms
           changed = ::GroupClasses::ChangeTerms.new(group_class, params, now: Time.current).call
