@@ -390,6 +390,9 @@ module LessonLinks
       "You can't undo this, and #{coach_first_name} is told. #{comes_back}"
     end
 
+    # Which of the two decline_line says, to send back with Decline and never to show: the cents already taken.
+    def decline_shown = (paid_early.charged_cents if paid_early&.held?).to_i.to_s
+
     # Said once the person declined it, on the page and in the app.
     def declined_notice = with_money_back("You declined this #{noun}. Nothing is charged.")
     def message_label = "Message #{coach_first_name}"
@@ -459,7 +462,8 @@ module LessonLinks
     # words with what became of that money, once this isn't their lesson: in place of "Nothing is charged.", or after
     # them. A lesson's own page says it already for one they had accepted (cancelled_intro).
     def with_money_back(words)
-      return words if words.nil? || paid_early.nil? || %i[waiting confirmed yours other_account].include?(state)
+      return words if words.nil? || %i[waiting confirmed yours other_account].include?(state)
+      return Payments::TakenEarly.checked(words, @lesson) if paid_early.nil?
       # The lesson is over and the timer hasn't closed the link yet.
       return Payments::TakenEarly.in_place(words, comes_back) if paid_early.held?
       return words if words.include?("already taken from")

@@ -551,6 +551,36 @@ void main() {
     expect(find.text(_receives), findsOneWidget);
   });
 
+  testPhone('what the coach receives for a price typed over stays away', (
+    t,
+  ) async {
+    final answers = <Object?, Completer<ResponseBody>>{};
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (o) =>
+            (answers[o.queryParameters['price_cents']] = Completer()).future,
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    for (final price in ['750', '700']) {
+      await t.enterText(box('package-price'), price);
+      await t.pump(packageLiveDelay);
+    }
+    // The older question is answered last.
+    for (final (cents, line) in [
+      ('70000', r'You receive for S$700.'),
+      ('75000', r'You receive for S$750.'),
+    ]) {
+      answers[cents]!.complete(
+        jsonReply(200, _preview({'receive_line': line})),
+      );
+      await t.pumpAndSettle();
+    }
+    expect(find.text(r'You receive for S$700.'), findsOneWidget);
+    expect(find.text(r'You receive for S$750.'), findsNothing);
+  });
+
   // Joshua, 20 Dec 2026: a percentage off the hourly rate times the hours.
   testPhone('a discount sets the price, which the API works out, and is sent '
       'in its place', (t) async {

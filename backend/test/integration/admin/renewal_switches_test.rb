@@ -38,10 +38,12 @@ class AdminRenewalSwitchesTest < ActionDispatch::IntegrationTest
   end
 
   test "staff who don't approve payouts read it and can't change it" do
+    StaffMember.create!(email: "joan@hicoach.app", approves_payouts: true)
     sign_in_staff
     get PAGE
     assert_response :ok
     assert_select "form[action^='#{PAGE}']", 0
+    assert_select ".admin-hint", /Only staff who approve payouts can turn it on or off\. Ask .*joan@hicoach\.app/
     post PAGE, params: { reason: "Agreed" }
     assert_equal "Only staff who approve payouts can turn automatic renewal on or off.", flash[:alert]
     assert_not RenewalSwitch.on?

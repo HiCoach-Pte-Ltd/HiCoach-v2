@@ -112,6 +112,13 @@ class CardPayment < ApplicationRecord
   # payments as they are loaded.
   def self.still_checking?(subject) = unfinished(subject).any? { !_1.left_over_payment&.settled? }
 
+  # The same for a lesson or place somebody calls off free, without a hold that waits for an approval nobody has opened the
+  # bank's page for: no one can approve it, and it is let go, so nothing is charged. With that page open the bank can still
+  # take the money after the calling off.
+  def self.maybe_taken?(subject)
+    unfinished(subject).any? { (_1.status != "needs_action" || _1.approval_opened_at) && !_1.left_over_payment&.settled? }
+  end
+
   # Money was taken for it, paid for nothing, and staff have settled it since.
   def self.taken_and_settled?(subject) = unfinished(subject).any? { _1.left_over_payment&.settled? }
 

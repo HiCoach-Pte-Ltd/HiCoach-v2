@@ -1096,6 +1096,27 @@ void main() {
       expect(find.text('Share the link'), findsNothing);
     });
 
+    testPhone('Schedule is read again once a class opened from it is '
+        'cancelled', (t) async {
+      const schedule = '/api/v1/coach/schedule';
+      final app = classApp(
+        reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+            ? jsonReply(200, cancelledAnswer('Class cancelled.'))
+            : null,
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).push(Routes.groupClass(classId));
+      await t.pumpAndSettle();
+      final had = app.requestsTo('GET', schedule).length;
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'Cancel this class');
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', schedule).length, greaterThan(had));
+    });
+
     testPhone('a class with students asks why, with an optional detail', (
       t,
     ) async {

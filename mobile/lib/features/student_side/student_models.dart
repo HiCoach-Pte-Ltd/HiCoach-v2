@@ -337,6 +337,7 @@ class StudentLesson {
         (n) => (label: jsonString(n, 'label'), text: jsonString(n, 'text')),
       ),
       buttons = LessonButtons.fromJson(jsonMap(j, 'buttons')),
+      takeBackShown = j['take_back_shown'] as String?,
       coachRequest = switch (jsonOptMap(j, 'coach_request')) {
         final r? => CoachRequest.fromJson(r),
         null => null,
@@ -440,6 +441,10 @@ class StudentLesson {
   final List<LessonFact> rows;
   final List<({String label, String text})> notes;
   final LessonButtons buttons;
+
+  /// Sent back with "Take back request" as it is ([shownChanged]). Null from an
+  /// older server.
+  final String? takeBackShown;
   final CoachRequest? coachRequest;
   final OwnRequest? ownRequest;
 
@@ -585,6 +590,16 @@ class WeatherScreen extends LessonReportScreen {
   final List<({String value, String label})> choices;
 }
 
+/// The sheet Decline opens. `shown` goes back with the press as it is
+/// ([shownChanged]); null from an older server.
+typedef DeclineQuestion = ({
+  String question,
+  String line,
+  String button,
+  String keep,
+  String? shown,
+});
+
 /// A lesson, or a weekly lesson, the coach sent
 /// (`GET /api/v1/student/lesson_links/:code`), in whatever state it is: open,
 /// booked, declined, closed or taken back. What it offers says which: only an
@@ -613,6 +628,7 @@ class LessonLinkPage {
           line: jsonString(d, 'line'),
           button: jsonString(d, 'button'),
           keep: jsonString(d, 'keep'),
+          shown: d['shown'] as String?,
         ),
         null => null,
       },
@@ -648,7 +664,7 @@ class LessonLinkPage {
   final String? messageLabel;
 
   /// What Decline asks first: "Decline this lesson?".
-  final ({String question, String line, String button, String keep})? decline;
+  final DeclineQuestion? decline;
 
   /// What Accept asks for first, or why it can't be accepted yet; null
   /// unless the link waits for this login.

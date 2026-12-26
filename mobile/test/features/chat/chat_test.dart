@@ -441,6 +441,80 @@ void main() {
     expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
   });
 
+  testPhone("a message on its way isn't back in the box, to be sent twice", (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            jsonReply(201, {'message': _message('m-new', 'On my way.')}),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pumpAndSettle();
+    final gate = Completer<void>();
+    app.adapter.hold = gate.future;
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), hasLength(1));
+    // The rest answers; the message is still on its way.
+    app.adapter.hold = null;
+    await goTo(t, app, Routes.messages);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-$_lisa')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(_box).controller!.text, isEmpty);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), hasLength(1));
+  });
+
+  testPhone('Messages shows the message just sent', (t) async {
+    var sent = false;
+    final app = chatApp(
+      replies: {
+        ('GET', _chats): (_) {
+          final list = _example('coach_conversations');
+          final last = (list['conversations'] as List).first as Map;
+          if (sent) (last['last_message'] as Map)['text'] = 'On my way.';
+          return jsonReply(200, list);
+        },
+        ('POST', '$_chats/$_lisa/messages'): (_) {
+          sent = true;
+          return jsonReply(201, {'message': _message('m-new', 'On my way.')});
+        },
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(_box, findsNothing);
+    expect(find.textContaining('On my way.'), findsOneWidget);
+  });
+
+  testPhone('a chat read from a notice on Home takes its messages off the '
+      'number', (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '/api/v1/coach/home'): (_) =>
+            jsonReply(200, _example('coach_home')..['unread_messages'] = 3),
+      },
+    );
+    await app.pump(t);
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+    app.container.read(routerProvider).push(Routes.chat(_lisa));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Messages, 1 unread'), findsOneWidget);
+  });
+
   // First week in the browser, 24 Dec 2026: Back lost a message half typed.
   testPhone('a message half typed is there when the coach comes back', (
     t,
@@ -1079,6 +1153,26 @@ void main() {
     );
   });
 
+  testPhone('while a report is on its way it can\'t be sent again', (t) async {
+    final answer = Completer<ResponseBody>();
+    final app = chatApp(
+      replies: {('POST', '$_chats/$_lisa/report'): (_) => answer.future},
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('menu-report')));
+    await t.pumpAndSettle();
+    await t.enterText(field('What happened?'), 'Rude messages.');
+    await t.tap(find.text('Send to HiCoach'));
+    await t.pump();
+    await t.tap(find.text('Sending…'));
+    await t.pump();
+    answer.complete(jsonReply(201, {'reported': true}));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/report'), hasLength(1));
+  });
+
   testPhone('a report whose sheet was closed early is still answered', (
     t,
   ) async {
@@ -1411,6 +1505,30 @@ void main() {
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(find.text('Marcus Tan'), findsOneWidget);
+  });
+
+  testPhone("a chat that can't be opened says why", (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {
+          'people': [
+            {
+              'id': 'p-alex',
+              'name': 'Alex Tan',
+              'line': null,
+              'conversation_id': null,
+            },
+          ],
+        }),
+        ('POST', _chats): (_) => errorReply(404, 'chat_person'),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('person-p-alex')));
+    await t.pumpAndSettle();
+    expect(find.text('test message for chat_person'), findsOneWidget);
   });
 
   testPhone('someone the coach already has a chat with opens that chat', (

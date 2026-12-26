@@ -11,10 +11,10 @@ module Api
         # GET /api/v1/student/lesson_links/:code
         def show = render(json: screen)
 
-        # POST /api/v1/student/lesson_links/:code/decline. Sent again by the one who declined it (a double tap, or
+        # POST /api/v1/student/lesson_links/:code/decline {shown}: the screen's decline.shown, as it came. Sent again by the one who declined it (a double tap, or
         # an answer lost on a bad connection), it answers as the first time did; the coach isn't told again.
         def decline
-          ::LessonLinks::Decline.new(@link, current_user, now: Time.current).call
+          ::LessonLinks::Decline.new(@link, current_user, now: Time.current, shown: text_param(:shown)).call
           declined
         rescue ::Requests::Refused => e
           page.state == :declined && page.declined_by_viewer? ? declined : refused(e)

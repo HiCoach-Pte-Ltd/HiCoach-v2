@@ -106,6 +106,13 @@ module Credits
                        "S$40 of it is charged when the lesson ends. The rest goes back to Lisa's card." ], coach_reads(lessons[2])
         assert_equal "30 min of credit, S$40", app_price(lessons[2])
         assert_equal [ "S$80 held on Lisa's card", nil ], coach_reads(lessons[3])
+        # Nor while a report that the coach didn't show up waits: nothing is charged until it is answered.
+        travel_to t("2026-12-16 16:30") do
+          report = NoShows::Report.new(users(:lisa), lessons[2].reload, now: Time.current).call && lessons[2].reload.no_show_report
+          assert_equal [ "30 min of credit reserved, S$80 held on Lisa's card", nil ], coach_reads(lessons[2])
+          report.destroy!
+          lessons[2].reload
+        end
         # Once the lesson has ended the note no longer says "when the lesson ends".
         travel_to(t("2026-12-16 17:01")) { assert_equal [ "30 min of credit reserved, S$80 held on Lisa's card", nil ], coach_reads(lessons[2]) }
 

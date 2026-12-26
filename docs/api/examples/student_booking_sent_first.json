@@ -27,6 +27,7 @@
     ],
     "notes": [{ "label": "From you", "text": "Backhand" }],
     "buttons": { "message": "Message", "coach_page": "Daniel's page", "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
+    "take_back_shown": "0",
     "coach_request": null,
     "own_request": null,
     "other_times": null,

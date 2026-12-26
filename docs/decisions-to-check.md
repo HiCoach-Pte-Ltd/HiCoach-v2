@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M276, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69 and D110 to D131 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M277, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69 and D110 to D131 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 70 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 71 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -121,6 +121,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M274 | A coach says after the move that the old app still owes them money. Who looks, and how are they paid? | You look in Stripe, and pay by bank transfer |
 | M275 | A student's bank wants to approve the payment at booking, and the student leaves that page. Does the coach still get the request? | Yes, as today |
 | M276 | Shall HiCoach check a saved card again at each booking? | No, as today. Only the sentence in the spec changes |
+| M277 | A student cancels free and approves at the bank only afterwards, and the bank takes the money. What becomes of it? | Credit with that coach, and a notice in the app at once |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
@@ -1172,6 +1173,12 @@ Still open, and on the page where you tap:
 - **M276. A saved card that no longer works.** Sarah's bank closed her card in November. In December she books a lesson with Daniel for two weeks later. The spec says, marked as decided, that the card is checked at booking, so that a bad card is caught straight away. In truth it is checked only when it is
   saved. HiCoach finds out when it holds the money, 6 days before the lesson: the lesson is then cancelled, nothing is charged, and both are told. A lesson nearer than 6 days is held at booking, so there it is found at once.
   Recommended: as today, and the spec says so. Other way: check the card at every booking. Then a closed card is found at once, but a bank may ask for its approval each time, and each check may cost S$0.50 (Airwallex hasn't settled that). Not built.
+- **M277. Approved at the bank after the lesson was cancelled.** Sarah's bank wants to approve the S$80 for a lesson with Daniel. She leaves that page open, cancels the lesson free, and then approves at the bank after all. HiCoach asks only to hold the money and lets it go. But now and then the bank takes it, and then HiCoach makes it 1 h of credit with Daniel.
+  Your answer to M42 was about money taken before the cancelling. This is after it. If Sarah comes back to HiCoach's page, it tells her about the credit. If she doesn't, nobody tells her today: she sees S$80 gone for a lesson she cancelled.
+  - Credit, and a notice in the app at once, with no email. Recommended: it fits your answer to M42, and she knows where her money is.
+  - Back to her card, and a notice. She gets her money, but it may cost the card fee, which you wanted to avoid.
+  - Credit without a notice, as today.
+  Nothing changes before your answer.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -3279,8 +3286,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S378. Airwallex out of reach** (#1312). No connection, or an answer that can't be read, isn't called the card's fault any more. The notices have
   "Book again" and "See the class".
 - **S379. A lesson over midnight.** A student can't ask for one. A coach can send one. Nothing is changed.
-- **S380. A silent mail server** (#1445). At most 3 emails, 3 notices to phones and 2 sign-in codes go out at the same moment, so that charges never wait behind them.
-  If Amazon needs 20 seconds for each email, the last of 30 people who ask for a code in one moment waits 5 minutes.
+- **S380. A silent mail server** (#1445). At most 3 emails and sign-in codes together (a code first) and 3 notices to phones go out at the same moment, so that charges never wait behind them.
+  If Amazon needs 20 seconds for each email, the last of 30 people who ask for a code in one moment waits about 3 and a half minutes.
 - **S381. A lesson that HiCoach paid the coach for, and then let go** (#1461). Money: it comes off the coach's statement in the month your staff decide it, as a refund does. In the
   next year it shows as a minus in that year. HiCoach's own part of a promo code stays with the coach.
 - **S382. Credit for a student whose account is closed or switched off** (#1462). Your staff read first that it can't be booked with.
@@ -4027,9 +4034,9 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S735. A browser that blocks something** (#2163, #2174). With an ad blocker, hicoach.app's card page and sign-in say what is in the way and what to do; before, some waited for ever. With every cookie blocked hicoach.app says that you can't sign in, and what to do. In the coach app a coach can sign in then, until the page is closed or reloaded.
 - **S736. Said once on the busiest screens** (#2165). Small talk, and what stood twice on the same screen, is gone, for example "Anyone can see Daniel's free times." Nothing about money, a deadline or a right was cut.
 - **S737. On paper** (#2161). Home and Lessons no longer cut a lesson in two between pages, and leave the buttons out. The evidence page for a bank no longer prints two sentences meant for staff.
-- **S738. The screens opened earlier, all tested together** (S704 to S713 and the ones after). No fault: about 1,200 random presses and two simulated months, and each press that was stopped went through the next time. Not run on a real phone.
+- **S738. The screens opened earlier, all tested together** (S704 to S713 and the ones after). No fault: about 1,200 random presses and two simulated months, and each press that was stopped went through the next time. Not run on a real phone. Two more gaps were found after it, by another test (S752).
 - **S739. How long until a coach can start in a browser** (#2181). On a slow phone line the first visit takes about 20 seconds, 0.2 less than before. A font that no screen uses is gone.
-- **S740. The coach app pressed through with the student's app beside it.** When a coach lowers the price of one booked lesson, "Edit details" says what the coach receives, at that lesson's own fee (#2177). A new rate says which planned rises still go ahead: "Still planned" (#2193). Staff who switch an account on again read that HiCoach tells the person only that Apple Calendar is off (#2177).
+- **S740. The coach app pressed through with the student's app beside it.** When a coach lowers the price of one booked lesson, "Edit details" says what the coach receives, at that lesson's own fee (#2177). A new rate says which planned rises still go ahead: "Still planned" (#2193). Staff who switch an account on again read that HiCoach tells the person only that Apple Calendar is off (#2177). Ten things done as a student or parent were read in the coach's app right after: all ten were right, with the sums added by hand. About 50 sentences of the spec now say what you decided later, with nothing new decided (#2179).
 - **S741. The spec, read against today's app** (#2166 and, for S743, #2169). Sentences that a later answer had overtaken are put right. No rule and no amount changes. One small choice: a lesson link repeats every week or not at all. The spec said "how often it repeats".
 - **S742. The spec's part on classes and payments, read the same way** (#2189). No rule and no amount changes. One line in the coach's app was put right: a week skipped because its time was taken reads "This week was skipped", not only "Cancelled" (#2172).
   Three more came out of it. A weekly class place lost over its payment no longer reads as cancelled by the student (#2175). The coach's page of a student names NEA where it shows rain (#2187). The app says so when a new card is declined for what is owed (#2188). The gold crown keeps the four points it is drawn with; the spec said five.
@@ -4038,6 +4045,15 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S745. A big video on a slow line arrives in a browser** (#2178). Every upload was cut off after 2 minutes 15 seconds. Now it may take 15 minutes while it moves, and ends after 2 minutes with nothing moving. After 10 tries in a day on one lesson the app says so, and to email the file to hello@hicoach.app.
 - **S746. The same as S704 when a student accepts the coach's new time** (#2171). If the new time can't be cancelled free any more, or more weeks are left out than the card said, nothing is moved. The card says so, and one more press accepts.
 - **S747. Two staff buttons on a page opened earlier** (#2173). Approving payouts now compares the list itself, not only the number and the total: a different list sends nothing. Closing a day for a coach stops when more is booked than the page said, shows it, and one more press closes the day.
+- **S748. A holiday set for a student** (#2201), by the coach or the other parent: the notice says "Nothing is charged." when that is so, as a coach's own holiday does.
+- **S749. A class nobody is in closes whatever takes its time** (#2203): also a new week of a weekly lesson or class, a holiday that is taken back, and a weekly lesson that staff make longer. Whoever left such a class late then pays nothing, as when a booking takes the time.
+- **S750 and S751. Do the tests notice a broken rule?** (#2214, #2221; tests only). Each rule was broken on purpose. Of 96 about credits and penalty points, 8 were noticed by no test; of 218 about money, 16. Tests now guard 17 of those 24, and the other 7 change nothing anybody sees. HiCoach itself was right in all.
+- **S752. Two more old screens, found after S738** (#2206, #2208, #2212). When the bank took the money early meanwhile, cancelling, declining a sent lesson, taking a request back or setting days off now stops and says "The S$80 already taken from the card comes back as 1 h of credit". Accepting the coach's new time stops when it is too late to put the card right afterwards. One more press does it. No sum changes.
+- **S753. "Nothing is charged." is said only once that is known** (#2209), after a lesson or class place is called off. Until then: "HiCoach is still checking the payment." So also when the student had opened the bank's approval page before the cancelling. What becomes of that money is M277, still open.
+- **S754. The next test build, 2.0.1, is ready to be made** (#2213, #2217), from 1 January, when Codemagic's free minutes start again. Nothing starts without you. The 15 tries for it are N1 to N15 in `docs/deploy/two-phones.md`, and the words for the testers are in `docs/deploy/joshua-steps.md`, A.
+- **S758. An old package page and "Renew automatically"** (#2211). A press could pay for a second package at once, because lessons booked meanwhile use up the first, and the page hadn't said so. Now nothing is bought, the page says the new amount, and the box is off again (as M241 says). Nobody can meet it today: renewals are off (M263). Left as it is: lessons booked while the bank's form is already open aren't compared.
+  A package whose first payment went through without HiCoach hearing of it, and that is bought again from the old page, is bought once, with renewing off when that would take something else than the page said (#2216).
+- **S759. Ten things your staff do, read on all sides** (#2219). Every sum was right, added by hand. Two sentences changed. While a report that the coach didn't come waits, no page says that money is charged when the lesson ends. Payouts says "None of the payouts below can be sent yet: each row says why." where it said S$0 for 0 payouts.
 
 ### Seen on 24 Dec, and left for now
 

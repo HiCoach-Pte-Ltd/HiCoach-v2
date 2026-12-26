@@ -444,6 +444,14 @@ void main() {
     );
     await t.tap(find.text('Keep it'));
     await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', '/api/v1/coach/calendar'), isEmpty);
+  });
+
+  testPhone('a change that is refused shows why on the screen', (t) async {
+    await _open(t, _app(_calendar(), changeRefused: true));
+    await t.tap(find.byType(Checkbox).first);
+    await t.pumpAndSettle();
+    expect(find.text('test message for refused'), findsOneWidget);
   });
 
   testPhone('once lessons are written, the screen says where they go and '

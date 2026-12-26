@@ -272,7 +272,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
   test "a try that stopped half way, with its server, is taken up again" do
     with_payments do |fake|
       payout = approved
-      payout.update_columns(sending_since: sunday + 3.minutes)
+      payout.update_columns(sending_since: sunday + 10.seconds)
       every_five_minutes(sunday + 5.minutes)
       assert_empty fake.payouts, "that try may still be with Airwallex"
       every_five_minutes(sunday + 10.minutes)
@@ -317,6 +317,8 @@ class PayoutsSendingTest < ActiveSupport::TestCase
           assert_match(/\ACan be sent again from .+ am\. HiCoach first makes sure/, Payouts::List.new(now: Time.current).due.sole.waits_for)
           assert_equal "There is nothing to send.", assert_raises(Admin::Refused, &approve).message
         end
+        assert_equal sunday + 35.minutes, payout.waits_until(sunday + 35.minutes - 1.second)
+        assert_nil payout.waits_until(sunday + 35.minutes), "30 minutes after it failed"
         travel_to(sunday + 36.minutes) do
           fake.stub(:find_payout, ->(_) { raise Payments::Unavailable, "down" }) do
             assert_match(/\AAirwallex couldn't be reached to check .+ Nothing was sent/, assert_raises(Admin::Refused, &approve).message)
