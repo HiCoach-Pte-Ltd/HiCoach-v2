@@ -178,11 +178,12 @@ First compare "rows in the list" with the number of rows Airwallex says it sent,
 looks right in every other way. Then "ready" should be close to that number. If it isn't, send Claude what it printed. The
 people who aren't ready are asked for a new card, so the sooner this runs, the sooner they can be told.
 
-**Before the first coach sends a picture of their ID** (D132; "The first eight days", below), Joshua makes sure of two things:
+**Before the first coach sends a picture of their ID** (D132; "The first eight days", below), Joshua makes sure of three things:
 
 - A lawyer or Airwallex has said whether HiCoach may take in and look at a copy of an NRIC to check a payout (Singapore has rules on NRIC
   numbers and copies). Nobody has judged that yet.
 - The privacy policy has the sentence about pictures of IDs.
+- The privacy forms of both app stores name pictures and government IDs.
 
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
 and `v1:check` fails while v1 still owes a refund.
@@ -594,6 +595,7 @@ The steps that aren't a command:
 | "relation ... does not exist" or "permission denied" about `bookings` | There is no whole copy of the old app: the last load didn't finish | `live load` again, then the same command |
 | One of the four numbers isn't what you noted in the old app (step 2), or far fewer "in v1" than at the last rehearsal | **The wrong copy, one taken too early, or one with rows missing.** "Every number passes." doesn't rule it out: that compares v2 with the copy | Before `write`: `live load` with the right copy, then `dry` again. After `write`: `live load`, `live import empty`, and everything from step 6 again |
 | "The backup didn't work, so nothing was emptied" | Google made no backup | Run `empty` again. The second time: tell Claude |
+| "The pictures of coaches' IDs couldn't be deleted" | Google's storage didn't answer, so nothing was emptied: pictures from tests must not stay behind | Run `empty` again. The second time: tell Claude |
 | Nothing at all, and "The step ended with an error" | The job was stopped, or its lines aren't there yet | Wait 5 minutes and run it again |
 
 Tried on 23 Dec 2026 on Claude's machine, on made-up data of the real size: each writing step was killed at several moments and run again,
@@ -880,9 +882,10 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
 - **No payout goes out by itself.** A coach adds a bank account and asks for it, and staff approve it.
 - **Every coach's ID is checked before their first payout** (Joshua, 26 Dec 2026, D132), also for a coach the old app called verified:
   nothing shows that anybody saw their ID. Coaches do nothing before the night. The app asks them for a picture of the front and
-  the back of it, and nobody calls. Staff open **Payouts**, "IDs to check", and check each one, on ICA's website too
+  the back of it, and nobody calls. Staff open **Payouts**, "IDs to check", and check each one, on ICA's website too (MOM's for some work passes)
   (`docs/staff-handbook.md`, section 11). Look every day in the first week, and finish before the first Sunday: a payout whose ID isn't
-  checked waits, and goes with the next approval after it. "Ask again" sends no message, so write to that coach as well.
+  checked waits, and goes with the next approval after it. After "Ask again" the coach gets a notice;
+  write only to one who can't sign in.
 - **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
 
 - **Every coach is asked for a WhatsApp number at their first sign-in**, also one who was a student in the old app. It is
