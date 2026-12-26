@@ -96,19 +96,19 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// Joined, or in line: the title says so ("Your place is booked"), so it is
   /// scrolled to and read out. The button pressed is far below it.
   Future<void> _join(String title, ClassJoinStep step) async {
-    var before = ref.read(_provider).value;
+    var joined = false;
     await _sheet(
       (_) => _JoinSheet(
         classKey: widget.classKey,
         title: title,
         step: step,
         onFix: (url) => _fixThenJoin(url, step),
-        onReadAgain: (page) => before = page,
+        onJoined: () => joined = true,
       ),
     );
-    if (!mounted || _refusal != null) return;
+    if (!mounted || !joined) return;
     final now = ref.read(_provider).value;
-    if (now == null || identical(now, before)) return;
+    if (now == null) return;
     SemanticsService.sendAnnouncement(
       View.of(context),
       now.title,
@@ -718,7 +718,7 @@ class _JoinSheet extends ConsumerStatefulWidget {
     required this.title,
     required this.step,
     required this.onFix,
-    required this.onReadAgain,
+    required this.onJoined,
   });
 
   final ClassKey classKey;
@@ -730,8 +730,8 @@ class _JoinSheet extends ConsumerStatefulWidget {
   /// Opens the page that lifts what stops joining, once the sheet has closed.
   final void Function(String url) onFix;
 
-  /// The class was read again and nobody has joined it.
-  final void Function(GroupClassPage page) onReadAgain;
+  /// Someone joined or is in line, and the page has the class as it is now.
+  final VoidCallback onJoined;
 
   @override
   ConsumerState<_JoinSheet> createState() => _JoinSheetState();
@@ -821,7 +821,6 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       page.wait,
     ].where((s) => s?.apiPath == _step.apiPath).firstOrNull;
     if (!mounted || step == null || step.blocked != null) return false;
-    widget.onReadAgain(page);
     setState(() {
       _sending = false;
       _refusal = message;
@@ -849,6 +848,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         provider,
         () => groupClass.join(_step.apiPath, _body),
       );
+      if (answer.now != null) widget.onJoined();
       if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router, page);
     } on Object catch (e) {
