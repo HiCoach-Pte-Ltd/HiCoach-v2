@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/widgets/empty_state_card.dart';
+import 'package:hi_coach/features/student_holiday/student_holiday_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/browser_history.dart';
@@ -417,6 +418,37 @@ void main() {
     bens.complete();
     await t.pumpAndSettle();
     expect(find.text("Remove Ben's holiday?"), findsOneWidget);
+  });
+
+  testPhone('the same dates sent again with the late charges waived, while the '
+      'first is on its way: both are sent', (t) async {
+    const path = '/api/v1/coach/student_holidays';
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        other: (o) => (o.method, o.path) == ('POST', path)
+            ? jsonReply(201, {'notice': 'Holiday set.'})
+            : null,
+      ),
+    );
+    final controller = app.container.read(studentHolidayProvider.notifier)
+      ..start(learnerId: 'L1', learnerName: 'Chloe')
+      ..pick(DateTime(2026, 12, 19))
+      ..pick(DateTime(2027, 1, 9));
+    final gate = Completer<void>();
+    app.adapter.hold = gate.future;
+    final first = controller.submit();
+    final pressedTwice = controller.submit();
+    controller.setWaive(true);
+    final waived = controller.submit();
+    await t.pump(const Duration(milliseconds: 100));
+    gate.complete();
+    await t.pumpAndSettle();
+    await Future.wait([first, pressedTwice, waived]);
+    expect(app.requestsTo('POST', path).map((r) => (r.data as Map)['waive']), [
+      false,
+      true,
+    ]);
   });
 
   testPhone('two holidays sent one after the other: each is sent, and each has '

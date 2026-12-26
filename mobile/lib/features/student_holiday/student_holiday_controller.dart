@@ -205,11 +205,12 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
   }
 
   /// Sets, changes or removes it, and answers the API's notice. A second
-  /// call while the first is on its way is the same call; another holiday's is
-  /// its own.
+  /// call while the first is on its way is the same call; another holiday's, or
+  /// one that waives the late charges after all, is its own.
   Future<String> submit() {
-    final asks = state?.asks;
-    if (asks == null) throw StateError('Nothing to send.');
+    final draft = state;
+    if (draft == null) throw StateError('Nothing to send.');
+    final asks = (draft.asks, draft.waive);
     return _sending[asks] ??= _submit().whenComplete(() {
       _sending.remove(asks);
     });
