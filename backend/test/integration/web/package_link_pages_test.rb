@@ -376,6 +376,11 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         PaymentCard.update_all(status: "disabled")
         get path
         assert_select ".web-box .web-money", { text: /\AYou bought this package at/, count: 1 }, "with no card, above PayNow"
+        bought = CreditBatch.where(payer: lisa).sole.package_purchase
+        bought.update!(paid_at: 25.hours.ago)
+        get path
+        assert_select ".web-box .web-money", { text: /You bought this package/, count: 0 }, "a day later it is no news"
+        bought.update!(paid_at: 2.hours.ago)
         PaymentCard.update_all(status: "active")
         post "#{path}/buy", params: { auto_renew: "0", **form }
         assert_redirected_to path
@@ -551,6 +556,32 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert purchase.reload.auto_renew
         assert_equal "Your 10 hours of tennis renews automatically. The next package is being bought now for S$955.", flash[:notice]
         assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on, params: { shown_cents: shown } }
+      end
+    end
+  end
+
+  test "more lessons were booked since Home was read, so turning it on takes two packages: nothing is bought until the button says so" do
+    with_payments do
+      at_sample_time do
+        sign_in
+        give_card(lisa)
+        post "#{path}/buy", params: { auto_renew: "1" }
+        purchase = purchases.sole
+        purchase.update!(auto_renew: false)
+        turn_on = "/account/packages/#{purchase.id}/auto_renew_on"
+        ten_hours = ->(day) { create_confirmed(learner: :chloe, payer: lisa, starts_at: t("#{day} 08:00"), ends_at: t("#{day} 18:00")) }
+        fields = -> { css_select("form[action='#{turn_on}'] input[type=hidden][name]").to_h { [ _1["name"], _1["value"] ] } }
+        ten_hours.("2026-12-14")
+        get "/home"
+        read = fields.call
+        ten_hours.("2026-12-15")
+
+        assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on, params: read }
+        assert_not purchase.reload.auto_renew
+        follow_redirect!
+        assert_select ".web-notice", text: /\ANothing is bought yet\./
+        assert_not_equal read, fields.call
+        assert_enqueued_with(job: RenewPackageJob, args: [ purchase.id ]) { post turn_on, params: fields.call }
       end
     end
   end

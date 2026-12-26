@@ -1237,6 +1237,43 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a weekly request Daniel accepted while its page was open can't be taken back, and the page says why" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T07:00:00+08:00" ], repeat: "1", learner_id: learners(:chloe).id }
+      series = RecurringSeries.find_by!(payer: lisa, status: "waiting_for_coach")
+      series.update!(status: "active")
+      post "/home/requests/#{series.id}/take_back"
+      follow_redirect!
+      assert_select ".web-error[role=alert]", Copy.refusal("not_waiting")
+      assert_equal "active", series.reload.status
+    end
+  end
+
+  test "money was taken for a request while its page was open: it isn't taken back until the page has said so" do
+    give_card(lisa)
+    lesson = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 08:00"))
+    page = "/home/lessons/#{lesson.id}"
+    shown = lambda do
+      get page
+      assert_select "form[action='#{page}/take_back'] input[name=shown]", 1
+      css_select("form[action='#{page}/take_back'] input[name=shown]").sole["value"]
+    end
+    at_sample_time do
+      sign_in_as_lisa
+      before = shown.call
+      CardPayment.create!(lesson: lesson, payer: lisa, payment_card: lisa.payment_cards.sole, amount_cents: 8000, charged_cents: 8000, status: "held",
+                          intent_id: "int_early", held_at: Time.current, taken_early_at: Time.current)
+      post "#{page}/take_back", params: { shown: before }
+      follow_redirect!
+      assert_select ".web-error[role=alert]", Copy.refusal("take_back_money_changed")
+      assert_equal "waiting_for_coach", lesson.reload.status
+
+      post "#{page}/take_back", params: { shown: shown.call }
+      assert_equal "cancelled", lesson.reload.status
+    end
+  end
+
   test "signed out, a weekly request's page goes to the home" do
     get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
     assert_redirected_to student_home_page_path(return_to: request.path)
