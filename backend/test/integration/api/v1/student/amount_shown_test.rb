@@ -32,6 +32,18 @@ class StudentAmountShownTest < ActionDispatch::IntegrationTest
     assert_equal error, body["error"]
   end
 
+  # Sent with the amount from before, first with no card and again with one saved. Gives what the card step said.
+  def assert_nothing_booked_unseen(request, shown, line)
+    book(**request, shown_cents: shown)
+    asking = body.dig("error", "asking")
+    assert_nil asking.fetch("shown_cents")
+    assert_equal line, asking["money_line"] if line
+    give_card(lisa)
+    book(**request, shown_cents: shown)
+    assert_changed PRICE_CHANGED
+    asking
+  end
+
   def owe(at)
     lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("#{at} 10:00"), ends_at: t("#{at} 11:00"))
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
@@ -102,21 +114,38 @@ class StudentAmountShownTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # No line of the card step names a weekly class's price, so the app keeps the amount it had.
-  test "with no card yet, a weekly class says no amount, and the one from before the price went up books nothing" do
+  # The card step's line leaves the price out, so the app keeps the amount it had. Wed 23 Dec is too far ahead to hold for.
+  { "a weekly class" => { times: [ SUNDAY ], repeat: true }, "a class far ahead" => { times: [ "2026-12-23T07:00:00+08:00" ] } }.each do |what, request|
+    test "with no card yet, #{what} says no amount, and the one from before the price went up books nothing" do
+      lisa.payment_cards.delete_all
+      @sport.update!(class_rates: { "2" => 6000, "3" => 5000 })
+      asks_for = { **request, class_size: "3", location_name: "Kallang Tennis Centre" }
+      with_payments do
+        shown = details(asks_for)["shown_cents"]
+        @sport.update!(class_rates: { "2" => 6000, "3" => 7000 }, hourly_rate_cents: 9000)
+        assert_nothing_booked_unseen(asks_for, shown, "Daniel has to accept first. Free to cancel until 24 hours before.")
+      end
+    end
+  end
+
+  test "with no card yet, a weekly lesson with a promo code says no amount, as its sentence leaves out the distance charge" do
     lisa.payment_cards.delete_all
-    rates = CoachSport.where(coach_profile: daniel)
-    rates.update_all(class_rates: { "2" => 6000, "3" => 5000 })
-    weekly_class = { times: [ SUNDAY ], class_size: "3", location_name: "Kallang Tennis Centre", repeat: true }
+    PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 2000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)
+    weekly = { times: [ SUNDAY ], repeat: true, promo_code: "SUMMER10" }
     with_payments do
-      shown = details(weekly_class)["shown_cents"]
-      rates.update_all(class_rates: { "2" => 6000, "3" => 7000 }, hourly_rate_cents: 9000)
-      book(**weekly_class, shown_cents: shown)
-      asking = body.dig("error", "asking")
-      assert_equal [ nil, "Daniel has to accept first. Free to cancel until 24 hours before." ], asking.values_at("shown_cents", "money_line")
-      give_card(lisa)
-      book(**weekly_class, shown_cents: shown)
-      assert_changed PRICE_CHANGED
+      with_places do
+        with_trips do
+          before = details(weekly)["shown_cents"]
+          get "/api/v1/places", params: { q: "kallang tennis", session: "typing-1" }, headers: @headers
+          place = { place_ticket: body["suggestions"][0]["ticket"], place_charge_cents: 2000, place_session: "typing-1" }
+          asking = assert_nothing_booked_unseen({ **weekly, **place }, before, nil)
+          assert_match(/ After that, S\$80 a lesson\./, asking["money_line"])
+          book(**weekly, **place, shown_cents: 10_000)
+          assert_response :ok
+        end
+      end
     end
   end
 
