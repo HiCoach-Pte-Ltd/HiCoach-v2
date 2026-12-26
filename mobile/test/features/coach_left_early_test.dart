@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/links/group_class_screen.dart';
 import 'package:hi_coach/features/links/invite_screen.dart';
@@ -70,6 +71,27 @@ void main() {
         app.requestsTo('POST', invited).map((r) => (r.data as Map)['name']),
         ['Ann Lee', 'Ben Ong'],
       );
+    });
+
+    testPhone('contacts still to add stop once the sign-in has changed', (
+      t,
+    ) async {
+      final app = await links.open(t, contactsApp(), Routes.invite);
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      await t.ensureVisible(find.text('Add from contacts'));
+      await t.tap(find.text('Add from contacts'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(app.requestsTo('POST', invited), hasLength(1));
+      app.adapter.hold = null;
+      final session = app.container.read(sessionControllerProvider.notifier);
+      unawaited(session.signOut());
+      await t.pumpAndSettle();
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', invited), hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testPhone('a contact refused after leaving is told', (t) async {

@@ -4,6 +4,7 @@ import 'dart:ui' show Size;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/widgets/page_list.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
@@ -412,6 +413,45 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', home), hasLength(read + 1));
   });
+
+  for (final (who, signsIn) in [
+    ('whoever has the phone', false),
+    ('the next coach', true),
+  ]) {
+    testPhone('answered after signing out, a withdrawal is not said to $who', (
+      t,
+    ) async {
+      final app = walletApp(
+        replies: {
+          ('POST', _withdrawals): (_) => jsonReply(201, _withdrawn()),
+          ('POST', '/api/v1/sessions'): (_) => jsonReply(201, {
+            'token': 'theirs',
+            'user': {...userJson(), 'id': 'u2', 'name': 'Ben Ong'},
+          }),
+        },
+      );
+      await openWallet(t, app);
+      await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+      await t.pumpAndSettle();
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      app.adapter.hold = null;
+      final session = app.container.read(sessionControllerProvider.notifier);
+      unawaited(session.signOut());
+      await t.pumpAndSettle();
+      if (signsIn) {
+        unawaited(session.signInWithEmail('ben@example.sg', 'a password'));
+        await t.pumpAndSettle();
+      }
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', _withdrawals), hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
 
   testPhone('a refused withdrawal says why and loads the wallet again', (
     t,
