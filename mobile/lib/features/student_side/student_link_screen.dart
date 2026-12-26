@@ -98,6 +98,15 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
     );
   }
 
+  /// The place picked on another phone, which Accept would book, in the box in
+  /// place of the one before. Words being typed stay.
+  void _showPicked(({String name, String? address})? picked) {
+    final place = _place;
+    if (place == null || picked == null) return;
+    if (place.placeId == null && place.name.isNotEmpty) return;
+    place.pick(placeId: 'picked', name: picked.name, address: picked.address);
+  }
+
   /// What `accept` asked for, as typed and picked. A place picked from the
   /// search is on the link already; one typed is sent only while search is
   /// off and nothing was picked.
@@ -228,6 +237,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
   @override
   Widget build(BuildContext context) {
     followOthers();
+    ref.listen(
+      _provider.select((link) => link.value?.accept?.place?.picked),
+      (_, picked) => _showPicked(picked),
+    );
     final c = context.colors;
     final state = ref.watch(_provider);
     final link = state.value;

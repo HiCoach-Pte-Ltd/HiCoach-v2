@@ -254,7 +254,11 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         sheet.button ?? (sheet.coachSlug == null ? null : sheet.messageLabel),
     sending: _sending,
     chosen: chosenTimes(sheet.days, _live(sheet)),
-    onKeep: _sending ? null : _leave,
+    onKeep: _sending
+        ? null
+        : () =>
+              TypedText.of(context)
+                  ?.leave(context, _leave, when: _note.text.trim().isNotEmpty),
     onSend: _sending
         ? null
         : sheet.button != null

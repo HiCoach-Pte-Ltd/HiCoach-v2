@@ -1635,6 +1635,73 @@ void main() {
       expect(_lastBody(app)['repeat'], false);
     });
 
+    for (final (answer, weekly) in [
+      ('Just this lesson', false),
+      ('Repeat every week', true),
+    ]) {
+      testPhone('a distance charge that comes behind the question, answered '
+          'with "$answer": nothing is booked at a price it never gave', (
+        t,
+      ) async {
+        const changed = 'The price changed. Check the new price and try again.';
+        const dearer = r'S$100 is held on your card, not taken.';
+        final place = Completer<void>();
+        final app = await _book(
+          t,
+          _app(
+            wait: (o) => o.path == '$_booking/place' ? place.future : null,
+            reply: (o) {
+              if (o.path == '$_booking/details') {
+                final far = o.queryParameters['place_ticket'] != null;
+                final cents = far ? 10000 : 8000;
+                final details = _details(weekly: true);
+                return jsonReply(200, {
+                  ...details,
+                  'money_line': far ? dearer : _held,
+                  'shown_cents': cents,
+                  'shown': far ? 'hours72-part' : 'hours24-part',
+                  'weekly': {...details['weekly'] as Map, 'shown_cents': cents},
+                });
+              }
+              if (o.method != 'POST' || o.path != _booking) return null;
+              // As the server: the lesson with its charge, against what the
+              // person was told.
+              return (o.data as Map)['shown_cents'] == 10000
+                  ? null
+                  : jsonReply(409, {
+                      'error': {
+                        'code': 'book_price_changed',
+                        'message': changed,
+                      },
+                    });
+            },
+          ),
+        );
+        await _toDetails(t);
+        await _tapText(t, 'Place');
+        await typeIn(t, 'Where?', 'kall');
+        await pause(t);
+        await _tapText(t, 'Kallang Tennis Centre');
+        await _ask(t);
+        expect(find.text('Make this a weekly lesson?'), findsOneWidget);
+        place.complete();
+        await t.pumpAndSettle();
+        await _tapToSend(t, answer);
+        expect(_lastBody(app), containsPair('shown_cents', 8000));
+        expect(_lastBody(app), containsPair('shown', 'hours24-part'));
+        expect(_lastBody(app), containsPair('place_charge_cents', 2000));
+        expect(find.text(changed), findsOneWidget);
+        expect(find.text(dearer), findsOneWidget);
+
+        await _ask(t);
+        expect(_requests(app, 'POST', _booking), hasLength(2));
+        expect(_lastBody(app), containsPair('shown_cents', 10000));
+        expect(_lastBody(app), containsPair('shown', 'hours72-part'));
+        expect(_lastBody(app), containsPair('repeat', weekly));
+        expect(_path(app), isNot(Routes.studentBook('daniel-reyes')));
+      });
+    }
+
     testPhone('answered with "Just this lesson", a refused request is sent '
         'again without asking twice', (t) async {
       final app = await _book(
