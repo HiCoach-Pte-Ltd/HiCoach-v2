@@ -538,7 +538,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
           get page
           assert_select "##{id}-start[data-done=?]", done
           assert_select "##{id}-status[role=status]"
-          assert_includes response.body, "This is taking too long to open. Check your connection, then try again."
+          assert_includes response.body, "This is taking too long to open. Check your connection, or turn off your ad blocker for this page, then try again."
           # No answer from HiCoach is said in HiCoach's words, and the finished form's check can be sent again.
           assert_select "script", text: /couldn\\'t be reached\. Check your connection, then try again/
           assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/

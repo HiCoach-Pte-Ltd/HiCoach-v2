@@ -97,7 +97,7 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_select "script[src^='https://appleid.cdn-apple.com/'][async][onerror*=apple-sign-in]", 1
     assert_select "#apple-sign-in + script[src^='https://appleid.cdn-apple.com/']", 1
-    assert_includes response.body, "Apple's sign-in is still loading. Try again in a moment."
+    assert_select "script", text: /loading\("Apple's"\)/
   ensure
     ENV["APPLE_WEB_CLIENT_ID"] = before
   end
