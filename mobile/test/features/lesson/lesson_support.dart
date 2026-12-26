@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/home/home_controller.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 
@@ -165,6 +166,26 @@ Future<TestApp> pumpLesson(
 
 Map<String, dynamic> _example(String name) =>
     deepCopy(readExample(name)) as Map<String, dynamic>;
+
+/// Keeps Home, Schedule and Requests loaded, and answers which of them have
+/// been read again since.
+Future<List<String> Function()> holdPages(WidgetTester t, TestApp app) async {
+  final container = ProviderScope.containerOf(
+    t.element(find.byType(Scaffold).first),
+  );
+  container
+    ..listen(homeControllerProvider, (_, _) {})
+    ..listen(scheduleProvider, (_, _) {})
+    ..listen(requestsProvider, (_, _) {});
+  await t.pumpAndSettle();
+  const pages = ['home', 'schedule', 'requests'];
+  int reads(String page) => app.requestsTo('GET', '/api/v1/coach/$page').length;
+  final before = {for (final p in pages) p: reads(p)};
+  return () => [
+    for (final p in pages)
+      if (reads(p) > before[p]!) p,
+  ];
+}
 
 /// Keeps the coach's requests loaded, as the requests pop-up does all day, and
 /// answers how often they have been read so far.

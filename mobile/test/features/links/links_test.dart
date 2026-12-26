@@ -1648,8 +1648,11 @@ void main() {
       await tapText(t, 'Edit details');
       expect(find.text('Change which lessons?'), findsOneWidget);
       await tapText(t, 'This and all future lessons');
+      final readAgain = await holdPages(t, app);
       await typeIn(t, 'Title', 'Serve practice');
       await tapText(t, 'Save');
+      // Home and Schedule show the lesson too.
+      expect(readAgain(), containsAll(['home', 'schedule']));
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'all_later',
         'title': 'Serve practice',
