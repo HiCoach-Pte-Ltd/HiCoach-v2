@@ -93,6 +93,15 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     assert_no_match(/\blaws?\b|required/, pictures.call.to_json)
   end
 
+  test "on the test site it says not to send a real ID" do
+    before = ENV["HICOACH_STAGING"]
+    assert_not_includes pictures.call[:lines], Coach::IdPictures::TEST_SITE
+    ENV["HICOACH_STAGING"] = "1"
+    assert_equal "This is the test site. Don't send your real ID: any picture will do.", pictures.call[:lines].last
+  ensure
+    ENV["HICOACH_STAGING"] = before
+  end
+
   test "a button on a page that showed other pictures does nothing" do
     send_both
     old = waiting

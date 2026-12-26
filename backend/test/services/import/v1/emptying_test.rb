@@ -33,6 +33,23 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
     assert_nil Import::V1::Emptying.new.check!
   end
 
+  test "the pictures of IDs are deleted from their bucket first, and nothing is emptied while that can't be done" do
+    store = MediaStore.current = MediaStore::Fake.new
+    coach = CoachProfile.first
+    %w[front back].each { |side| IdPicture.create!(coach_profile: coach, side: side, key: "ids/#{side}.jpg", content_type: "image/jpeg") }
+    down = MediaStore::Fake.new
+    down.define_singleton_method(:delete) { |_| raise MediaStore::Unavailable, "down" }
+    MediaStore.current = down
+    assert_match "couldn't be deleted (down)", assert_raises(Import::V1::Emptying::Refused) { Import::V1::Emptying.empty! }.message
+    assert_equal 2, IdPicture.count
+
+    MediaStore.current = store
+    Import::V1::Emptying.delete_id_pictures!
+    assert_equal %w[ids/back.jpg ids/front.jpg], store.deleted.sort
+  ensure
+    MediaStore.current = MediaStore::Fake.new
+  end
+
   test "somebody who joined by themselves stops it, and is counted, not named" do
     nadia = join("Nadia")
 

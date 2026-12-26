@@ -12,6 +12,8 @@ module Import
     #   id (settled:). One that comes in while the backup is made isn't among those, and stops it.
     # - the jobs are off. Once v2 is live they are always on, so this is also what stops it from running on another day.
     #
+    # The pictures of coaches' IDs are deleted from their bucket first; if that can't be done, nothing is emptied.
+    #
     # The refusal is kept in the server's log: it has ids, amounts and pages of the admin panel, never a name or an address.
     class Emptying
       class Refused < StandardError; end
@@ -37,7 +39,14 @@ module Import
       # Deletes every row of every database of v2's: people, money, cache, waiting jobs. Each database is emptied by one
       # statement, so a run that stops leaves it full or empty, and the same command can be run again.
       def self.empty!
+        delete_id_pictures!
         ActiveRecord::Tasks::DatabaseTasks.with_temporary_pool_for_each(env: Rails.env) { |pool| pool.with_connection { truncate(_1) } }
+      end
+
+      def self.delete_id_pictures!
+        ::Coach::IdPictures.delete_files!
+      rescue MediaStore::Unavailable => e
+        raise Refused, "The pictures of coaches' IDs couldn't be deleted (#{e.message}). Try again, or tell Claude.\nNo row was deleted."
       end
 
       def self.truncate(connection)

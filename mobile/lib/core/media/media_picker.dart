@@ -170,7 +170,7 @@ class PluginMediaPicker implements MediaPicker {
     final answer = await _picker.retrieveLostData();
     return switch ((answer.type, answer.file)) {
       (RetrieveType.image, final file?) => (
-        photo: PickedPhoto(await file.readAsBytes()),
+        photo: await _read(file),
         video: null,
       ),
       (RetrieveType.video, final file?) => (
@@ -196,7 +196,10 @@ class PluginMediaPicker implements MediaPicker {
       imageQuality: 90,
       requestFullMetadata: false,
     );
-    if (file == null) return null;
+    return file == null ? null : _read(file);
+  }
+
+  Future<PickedPhoto> _read(XFile file) async {
     final photo = PickedPhoto(await file.readAsBytes());
     await forgetPicked(file.path);
     return photo;

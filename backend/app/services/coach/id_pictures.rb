@@ -27,6 +27,7 @@ module Coach
     WHAT = "Send a picture of the front and of the back of your NRIC, FIN card or work pass. The date of issue is on the back.".freeze
     WHO = "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card with ICA or MOM.".freeze
     DELETED = "HiCoach deletes the pictures after the check.".freeze
+    TEST_SITE = "This is the test site. Don't send your real ID: any picture will do.".freeze
     SENT = "HiCoach has your pictures and is checking them. You don't need to do anything.".freeze
     CHECKED = "HiCoach has checked your ID.".freeze
 
@@ -48,6 +49,15 @@ module Coach
     # stay until staff have checked them.
     def self.leave(coach, now:)
       discard(coach, now: now) unless Payouts::IdFirst.waits?(coach) && money_left?(coach, now)
+    end
+
+    # The files of every picture, sent or not, before the rows are emptied (Import::V1::Emptying): nobody could find them
+    # after it. Raises MediaStore::Unavailable, also with no bucket.
+    def self.delete_files!
+      return if IdPicture.none?
+
+      store = MediaStore.for_ids or raise MediaStore::Unavailable, "no bucket for IDs to delete from"
+      IdPicture.pluck(:key).each { store.delete(_1) }
     end
 
     # Every day: what discard couldn't delete, uploads that were never sent, and the pictures of a coach who left and for whom
@@ -161,7 +171,7 @@ module Coach
       case now_at
       when "checked" then [ CHECKED ]
       when "waiting" then [ SENT ]
-      else [ first_payout? ? WHY : "HiCoach checks your ID #{waits_for}.", WHAT, WHO, DELETED ]
+      else [ first_payout? ? WHY : "HiCoach checks your ID #{waits_for}.", WHAT, WHO, DELETED, (TEST_SITE if ENV["HICOACH_STAGING"] == "1") ].compact
       end
     end
 

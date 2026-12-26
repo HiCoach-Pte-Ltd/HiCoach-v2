@@ -87,6 +87,18 @@ class AdminIdChecksTest < ActionDispatch::IntegrationTest
     assert_select "#ids", 0
   end
 
+  test "a picture that is done with doesn't open, even while the bucket couldn't delete it" do
+    sign_in_staff
+    paths = picture_paths
+    @store.define_singleton_method(:delete) { |_| raise MediaStore::Unavailable, "down" }
+    post page, params: { seen: @seen, card: "nric" }
+    assert_equal 2, IdPicture.where(id: @seen).size
+    paths.each do |path|
+      get path
+      assert_response :not_found
+    end
+  end
+
   test "ask again needs a reason, and the coach's page shows it" do
     sign_in_staff
     delete page, params: { seen: @seen, note: " " }
