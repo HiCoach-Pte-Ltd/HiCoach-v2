@@ -631,6 +631,68 @@ void main() {
     expect(_filled(t, _heart('ada-low')), isFalse);
   });
 
+  /// Ada's heart as the list brings it.
+  ResponseBody adaRead(RequestOptions o, {required bool on}) {
+    final heart = {'favourite': on, 'heart_label': 'As read'};
+    final json = _answer(o);
+    for (final card in json['coaches'] as List) {
+      if ((card as Map)['slug'] == 'ada-low') card.addAll(heart);
+    }
+    return jsonReply(200, json);
+  }
+
+  TestApp heartApp(bool Function() on) => _app(
+    reply: (o) => switch ((o.method, o.path)) {
+      ('PUT', _adaHeart) => jsonReply(200, {
+        'favourite': true,
+        'heart_label': 'Kept',
+      }),
+      ('GET', _explore) => adaRead(o, on: on()),
+      _ => null,
+    },
+  );
+
+  testPhone('a coach taken out elsewhere: pulled down, the heart is empty', (
+    t,
+  ) async {
+    var kept = false;
+    final app = heartApp(() => kept);
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, _heart('ada-low'));
+    kept = true;
+    expect(_filled(t, _heart('ada-low')), isTrue);
+
+    kept = false;
+    await t.fling(find.text('Your area'), const Offset(0, 1200), 1500);
+    await t.pumpAndSettle();
+    expect(_filled(t, _heart('ada-low')), isFalse);
+  });
+
+  testPhone('a heart pressed while the coaches are read isn\'t undone by '
+      'them', (t) async {
+    for (final heartFirst in [true, false]) {
+      final app = heartApp(() => false);
+      await app.pump(t);
+      await _open(t, app);
+      final read = slow(app);
+      await t.fling(find.text('Your area'), const Offset(0, 1200), 1500);
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(app.requestsTo('GET', _explore), hasLength(2));
+      if (heartFirst) app.adapter.hold = null;
+      await t.tap(_heart('ada-low'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(app.requestsTo('PUT', _adaHeart), hasLength(1));
+      read();
+      await t.pumpAndSettle();
+      expect(_filled(t, _heart('ada-low')), isTrue, reason: '$heartFirst');
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testPhone('the login\'s own card has no heart', (t) async {
     final app = _app();
     await app.pump(t);
@@ -936,6 +998,12 @@ void main() {
     );
     expect(_filled(t, heart), isTrue);
     expect(t.getSize(heart), const Size(48, 48));
+
+    // Taken out on hicoach.app since: opened again, it says so.
+    await goTo(t, app, Routes.studentHome);
+    await t.pumpAndSettle();
+    await _open(t, app, Routes.studentBook('daniel-reyes'));
+    expect(_filled(t, heart), isFalse);
   });
 
   testPhone('the booking screen has no heart when the API says not to show '
