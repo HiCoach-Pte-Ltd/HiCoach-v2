@@ -45,6 +45,8 @@ module Copy
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
     # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
     "already_cancelled" => "This lesson is already cancelled.",
+    # cancel_cost_changed too, when "this and all future lessons" would cancel other lessons than the page listed
+    "cancel_lessons_changed" => "The lessons this cancels have changed, so nothing is cancelled yet. Check them and press again.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
     # shown_changed (Shown), for the coach's cancel sheets and "Skip weeks"
     "cancel_changed" => "What happens when you cancel has changed, so nothing is cancelled yet. Check it and press again.",
@@ -92,7 +94,7 @@ module Copy
     "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
     # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
-    "holiday_does_other" => "What this changes for your lessons is different now, so nothing is done yet. Check it and press again.",
+    "holiday_does_other" => "What happens to your lessons has changed, so nothing is done yet. Check it and press again.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",
@@ -146,8 +148,8 @@ module Copy
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
-    "class_changed" => "Something about this class has changed, so nobody has joined yet. Check it and press again.",
-    "class_wait_changed" => "Something about this class has changed, so nobody was put on the waiting list. Check it and press again.",
+    "class_changed" => "Something about this class has changed, so no place is booked yet. Check it and press again.",
+    "class_wait_changed" => "Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again.",
     "class_way_changed" => "Something about this class has changed, so your choice for the waiting list isn't changed yet. Check it and press again.",
     "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Choose who is joining, or type a child's name.",

@@ -1098,7 +1098,7 @@ void main() {
 
     group('the coach changed the class while the page was open', () {
       const changed =
-          'Something about this class has changed, so nobody has joined yet. '
+          'Something about this class has changed, so no place is booked yet. '
           'Check it and press again.';
       Map<String, dynamic> dearer(Map<String, dynamic>? join) => _class({
         'rows': [

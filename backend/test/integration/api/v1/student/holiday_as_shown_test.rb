@@ -5,7 +5,7 @@ require "test_helper"
 class HolidayAsShownTest < ActionDispatch::IntegrationTest
   API = "/api/v1/student/holidays".freeze
   COACH = "/api/v1/coach/student_holidays".freeze
-  CHANGED = "What this changes for your lessons is different now, so nothing is done yet. Check it and press again.".freeze
+  CHANGED = "What happens to your lessons has changed, so nothing is done yet. Check it and press again.".freeze
   DAY = { starts_on: "2026-12-16", ends_on: "2026-12-16" }.freeze
 
   def lisa = users(:lisa)
