@@ -13,6 +13,7 @@ module OldScreens
     holiday: %i[time more moved gone phone same], holiday_off: %i[phone same],
     coach_holiday: %i[time more moved gone phone same], coach_holiday_off: %i[phone same], coach_student_holiday: %i[time more moved same],
     class_join: %i[dearer place window gone away card same], class_wait: %i[dearer place same], class_leave: %i[time gone phone same], coach_class_cancel: %i[time joined phone same],
+    late_choice: %i[joined phone same], class_terms: %i[dearer same],
     link: %i[place court window gone away card phone same], package: %i[shorter dearer removed card phone same],
     book: %i[window dearer taken away card phone same], accept_booking: %i[gone phone same], withdraw: %i[phone same]
   }.freeze
@@ -112,9 +113,11 @@ module OldScreens
 
   # What the press did that the screen's own sentences deny.
   def broken_promise(said, did)
-    return if %i[class_leave withdraw].include?(@screen.kind)
+    return if %i[class_leave late_choice withdraw].include?(@screen.kind)
+    return did.grep(/\Aclass_price/).first if @screen.kind == :class_terms
 
     charged = said.any? { _1.gsub(/(Nothing is|Nobody is|nobody is|isn't|aren't) charged/, "").match?(/charged|you pay|You pay|credit/) }
+
     [ (did.grep(/\Acharged_late student/).first unless charged), (did.grep(/\Apoint/).first if said.none?(/penalty point|points/)) ].compact.presence
   end
 
@@ -138,7 +141,8 @@ module OldScreens
       point: PenaltyPoint.pluck(:id, :reason).to_h, package: PackagePurchase.where(status: "paid").pluck(:id, :charged_cents).to_h,
       credit: CreditBatch.pluck(:id, :expires_on).to_h, place: GroupClassPlace.pluck(:id, :status, :group_class_id).to_h { [ _1, [ _2, _3 ] ] },
       in_line: GroupClassWait.pluck(:id, :status).to_h, holiday: CoachHoliday.pluck(:id, :starts_on).to_h, student_holiday: StudentHoliday.pluck(:id, :starts_on).to_h,
-      class: GroupClass.pluck(:id, :status).to_h, week: SeriesWeek.pluck(:id, :status).to_h, asked_to_move: RescheduleRequest.pluck(:id, :status).to_h, withdrawal: Withdrawal.pluck(:id, :amount_cents).to_h,
+      class: GroupClass.pluck(:id, :status).to_h, class_price: GroupClassSeries.pluck(:id, :rates, :next_rates).to_h { [ _1, [ _2.to_json, _3.to_json ] ] },
+      others_pay: GroupClassPlace.where.not(still_counts: nil).pluck(:id, :still_counts).to_h, week: SeriesWeek.pluck(:id, :status).to_h, asked_to_move: RescheduleRequest.pluck(:id, :status).to_h, withdrawal: Withdrawal.pluck(:id, :amount_cents).to_h,
       charged_late: Cancellation.where(inside_window: true, waived_at: nil).pluck(:lesson_id, :reason).to_h }
   end
 
@@ -305,6 +309,29 @@ module OldScreens
     { who: u, about: c, over: day_before(c), read: -> { call(:get, u, "coach/group_classes/#{c.id}") },
       says: ->(b) { choice[b] && [ choice[b]["label"], b.dig("group_class", "joined").to_i.zero? ? "Nobody has joined" : "Students have joined", reason[b]&.dig("penalty_line") ].compact },
       press: ->(b) { call(:post, u, "coach/group_classes/#{c.id}/cancel", { scope: "this_class", reason: reason[b]&.dig("reason") }.compact.merge(shown(choice[b])).merge(shown(reason[b])), note: "OLD") } }
+  end
+
+  # What the others pay when a student cancelled late: the coach picks one of two prices.
+  def screen_late_choice(change)
+    p = pick(GroupClassPlace.where(still_counts: nil).where.not(late_charge_cents: nil).joins(:group_class).where(group_classes: { status: "open", coach_profile_id: live_coaches.map(&:id) })
+                            .where("group_classes.starts_at > ?", now + 7.hours).order(:created_at, :id).to_a.select { change != :joined || _1.group_class.places.confirmed.count < _1.group_class.capacity }) or return
+    c = p.group_class
+    u = coach_user(coach_of(c))
+    asked = ->(b) { b.dig("group_class", "late_cancels").to_a.find { _1["id"] == p.id && _1["question"] } }
+    { who: u, about: c, read: -> { call(:get, u, "coach/group_classes/#{c.id}") }, says: ->(b) { asked[b]&.then { |q| [ q["question"], *q["choices"].pluck("label") ] } },
+      press: ->(b) { call(:post, u, "coach/group_classes/#{c.id}/late_cancels/#{p.id}", { counts: false }.merge(shown(asked[b])), note: "OLD") } }
+  end
+
+  # The coach changes only the place. What the other phone did to the price stays. An app from before S706 sends every field of the screen.
+  def screen_class_terms(_change)
+    c = pick(open_classes.where(coach_profile: live_coaches).where.not(group_class_series_id: nil).where("starts_at > ?", now + 80.hours).to_a) or return
+    u, place = coach_user(coach_of(c)), pick(@places)
+    { who: u, about: c, read: -> { call(:get, u, "coach/group_classes/#{c.id}") }, says: ->(b) { [ "Another place, and nothing else" ] if b.dig("group_class", "change_terms") },
+      press: lambda { |b|
+        t = b.dig("group_class", "change_terms")
+        call(:patch, u, "coach/group_classes/#{c.id}/terms", { rates: t["rates"].map { _1.slice("students", "hourly_rate_cents") }, place_id: place.id, location_name: place.address.split(",").first,
+                                                               starts_on: t["starts_on"] || t["earliest_on"], changed: %w[place] }, note: "OLD")
+      } }
   end
 
   # --- links, packages, booking, money out ---
