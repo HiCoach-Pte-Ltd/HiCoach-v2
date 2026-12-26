@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118, D122 to D131 and D136 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D131 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -41,7 +41,7 @@ A yes doesn't skip the checks. Each change goes in only after a second reading, 
 
 **Answered on 26 Dec 2026.** Joshua wrote "Put all three in". Each is in as recommended: D119 (#2057), D120 (#2058) and D121 (#2059).
 The same day he said "yes" to putting in the repair that warns students in time about their card (S727, #2139). It is in. The four were tried together on the newest HiCoach before they went in, and fitted (S765).
-And to D132 he wrote "Yes, check ID first": a coach's first payout waits until staff have checked their ID. It is being built (S777), and isn't in yet. How, in his words: "yeah i want the staff checking the ICA online ourselves better". The coach sends a picture of their ID in the app, and staff check it themselves, with ICA's online check too. No video call for it. To D133 he wrote "yes delete": the pictures are deleted once staff have checked them, unless Airwallex or a lawyer says that they must be kept. And the coach gets a notice when staff ask for a new picture (D134). Staff who coach too may check their own ID (D135).
+And to D132 he wrote "Yes, check ID first": a coach's first payout waits until staff have checked their ID. It is being built (S777), and isn't in yet. How, in his words: "yeah i want the staff checking the ICA online ourselves better". The coach sends a picture of their ID in the app, and staff check it themselves, with ICA's online check too. No video call for it. To D133 he wrote "yes delete": the pictures are deleted once staff have checked them, unless Airwallex or a lawyer says that they must be kept. And the coach gets a notice when staff ask for a new picture (D134). Staff who coach too may check their own ID (D135). Unchecked pictures wait without a limit (D136).
 
 **In already:** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
 (#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
@@ -79,7 +79,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 71 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 70 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -191,7 +191,6 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D129 | Five small words and places on pages that are loading or didn't load: change them? | Yes, all five |
 | D130 | Five ideas for less to read on a coach's page and a class's page: which ones? | Yes, 1 to 4 |
 | D131 | The old app's two picture banners: leave them behind? | Yes, leave them |
-| D136 | How long may pictures of an ID wait that nobody has checked? | 90 days, longer only while a payout waits for the check |
 | D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
@@ -1197,7 +1196,7 @@ Still open, and on the page where you tap:
 - **D133. The picture of a coach's ID, after the check.** Is it deleted as soon as staff have checked it? Recommended: yes, so that HiCoach keeps no pictures of IDs. Other way: it is kept, and you say for how long. **Answered on 26 Dec 2026: "yes delete".** If Airwallex or a lawyer says that copies must be kept, this changes. Being built with D132 (#2305), not in yet.
 - **D134. Staff ask a coach for a new picture of the ID.** Does the coach get a notice, or read it only when they open the app? **Answered on 26 Dec 2026: "yes send a notice".** In the app and on the phone, no email. Being built (#2305).
 - **D135. Staff who are also coaches.** Priya works for HiCoach and coaches too. As it is being built, she can press "The ID is fine" for her own ID. Recommended: no, somebody else on the staff does it, so that nobody clears their own first payout. Other way: as built. **Answered on 26 Dec 2026: "no."**, to "Shall somebody else have to check the ID when a staff member is also a coach?" It stays as built: they may check their own.
-- **D136. Pictures of an ID that nobody checks.** They are deleted once staff have checked them (D133). As it is being built, pictures that nobody looks at wait without a limit. Recommended: they are deleted after 90 days, but not while a payout waits for the check. The coach can send new ones. Other way: no limit.
+- **D136. Pictures of an ID that nobody checks.** They are deleted once staff have checked them (D133). As it is being built, pictures that nobody looks at wait without a limit. Recommended: they are deleted after 90 days, but not while a payout waits for the check. The coach can send new ones. Other way: no limit. **Answered on 26 Dec 2026: "no deletion happens after checking".** Read as: no 90 days; the pictures are deleted once they are checked (D133), and wait without a limit until then, as built. If you meant that they are kept after the check, say so: that would change D133.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
