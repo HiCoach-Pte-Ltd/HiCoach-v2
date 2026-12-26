@@ -830,7 +830,7 @@ class WebPageScriptsTest < BrowserTest
   end
 
   test "a message that comes while the chat is open is shown and said, and what is being typed stays" do
-    chat = Chat::StudentChat.send!(daniel, lisa, "Is the court wet?").conversation
+    chat = Chat::StudentChat.send!(daniel, lisa, "Is the court wet?", now: 1.minute.ago).conversation
     signed_in(lisa)
     open_page("/chat/daniel-reyes")
     find("#chat-text").set("I can come at")
