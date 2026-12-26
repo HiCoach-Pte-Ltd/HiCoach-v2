@@ -101,7 +101,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
                  body["invite"].values_at("title", "line", "button")
     assert_equal({ "url" => group_class.url, "shown" => shown, "code" => group_class.display_code, "heading" => "Beginners' clinic with Daniel Reyes",
                    "message" => "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. " \
-                                "3 places are left. See the details and join here: #{shown}" }, body.dig("invite", "share"))
+                                "See the details and join here: #{shown}" }, body.dig("invite", "share"))
     assert_equal [ group_class.url, "https://hicoach.app/chat/daniel-reyes" ], body.values_at("web_url", "chat_url")
   end
 
