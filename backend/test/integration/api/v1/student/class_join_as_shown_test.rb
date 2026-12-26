@@ -95,6 +95,20 @@ class StudentClassJoinAsShownTest < ActionDispatch::IntegrationTest
     assert_empty mine
   end
 
+  test "the next class is cancelled: nobody joins from the week after unseen" do
+    old = screen["join"]
+    GroupClasses::ExtendWeekly.new(@class.group_class_series, now: Time.current).call
+    GroupClasses::Close.call([ @class ], reason: "coach", now: Time.current)
+    press(old)
+    assert_changed(NOBODY_JOINED)
+    assert_empty mine
+
+    now = screen["join"]
+    press(now)
+    assert_response :ok
+    assert_equal t("2026-12-23 08:00"), mine.joins(:group_class).minimum("group_classes.starts_at")
+  end
+
   test "nothing the coach did: the screen reads the same whoever joins, and as a planned change starts" do
     change(rates: rates(9000), location_name: "Bishan Sports Hall")
     old = screen["join"]
