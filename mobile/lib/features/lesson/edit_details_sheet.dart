@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart' show readAfterLostAnswer;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -302,6 +303,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       }
       failed(e.message);
     } on FormatException {
+      readAfterLostAnswer(container);
       failed(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _saving = false);
