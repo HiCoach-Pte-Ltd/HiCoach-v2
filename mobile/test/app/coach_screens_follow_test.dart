@@ -113,6 +113,7 @@ TestApp _app({
           _example('coach_income_statement'),
         ),
         '$_api/stats' => jsonReply(200, _example('coach_stats')),
+        '$_api/lessons' => jsonReply(200, _example('coach_lessons')),
         '$_api/reviews' => jsonReply(200, _example('coach_reviews')),
         '$_api/conversations' => jsonReply(
           200,
@@ -424,6 +425,35 @@ void main() {
         await aMinute(t);
         expect(asked(), {for (final p in paths) p: before[p]! + 1});
         expect(t.takeException(), isNull);
+      });
+    }
+
+    // Only these two are not among the screens a push reads again.
+    for (final (name, address, tab, path) in [
+      (
+        'the list of completed lessons',
+        Routes.schedule,
+        'Completed',
+        'lessons',
+      ),
+      ('Reviews', Routes.settingsReviews, null, 'reviews'),
+    ]) {
+      _testPhone('$name is read again when the mark changes, and only then', (
+        t,
+      ) async {
+        final app = server();
+        await _open(t, app, address);
+        if (tab != null) {
+          await t.tap(find.text(tab));
+          await t.pumpAndSettle();
+        }
+        final before = _asked(app, '$_api/$path');
+        expect(before, greaterThan(0));
+        await aMinute(t);
+        expect(_asked(app, '$_api/$path'), before);
+        mark = 'two';
+        await aMinute(t);
+        expect(_asked(app, '$_api/$path'), before + 1);
       });
     }
 
