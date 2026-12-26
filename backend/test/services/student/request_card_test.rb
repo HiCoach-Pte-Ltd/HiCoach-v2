@@ -49,6 +49,11 @@ module Student
       assert_equal LATE.sub("you pay", "Lisa pays"), late_line("2026-12-12 18:00", user: users(:marcus))
     end
 
+    test "a new time exactly 24 hours away can still be cancelled free, so nothing is said about paying" do
+      assert_equal "Moving a lesson is free.", late_line("2026-12-13 08:45")
+      assert_equal LATE, late_line("2026-12-13 08:44")
+    end
+
     test "nothing about paying for a lesson that costs nothing, or one that can't be cancelled free already" do
       lessons(:chloe_dec_19).update!(rate_cents: 0)
       assert_equal "Moving a lesson is free.", late_line("2026-12-12 18:00")

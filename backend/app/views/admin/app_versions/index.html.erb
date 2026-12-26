@@ -13,7 +13,7 @@
     <%= form_with url: admin_app_version_path(row[:platform]), method: :patch, class: "admin-inline-form",
                   data: { ask: "Change the oldest version allowed for #{row[:phones]} to {version}?\n\n#{row[:phones]} signed in now: #{row[:in_use].sum(&:last)}\n" \
                                "With {version} or newer: [newer]\nStopped until they update: [older]\n\n" \
-                               "Press OK only if {version} is in #{row[:store]} for everyone.",
+                               "Press Save only if {version} is in #{row[:store]} for everyone.",
                           phones: row[:in_use].to_h { |version, phones| [ version.to_s, phones ] }.to_json,
                           ask_empty: "Let #{row[:phones]} on every version use HiCoach?" } do %>
       <%= hidden_field_tag :seen, seen(row[:oldest]), id: nil %>

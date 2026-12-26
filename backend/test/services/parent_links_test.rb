@@ -331,6 +331,38 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_not_includes Student::BookingPage.new(coach_profiles(:daniel), tom, now: now).people.map(&:last), "Chloe"
   end
 
+  test "a class's page and a booking offer a removed parent who paid only himself, whatever Chloe has on" do
+    remove_tom_who_paid
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    create = lambda do |**more|
+      params = { duration_minutes: 60, location_name: "Kallang", capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }.merge(more)
+      GroupClasses::Create.new(coach_profiles(:mei), ActionController::Parameters.new(params), now: now).call
+    end
+    CoachSport.create!(coach_profile: coach_profiles(:mei), sport: sports(:tennis), hourly_rate_cents: 8000)
+    # At the time of Chloe's lesson with Daniel on Sat 19 Dec.
+    group_class = create.(starts_at: "2026-12-19T11:00:00+08:00")
+    page = ->(user, shown = group_class) { GroupClasses::Page.new(shown, user, now: now) }
+    assert_match(/overlaps with Chloe's lesson/, page.(lisa).weekly_line)
+    assert_nil page.(tom).weekly_line
+    assert_equal [ [ false, false ], [ true, true ] ], [ lisa, tom ].map { [ page.(_1).myself_ticked?, page.(_1).myself_waits? ] }
+
+    # The same once he comes every week himself, and gave one up.
+    weekly = create.(starts_at: "2026-12-20T15:00:00+08:00", repeats: true)
+    himself = Learner.create!(name: "Tom Lee", user: tom)
+    GroupClassMember.create!(group_class_series: weekly.group_class_series, learner: himself, payer: tom, status: "confirmed")
+    assert page.(tom, weekly).away?
+    assert page.(tom, weekly).myself_ticked?
+
+    # A child of his own has a place: Chloe isn't the one left to add.
+    [ tom, lisa ].each { |parent| Children.add(parent, name: "Zoe", birth_year: "2018", now: now) }
+    zoes = Learner.where(name: "Zoe").to_h { |zoe| [ zoe.guardian_links.sole.parent, zoe ] }
+    zoes.each { |parent, zoe| group_class.places.create!(learner: zoe, payer: parent, status: "confirmed") }
+    assert_equal [ "Chloe", nil ], [ lisa, tom ].map { page.(_1).child_left(GroupClasses::Join) }
+
+    book = ->(user) { Requests::Book.new(user, coach_profiles(:daniel), times: [], now: now, learner_id: chloe.id, location_name: "Kallang").known_learner }
+    assert_equal [ chloe, nil ], [ lisa, tom ].map(&book)
+  end
+
   test "a removed parent can't remove a parent who joined through his link" do
     join
     GuardianLink.create!(parent: users(:marcus), learner: chloe, invited_by: tom)
@@ -356,6 +388,16 @@ class ParentLinksTest < ActiveSupport::TestCase
 
     ParentLinks.remove(lisa, chloe, marcus.id)
     assert_equal [ lisa ], ParentLinks.parents(chloe)
+  end
+
+  test "a parent who left and came back through the other one's link can't remove themself, so the child always has a parent" do
+    zoe = Children.add(lisa, name: "Zoe", birth_year: "2018", now: now)
+    ParentLinks.accept(ParentLinks.create(lisa, zoe, now: now), tom, now: now)
+    Children.remove(lisa, zoe)
+    ParentLinks.accept(ParentLinks.create(tom, zoe, now: now), lisa, now: now)
+    ParentLinks.remove(lisa, zoe, tom.id)
+    assert_equal "parent_remove", refusal { ParentLinks.remove(lisa, zoe, lisa.id) }.code
+    assert_equal [ lisa ], ParentLinks.parents(zoe)
   end
 
   test "a link a parent made is closed once they are no longer the child's parent" do
