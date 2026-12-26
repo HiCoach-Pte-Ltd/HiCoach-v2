@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -11,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/read_aloud.dart' show readingOrder;
+import '../../support/student_screens.dart' show spoken;
 import '../links/links_test.dart' show FakeSharing;
 
 // The Account tab and "Your children" (piece A9, 2), on the API's example
@@ -202,6 +205,34 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testPhone('a screen reader hears each row as one button with its line, '
+        'and which tab this is', (t) async {
+      final h = t.ensureSemantics();
+      await _onAccount(t, _app());
+      final heard = spoken(t);
+      for (final row in [
+        'Your card\nVisa ending 4242',
+        'Your children\nChloe',
+        'Find a coach',
+        'Close your account',
+      ]) {
+        expect(
+          heard.where((s) => s.words == row && s.control),
+          hasLength(1),
+          reason: row,
+        );
+        expect(
+          t.getSemantics(find.bySemanticsLabel(row)),
+          isSemantics(isButton: true, hasTapAction: true),
+          reason: row,
+        );
+      }
+      final selected = readingOrder(t)
+          .where((s) => s.flagsCollection.isSelected == Tristate.isTrue);
+      expect(selected.single.label, contains('Account'));
+      h.dispose();
+    });
+
     testPhone('leaves Google Calendar out while it is switched off', (t) async {
       await _onAccount(
         t,
@@ -303,11 +334,37 @@ void main() {
       );
       expect(find.text("Couldn't load your account."), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
+      // Whose account it is, from the sign-in.
+      expect(find.text('Mei Tan'), findsOneWidget);
       fail = false;
       await _tap(t, find.text('Try again'));
       expect(find.text("Couldn't load your account."), findsNothing);
       expect(find.text('No holidays set'), findsOneWidget);
       expect(app.requestsTo('GET', _accountPath), hasLength(2));
+    });
+
+    testPhone('a card changed on another phone and seen on "Your card" shows '
+        'in the row on the way back', (t) async {
+      var line = 'Visa ending 4242';
+      final app = await _onAccount(
+        t,
+        _app(
+          account: () => {
+            ..._account(),
+            'card': {'label': 'Your card', 'line': line},
+          },
+          reply: (o) => o.path == '/api/v1/student/card'
+              ? jsonReply(200, _example('card'))
+              : null,
+        ),
+      );
+      await _tap(t, _row('Your card'));
+      expect(_at(app), Routes.studentCard);
+      line = 'Mastercard ending 5454';
+      await _tap(t, find.byTooltip('Back'));
+      expect(_at(app), Routes.studentAccount);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Visa ending 4242'), findsNothing);
     });
 
     testPhone('reads again when pulled down', (t) async {
@@ -465,6 +522,60 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final (row, typed, send) in [
+    ('Your name', 'Lisa Mok', {'name': 'Lisa Mok'}),
+    ('WhatsApp number', '8000 0001', {'whatsapp_number': '8000 0001'}),
+  ]) {
+    testPhone('"$row" sent again after a refusal: the reason goes, and a '
+        'second tap sends nothing more', (t) async {
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => o.method == 'PATCH'
+              ? _refused(422, 'refused', 'Not like that.')
+              : null,
+        ),
+      );
+      await _tap(t, _row(row));
+      await t.enterText(find.byType(TextField), typed);
+      await _tap(t, find.text('Save'));
+      expect(find.text('Not like that.'), findsOneWidget);
+      expect(find.text(typed), findsOneWidget);
+
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.tap(find.text('Save'));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('Not like that.'), findsNothing);
+      await t.tap(find.text('Save'), warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 100));
+      app.adapter.hold = null;
+      answer.complete();
+      await t.pumpAndSettle();
+      final sent = app.requestsTo('PATCH', '/api/v1/me').toList();
+      expect(sent, hasLength(2));
+      expect(sent.last.data, send);
+    });
+
+    testPhone('"$row" typed on after a refusal: the reason goes', (t) async {
+      await _onAccount(
+        t,
+        _app(
+          reply: (o) => o.method == 'PATCH'
+              ? _refused(422, 'refused', 'Not like that.')
+              : null,
+        ),
+      );
+      await _tap(t, _row(row));
+      await t.enterText(find.byType(TextField), typed);
+      await _tap(t, find.text('Save'));
+      expect(find.text('Not like that.'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '$typed 2');
+      await t.pump();
+      expect(find.text('Not like that.'), findsNothing);
+    });
+  }
 
   group('the WhatsApp number', () {
     testPhone('is changed, and the row shows the new number', (t) async {

@@ -166,6 +166,14 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Accept this lesson?'), findsOneWidget);
+      // What is asked stands in the place's stead.
+      expect(
+        find.descendant(
+          of: _cardOn('Sat 19 Dec'),
+          matching: find.text('Condo court, East Coast'),
+        ),
+        findsNothing,
+      );
       expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.amberSoft);
       // The section's name already says who it waits for.
       expect(find.text('Waiting for Daniel'), findsNothing);
@@ -242,6 +250,47 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Book'), findsOneWidget);
       expect(find.bySemanticsLabel('Book Aisha Rahman'), findsOneWidget);
       expect(find.bySemanticsLabel('Book Daniel Reyes'), findsNothing);
+    });
+
+    testPhone("each button of a coach opens that coach's page, and says whose "
+        'it is', (t) async {
+      final home = _example('home');
+      final coach = (home['coaches'] as List).first as Map<String, dynamic>;
+      final app = _app(
+        reply: _only(_homePath, {
+          ...home,
+          'coaches': [
+            {...coach, 'review': null},
+            {
+              ...coach,
+              'slug': 'aisha-rahman',
+              'name': 'Aisha Rahman',
+              'packages': {
+                'label': 'Your packages',
+                'api_path': '/api/v1/student/packages',
+              },
+              'review': {'label': 'Rate Aisha', 'slug': 'aisha-rahman'},
+            },
+          ],
+        }),
+      );
+      await app.pump(t);
+      // Daniel has no package to renew and no lesson to rate.
+      expect(find.text('Your packages'), findsOneWidget);
+      expect(find.textContaining('Rate '), findsOneWidget);
+      for (final (button, page) in [
+        ('Book Aisha Rahman', Routes.studentBook('aisha-rahman')),
+        ('Message Aisha Rahman', Routes.studentChat('aisha-rahman')),
+        ('Your packages, Aisha Rahman', Routes.studentPackages),
+        ('Rate Aisha', Routes.studentReview('aisha-rahman')),
+      ]) {
+        expect(find.bySemanticsLabel(button), findsOneWidget, reason: button);
+        await t.tap(find.bySemanticsLabel(button));
+        await t.pumpAndSettle();
+        expect(_path(app), page, reason: button);
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+      }
     });
 
     testPhone('can try again, and keeps what it had when a refresh fails', (

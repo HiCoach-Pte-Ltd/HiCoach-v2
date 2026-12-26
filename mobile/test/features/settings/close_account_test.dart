@@ -262,6 +262,8 @@ void main() {
     // While the API answers the button can't be pressed twice.
     expect(t.widget<FilledButton>(find.byKey(_button)).onPressed, isNull);
     expect(_sent(app), {'confirm': 'CLOSE'});
+    // Nor can the word be changed.
+    expect(t.widget<TextField>(_word).enabled, isFalse);
 
     answer.complete(jsonReply(200, {'notice': _notice}));
     await t.pumpAndSettle();
@@ -390,6 +392,31 @@ void main() {
     await t.tap(find.byKey(_button));
     await t.pumpAndSettle();
     expect(find.text(_notice), findsOneWidget);
+  });
+
+  testPhone('Done on the keyboard closes too, and an old reason goes when '
+      'the next one comes', (t) async {
+    var tries = 0;
+    final app = _app(
+      screen: () => jsonReply(200, _ready()),
+      post: (_) => ++tries == 1
+          ? _refused(503, 'unavailable', 'HiCoach is busy. Try again.')
+          : _refused(422, 'close_word', 'Type CLOSE to close your account.'),
+    );
+    await _open(t, app);
+    await scrollTo(t, _word);
+    await t.enterText(_word, 'clos');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(_sent(app), {'confirm': 'clos'});
+    expect(find.text('HiCoach is busy. Try again.'), findsOneWidget);
+    expect(t.widget<TextField>(_word).controller!.text, 'clos');
+
+    await t.tap(find.byKey(_button));
+    await t.pumpAndSettle();
+    expect(find.text('Type CLOSE to close your account.'), findsOneWidget);
+    expect(find.text('HiCoach is busy. Try again.'), findsNothing);
+    expect(app.requestsTo('POST', _path), hasLength(2));
   });
 
   testPhone('a screen that fails to load says nothing was closed, and Try '

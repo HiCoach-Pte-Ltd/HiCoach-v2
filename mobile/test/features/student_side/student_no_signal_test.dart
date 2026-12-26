@@ -114,6 +114,30 @@ void main() {
     expect(app.container.read(unreadMessagesProvider), 2);
   });
 
+  testPhone('with the app out of view, Home is not asked for again', (t) async {
+    final app = studentApp();
+    await keep(app);
+    await app.pump(t);
+    int asked() => app.requestsTo('GET', '/api/v1/student/home').length;
+    await t.pump(const Duration(minutes: 2));
+    await t.pumpAndSettle();
+    final inView = asked();
+    expect(inView, greaterThan(1));
+
+    addTearDown(
+      () => t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await t.pump(const Duration(minutes: 5));
+    expect(asked(), inView);
+  });
+
   testPhone('Home is kept as it was read, for this login only', (t) async {
     online = true;
     final app = studentApp();

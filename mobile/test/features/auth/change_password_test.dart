@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -94,6 +96,28 @@ void main() {
       expect(find.byKey(ValueKey(row)), findsNothing);
     });
   }
+
+  testPhone('Change password tapped twice is sent once', (t) async {
+    final app = passwordApp(side: 'student');
+    await _open(t, app, Routes.studentPassword);
+    await t.enterText(find.byType(TextField).first, 'the-old-one');
+    await t.enterText(find.byType(TextField).last, 'a-new-long-one');
+    final answer = Completer<void>();
+    app.adapter.hold = answer.future;
+    for (var tap = 0; tap < 2; tap++) {
+      await t.tap(find.text('Change password').last, warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    app.adapter.hold = null;
+    answer.complete();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _path), hasLength(1));
+    expect(find.text('Password changed'), findsOneWidget);
+    expect(
+      app.container.read(routerProvider).state.uri.path,
+      Routes.studentAccount,
+    );
+  });
 
   testPhone('a refusal shows under its own box, and typing takes it away', (
     t,
