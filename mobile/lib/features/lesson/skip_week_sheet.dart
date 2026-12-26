@@ -157,8 +157,11 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
     container.invalidate(lesson);
     var weeks = const <SkipChoice>[];
     try {
-      weeks =
-          (await container.read(lesson.future)).series?.skipChoices ?? weeks;
+      // 5 seconds at most: a read that fails is tried again for longer.
+      final now = await container
+          .read(lesson.future)
+          .timeout(const Duration(seconds: 5));
+      weeks = now.series?.skipChoices ?? weeks;
     } on Object {
       // Said below: the lesson's page has its own "Try again".
     }

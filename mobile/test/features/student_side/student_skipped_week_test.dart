@@ -207,6 +207,14 @@ void main() {
     expect(_path(app), Routes.studentLessons);
   });
 
+  testPhone('a suggested time picked is named above the button', (t) async {
+    await _open(t, _app());
+    final named = find.text(SgFormat.wholeTimes('Sat 2 Jan, 10:00 am'));
+    final before = named.evaluate().length;
+    await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
+    expect(named, findsNWidgets(before + 1));
+  });
+
   testPhone('one time only: picking another replaces it', (t) async {
     final app = await _open(
       t,
