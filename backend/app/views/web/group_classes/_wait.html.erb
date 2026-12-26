@@ -9,6 +9,7 @@
 <% else %>
   <%= form_with url: "/g/#{@group_class.shared_code}/wait", method: :post, class: "web-box web-form", data: { keep: current_user.id, enter_stays: true } do %>
     <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
+    <%= hidden_field_tag :shown, @page.shown, id: nil %>
     <%= render "who", label: "Who is joining the waiting list?", myself: @page.myself_waits?, service: GroupClasses::JoinWaitingList %>
     <%# The two ways to wait (spec, "The waiting list: two choices"): neither is picked for the person. %>
     <fieldset class="web-choices">

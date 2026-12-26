@@ -302,7 +302,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "waiting", "Chloe is on the waiting list" ], body.values_at("state", "title")
     assert_equal [ { "learner_id" => chloe.id, "line" => "1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list",
                      "other_way" => { "way" => "tell", "button" => %(Change to "Tell me when there's a place" for Chloe),
-                                      "api_path" => "#{path(group_class)}/wait_way" } } ], body["waits"]
+                                      "api_path" => "#{path(group_class)}/wait_way", "shown" => body.dig("wait", "shown") } } ], body["waits"]
     assert_equal [ nil, "Add someone else to the waiting list" ], body["buttons"].values_at("join", "wait")
 
     post path(group_class, "stop_waiting"), params: { learner_id: learners(:marcus).id }, headers: auth(:lisa), as: :json
