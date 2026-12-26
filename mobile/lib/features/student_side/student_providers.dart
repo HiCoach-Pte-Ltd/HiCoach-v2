@@ -327,7 +327,8 @@ class GroupClassController extends AsyncNotifier<GroupClassPage>
   /// Sends a change and gives the API's notice, if any, and the class as it
   /// now reads, which the page shows. Sent twice, the API answers as the
   /// first time. Home and Lessons are read again, also when the class turns out
-  /// to have changed. Throws the API's refusal; the page stays as it was.
+  /// to have changed or the answer was lost. Throws the API's refusal; the page
+  /// stays as it was.
   Future<ClassAnswer> _send(
     String path,
     Map<String, dynamic> body, {
@@ -340,7 +341,7 @@ class GroupClassController extends AsyncNotifier<GroupClassPage>
           ? await api.put(path, body: body)
           : await api.post(path, body: body);
     } on ApiError catch (e) {
-      if (e.status == 409 && ref.mounted) _readLists();
+      if ((e.status == 409 || answerLost(e)) && ref.mounted) _readLists();
       rethrow;
     }
     final notice = jsonOptString(json, 'notice');
