@@ -230,6 +230,10 @@ module Student
         page = WeeklyRequestPage.new(series, series.payer)
         assert_equal line, page.intro
         assert page.other_times_query
+        coach.user.update_columns(switched_off_at: Time.current)
+        assert_nil WeeklyRequestPage.new(series.reload, series.payer).other_times_query, "his page isn't found then"
+        coach.user.update_columns(switched_off_at: nil)
+        series.reload
         notice.destroy!
       end
       # Taken back: nobody was told, and there is nothing to pick again.

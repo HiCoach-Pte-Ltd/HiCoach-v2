@@ -103,6 +103,8 @@ class WebFavouritePagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-explore-favourites", 0
     post "/ada-low/favourite", params: { return_to: "/explore" }
     assert_response :not_found
+    get "/ada-low/favourite"
+    assert_response :not_found
     delete "/ada-low/favourite", params: { return_to: "/explore" }
     assert_redirected_to "/explore#coach-ada-low"
     assert_empty Favourite.all
@@ -133,6 +135,9 @@ class WebFavouritePagesTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "header.web-book-head button.web-heart.web-heart-on[title=?]", "Remove Ada Low from your favourites"
     assert_select "button.web-heart .web-sr", "Remove Ada Low from your favourites"
+    make_coach("Cara Lim")
+    get "/cara-lim"
+    assert_select "button.web-heart .web-sr", "Add Cara Lim to your favourites"
   end
 
   test "the coach's own page and card and a closed coach's page have no heart" do
@@ -187,7 +192,7 @@ class WebFavouritePagesTest < ActionDispatch::IntegrationTest
   test "a return address off the site, or one that can't be read, goes back to the booking page" do
     make_coach("Ada Low")
     sign_in_as(lisa)
-    [ "https://elsewhere.example", "//elsewhere.example", "/explore?x=<script>", "/explore#top" ].each do |back|
+    [ "https://elsewhere.example", "//elsewhere.example", "//2130706433/explore", "/explore?x=<script>", "/explore#top" ].each do |back|
       post "/ada-low/favourite", params: { return_to: back }
       assert_redirected_to "/ada-low", back
     end

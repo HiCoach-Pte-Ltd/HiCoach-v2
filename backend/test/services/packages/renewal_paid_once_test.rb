@@ -499,6 +499,28 @@ module Packages
       end
     end
 
+    test "a renewal that can't be finished once her account, or the coach's, is switched off: neither charges nor tells her" do
+      { sarah => [ Renew::WAITING_KIND, *Renew::NOT_RENEWED ], daniel.user => Renew::NOT_RENEWED }.each do |off, kinds|
+        ActiveRecord::Base.transaction do
+          with_payments do |fake|
+            first_package(fake)
+            take_all
+            fake.define_singleton_method(:capture) { |*| raise Payments::Unavailable, "not now" }
+            hourly
+            fake.define_singleton_method(:intent) { |_id| raise Payments::Unavailable, "500" }
+            off.update_columns(switched_off_at: Time.current)
+            30.times { hourly }
+            %i[intent capture].each { fake.singleton_class.remove_method(_1) }
+            30.times { hourly }
+            assert_equal [ [], [] ], [ fake.captured, fake.held ], off.name
+            kinds.each { assert_empty told(_1), "#{off.name}: #{_1}" }
+          end
+          raise ActiveRecord::Rollback
+        end
+        travel_to t("2026-12-12 08:45")
+      end
+    end
+
     test "the renewal waits for a day on a payment she made by hand that Airwallex can't be asked about: she hears that, and then that it was paid" do
       with_payments do |fake|
         first = first_package(fake)

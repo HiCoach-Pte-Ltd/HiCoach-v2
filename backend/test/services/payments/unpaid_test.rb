@@ -232,6 +232,15 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  test "a coach whose account is switched off isn't told that a lesson was paid later" do
+    with_payments do |fake|
+      owed(fake)
+      daniel.user.update_columns(switched_off_at: later)
+      pay
+      assert_equal [ not_paid_yet ], coach_told
+    end
+  end
+
   test "HiCoach covers the coach: they read that, and nothing more when the student pays" do
     with_payments do |fake|
       Payments::Unpaid.cover(owed(fake), by: approver, now: later)
