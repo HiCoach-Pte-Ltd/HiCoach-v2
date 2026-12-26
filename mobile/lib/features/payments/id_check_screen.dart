@@ -134,6 +134,12 @@ class _IdCheckScreenState extends ConsumerState<IdCheckScreen>
       );
     }
 
+    // Nothing to send any more: they arrived although the answer didn't, or
+    // another phone sent them. What was picked and why it failed are over.
+    if (page.button == null) {
+      _jpegs.clear();
+      _error = null;
+    }
     final ready = page.sides.every((s) => _jpegs.containsKey(s.side));
     return SettingsPage(
       title: page.title,

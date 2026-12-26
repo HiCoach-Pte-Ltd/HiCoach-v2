@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
+import 'package:hi_coach/features/payments/id_check_controller.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +74,7 @@ TestApp _app(
   Map<String, dynamic>? first,
   FakePicker? picker,
   ResponseBody Function()? put,
+  Map<String, dynamic> Function()? later,
 }) {
   var state = first ?? page();
   return coachAppWith(
@@ -93,7 +95,7 @@ TestApp _app(
           state = page(state: 'waiting');
           return put?.call() ?? jsonReply(200, state);
         case ('GET', _path):
-          return jsonReply(200, state);
+          return jsonReply(200, later?.call() ?? state);
         case ('GET', '/api/v1/coach/wallet'):
           return jsonReply(200, {
             ...readExample('coach_wallet')! as Map<String, dynamic>,
@@ -191,6 +193,33 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('test message'), findsNothing);
     expect(find.textContaining('is checking them'), findsOneWidget);
+  });
+
+  testWidgets('they arrived and the answer never does: no error stays', (
+    t,
+  ) async {
+    var state = page();
+    final app = _app(
+      Sent(),
+      put: () => noAnswer(RequestOptions(path: _path)),
+      later: () => state,
+    );
+    await _open(t, app);
+    await _tapPick(t, 'id-front-camera');
+    await _tapPick(t, 'id-back-camera');
+    state = page(state: 'waiting');
+    await t.tap(_send);
+    await t.pumpAndSettle();
+    expect(find.textContaining('is checking them'), findsOneWidget);
+    expect(find.textContaining("answer didn't arrive"), findsNothing);
+
+    // Staff ask again: the old pictures aren't offered.
+    state = page(again: 'HiCoach needs new pictures: The back is blurred.');
+    app.container.invalidate(idCheckProvider);
+    await t.pumpAndSettle();
+    expect(find.textContaining('The back is blurred'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(_canSend(t), isFalse);
   });
 
   testWidgets('Wallet and Settings each have the row that opens it', (t) async {

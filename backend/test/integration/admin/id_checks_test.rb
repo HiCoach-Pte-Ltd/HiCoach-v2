@@ -99,6 +99,18 @@ class AdminIdChecksTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the second of two staff reads why nothing was decided" do
+    sign_in_staff
+    delete page, params: { seen: @seen, note: "The back is blurred." }
+    post page, params: { seen: @seen, card: "nric" }
+    2.times { follow_redirect! }
+    assert_select "[role=alert]", /someone else checked them/
+    assert_nil coach.reload.id_checked_at
+    get page
+    follow_redirect!
+    assert_select "[role=alert]", "No picture of an ID waits here."
+  end
+
   test "ask again needs a reason, and the coach's page shows it" do
     sign_in_staff
     delete page, params: { seen: @seen, note: " " }
