@@ -5,9 +5,11 @@ import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app_line.dart';
+import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/offline/last_loaded.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/home/earnings_trend.dart';
@@ -147,6 +149,10 @@ void main() {
           });
         }
         if (ben) return offline(o);
+        // Signed out: the server answers nobody.
+        if (o.headers['Authorization'] == null) {
+          return errorReply(401, 'unauthorized');
+        }
         return null;
       },
       android: true,
@@ -208,6 +214,20 @@ void main() {
         .read(studentHolidayProvider.notifier)
         .start(learnerId: 'l1', learnerName: 'Chloe');
     c.read(newsProvider.notifier).came('seen by Mei');
+    c.read(requestsWaitingProvider.notifier).set(4);
+    c.read(unreadMessagesProvider.notifier).set(3);
+    c.read(unreadNoticesProvider.notifier).set(2);
+    c.read(requestsSnoozeProvider.notifier).set(DateTime.utc(2027));
+    c.read(requestsAlarmClosedProvider.notifier).close(['r1']);
+    final olds = [
+      screensOldSinceProvider,
+      homeOfflineSinceProvider,
+      studentHomeOfflineSinceProvider,
+      scheduleOfflineSinceProvider,
+    ];
+    for (final old in olds) {
+      c.read(old.notifier).set(DateTime.utc(2026, 12, 11));
+    }
     final line = c.read(appLineProvider.notifier)
       ..fromStaff('Chat is off today.')
       ..close()
@@ -222,6 +242,14 @@ void main() {
     expect(c.read(topStudentsPieProvider), isFalse);
     expect(c.read(studentHolidayProvider), isNull);
     expect(c.read(newsProvider), (screens: null, latest: null));
+    expect(c.read(requestsWaitingProvider), 0);
+    expect(c.read(unreadMessagesProvider), 0);
+    expect(c.read(unreadNoticesProvider), 0);
+    expect(c.read(requestsSnoozeProvider), isNull);
+    expect(c.read(requestsAlarmClosedProvider), isNull);
+    for (final old in olds) {
+      expect(c.read(old), isNull, reason: "Mei's page, not Ben's");
+    }
     expect(line, c.read(appLineProvider.notifier));
   });
 
