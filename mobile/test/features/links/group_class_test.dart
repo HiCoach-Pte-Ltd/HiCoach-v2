@@ -761,6 +761,28 @@ void main() {
       expect(boxText(t, '2 students'), isEmpty); // not Tennis's rates
     });
 
+    testPhone("the last class's size, read late, doesn't change the size "
+        'picked', (t) async {
+      final slow = Completer<void>();
+      final app = await openClassForm(
+        t,
+        classApp(
+          reply: (o) => o.path == '$classesPath/defaults'
+              ? slow.future.then((_) => jsonReply(200, lastClass))
+              : null,
+        ),
+      );
+      await pickWhen(t, 'Most students', '3');
+      slow.complete();
+      await t.pumpAndSettle();
+      expect(boxText(t, '3 students'), '50');
+      expect(field('4 students'), findsNothing);
+      await typeIn(t, '1 student', '80');
+      await typeIn(t, 'Place', 'Kallang');
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['capacity'], 3);
+    });
+
     testPhone("a late answer about the last sport doesn't fill the boxes", (
       t,
     ) async {
