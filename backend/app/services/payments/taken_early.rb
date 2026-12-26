@@ -55,6 +55,10 @@ module Payments
       last if last&.taken_early_at && !split?(last)
     end
 
+    # Behind the credit that comes back when lessons are cancelled free: "+8000" once money for one was taken, which comes
+    # back as credit then too. To compare, never to show (Lessons::CancelByStudent.cost, CancelByCoach.shown).
+    def self.mark(lessons) = lessons.sum { payment(_1)&.charged_cents.to_i }.then { "+#{_1}" if _1.positive? }
+
     # The same for one login, whoever the lesson is booked for: a new student's lesson link has no payer yet, and someone
     # else can accept it. A later try of the card that brought nothing doesn't change it.
     def self.paid_by(user, lesson)

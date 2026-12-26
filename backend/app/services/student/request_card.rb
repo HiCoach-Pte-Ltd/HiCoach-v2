@@ -48,7 +48,7 @@ module Student
       @choices ||= @request.times.map do |time|
         Choice.new(label: Copy.day_time(time.starts_at), starts_at: time.starts_at.in_time_zone.iso8601,
                    free: Reschedules::Answer.free?(@request, time, @lesson, now: @now),
-                   shown: Reschedules::Answer.shown(@request, time.starts_at, now: @now))
+                   shown: Reschedules::Answer.shown(@request, time.starts_at, @user, now: @now))
       end
     end
 
