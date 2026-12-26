@@ -28,7 +28,8 @@ module Student
         { title: review.title, away_line: review.away_line, warning: review.warning, lines: review.lines.map(&:to_h),
           nothing_line: review.nothing_line, resume_lines: review.resume_lines, told_line: review.told_line,
           button: review.button, back_label: review.back_label,
-          starts_on: review.starts_on, ends_on: review.ends_on, learner_ids: review.learner_ids }
+          starts_on: review.starts_on, ends_on: review.ends_on, learner_ids: review.learner_ids,
+          shown: review.shown }
       end
 
       # The review before a holiday is removed or its dates are changed. removing: the button is the
@@ -39,7 +40,8 @@ module Student
           rejoins: review.rejoins.map { { line: _1.line, label: review.rejoin_label, web_url: _1.url } },
           resume_lines: review.resume_lines, told_line: review.told_line,
           button: review.button, removing: review.starts_on.nil?, keep_label: review.keep_label,
-          starts_on: review.starts_on, ends_on: review.ends_on, seen_starts_on: review.was[0], seen_ends_on: review.was[1] }
+          starts_on: review.starts_on, ends_on: review.ends_on, seen_starts_on: review.was[0], seen_ends_on: review.was[1],
+          shown: review.shown }
       end
 
       private

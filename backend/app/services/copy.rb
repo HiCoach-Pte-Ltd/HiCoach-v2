@@ -46,6 +46,9 @@ module Copy
     # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
     "already_cancelled" => "This lesson is already cancelled.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
+    # shown_changed (Shown), for the coach's cancel sheets and "Skip weeks"
+    "cancel_changed" => "What happens when you cancel has changed, so nothing is cancelled yet. Check it and press again.",
+    "skip_changed" => "Something about these weeks has changed, so nothing is skipped yet. Check them and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
@@ -88,6 +91,8 @@ module Copy
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
     "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
+    # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
+    "holiday_does_other" => "What this changes for your lessons is different now, so nothing is done yet. Check it and press again.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",
@@ -140,6 +145,10 @@ module Copy
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
+    # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
+    "class_changed" => "Something about this class has changed, so nobody has joined yet. Check it and press again.",
+    "class_wait_changed" => "Something about this class has changed, so nobody was put on the waiting list. Check it and press again.",
+    "class_way_changed" => "Something about this class has changed, so your choice for the waiting list isn't changed yet. Check it and press again.",
     "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Choose who is joining, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
@@ -315,6 +324,7 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
+    "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
     "book_price_changed" => "The price changed. Check the new price and try again.",
@@ -341,6 +351,11 @@ module Copy
 
   # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
   def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
+
+  # shown_changed, for a lesson moved since the cancel sheet was opened.
+  def self.moved_since(starts_at)
+    "This lesson was moved to #{day_time(starts_at)}, so nothing is cancelled yet. Check it and press again."
+  end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)

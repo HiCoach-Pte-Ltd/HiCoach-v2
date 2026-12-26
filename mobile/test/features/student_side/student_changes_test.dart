@@ -453,7 +453,7 @@ void main() {
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
       expect(_posts(app, 'cancel').single.data, {
         'scope': 'this_lesson',
-        'shown_cost': '0-0-0',
+        'shown_cost': '0-0-0-1797649200',
         'note': 'Chloe is unwell.',
       });
       expect(question, findsNothing);
@@ -642,7 +642,7 @@ void main() {
       await _tap(t, find.text('Cancel lessons'));
       expect(_posts(app, 'cancel').single.data, {
         'scope': 'all_later',
-        'shown_cost': '0-0-0',
+        'shown_cost': '0-0-0-1797649200',
       });
       expect(find.textContaining('3 lessons are cancelled'), findsOneWidget);
     });

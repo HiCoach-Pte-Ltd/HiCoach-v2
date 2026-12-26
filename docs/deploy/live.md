@@ -273,7 +273,10 @@ To look inside: **Cloud SQL → hicoach-restore-test → Cloud SQL Studio**, dat
 bash live.sh restore-done
 ```
 
-**That is the undo.** Forgotten, the copy costs about US$1.80 a day and holds everybody's details. `bash live.sh check` shows a red line while it is there.
+**Once, before anybody uses the live server:** between the two pastes, let HiCoach look at the copy and come back. It is the only try of "The data is gone or wrong" (`bad-days.md`) on
+Google. The steps: [not-seen-yet.md](not-seen-yet.md#going-back-an-hour-tried-once-in-row-17-45-minutes).
+
+**`restore-done` is the undo.** Forgotten, the copy costs about US$1.80 a day and holds everybody's details. `bash live.sh check` shows a red line while it is there.
 
 ### Google Calendar and Apple's key (each can wait)
 

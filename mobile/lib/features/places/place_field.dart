@@ -271,6 +271,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
   }
 
   Future<void> _pick(PlaceSuggestion suggestion) async {
+    if (_picking) return; // Enter twice, before the row turns off
     _timer?.cancel();
     setState(() {
       _picking = true;

@@ -111,6 +111,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       if (p != null && place.detailText.isNotEmpty)
         'location_detail': place.detailText,
       'shown_cents': ?accept.shownCents,
+      'shown': ?accept.shown,
       if (p != null) 'shown_place': p.picked?.name ?? '',
     };
   }

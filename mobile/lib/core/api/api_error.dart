@@ -37,6 +37,10 @@ bool answerLost(Object error) =>
 bool refused(Object? error) =>
     error is ApiError && const {403, 404, 409, 422}.contains(error.status);
 
+/// The refusal's code when a press would no longer do what its screen showed, so
+/// nothing was done.
+const shownChanged = 'shown_changed';
+
 /// Whether [error] says that the request never left the phone.
 bool neverSent(Object error) =>
     error is ApiError && error.code == 'network_error';

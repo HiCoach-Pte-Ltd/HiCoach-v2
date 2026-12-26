@@ -20,6 +20,7 @@ import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
+import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_foot.dart';
@@ -1369,6 +1370,39 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   }
 }
 
+/// The heading a step opens with. "Next" went with the step before, so for
+/// someone on a keyboard the focus goes here, and Tab on from it.
+class _StepHeading extends StatefulWidget {
+  const _StepHeading({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StepHeading> createState() => _StepHeadingState();
+}
+
+class _StepHeadingState extends State<_StepHeading> {
+  final _focus = FocusNode(skipTraversal: true);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && keyboardIsNowhere) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _focus, child: widget.child);
+}
+
 /// The dark top: Back, and the coach with their price, badge and tags and
 /// the button to their video (as on hicoach.app's booking page), or the
 /// request's heading on the details step once the API has it. The heart sits
@@ -1418,10 +1452,12 @@ class _Band extends StatelessWidget {
               children: [
                 // Said as Next opens the step: no new page opens.
                 HcTold(
-                  child: HcPageName(
-                    child: HcWholeWords(
-                      SgFormat.wholeTimes(title),
-                      style: HiCoachText.title1.copyWith(color: c.paper),
+                  child: _StepHeading(
+                    child: HcPageName(
+                      child: HcWholeWords(
+                        SgFormat.wholeTimes(title),
+                        style: HiCoachText.title1.copyWith(color: c.paper),
+                      ),
                     ),
                   ),
                 ),

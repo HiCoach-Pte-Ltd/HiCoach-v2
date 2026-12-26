@@ -289,9 +289,14 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   Future<ClassAnswer> stopWaiting(String learnerId) =>
       _send('$_path/stop_waiting', {'learner_id': learnerId});
 
-  /// Changes [learnerId], in line, to the other [way] of waiting.
-  Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
-      _send(apiPath, {'learner_id': learnerId, 'way': way});
+  /// Changes [learnerId], in line, to the other [way] of waiting. [shown]
+  /// came with it.
+  Future<ClassAnswer> changeWay(
+    String apiPath,
+    String learnerId,
+    String way,
+    String? shown,
+  ) => _send(apiPath, {'learner_id': learnerId, 'way': way, 'shown': ?shown});
 
   /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
   /// place, or takes the report back. Or reports weather there, which
@@ -1054,6 +1059,7 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
         'starts_on': review.startsOn,
         'ends_on': review.endsOn,
         'learner_ids': review.learnerIds,
+        'shown': ?review.shown,
       },
     ),
   );
@@ -1065,12 +1071,17 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
         'starts_on': review.startsOn,
         'ends_on': review.endsOn,
         ...review.seen,
+        'shown': ?review.shown,
       },
     ),
   );
 
-  Future<String> remove(String id, MyHolidayReview review) =>
-      _change((api) => api.delete('$holidaysPath/$id', body: review.seen));
+  Future<String> remove(String id, MyHolidayReview review) => _change(
+    (api) => api.delete(
+      '$holidaysPath/$id',
+      body: {...review.seen, 'shown': ?review.shown},
+    ),
+  );
 
   Future<MyHolidayReview> _review(
     String path,

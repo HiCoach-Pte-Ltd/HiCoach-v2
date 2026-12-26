@@ -15,17 +15,20 @@ class LostHoursCommandTest < ActiveSupport::TestCase
   end
   teardown { FileUtils.rm_rf(@fake) }
 
-  def uses(database, web: database)
-    { "task.json" => database, "web.json" => web }.each do |file, name|
+  # broken: the newest version of the web server, which didn't start, so visitors still get web-1.
+  def uses(database, web: database, broken: web)
+    { "task.json" => database, "web-1.json" => web, "web-2.json" => broken }.each do |file, name|
       annotations = name ? { "run.googleapis.com/cloudsql-instances" => "hicoach-live:asia-southeast1:#{name}" } : {}
       File.write(File.join(@fake, file), JSON.pretty_generate(spec: { template: { metadata: { annotations: annotations } } }))
     end
+    newest = JSON.parse(File.read(File.join(@fake, "web-2.json")))
+    File.write(File.join(@fake, "web.json"), JSON.pretty_generate(newest.merge(status: { traffic: [ { revisionName: "web-1", percent: 100 }, { revisionName: "web-2", tag: "new" } ] })))
   end
 
-  def run_it(at, list, **env)
+  def run_it(at, list, command: "lost-hours", **env)
     File.write(File.join(@fake, "task-said"), list)
     said, status = Open3.capture2e({ "PATH" => "#{Rails.root.join('test/support/fake_cloud')}:#{ENV['PATH']}", "FAKE" => @fake, "PAUSE" => "0", "HOME" => @fake }.merge(env.transform_keys(&:to_s)),
-                                   "bash", Rails.root.join("../deploy/live/setup.sh").to_s, "lost-hours", stdin_data: "#{at}\n", chdir: @fake)
+                                   "bash", Rails.root.join("../deploy/live/setup.sh").to_s, command, stdin_data: "#{at}\n", chdir: @fake)
     [ said, status.success? ]
   end
 
@@ -58,6 +61,24 @@ class LostHoursCommandTest < ActiveSupport::TestCase
     assert_not well
     assert_match(/Couldn't see which database/, said)
     assert_no_match(/execute/, File.read(File.join(@fake, "calls")))
+  end
+
+  test "restore-done keeps the copy while HiCoach uses it, or when that can't be seen" do
+    copy = File.join(@fake, "things/sql_instances--hicoach-restore-test")
+    [ "run_jobs--hicoach-live-task", "run_services--hicoach-live-web" ].each { File.write(File.join(@fake, "things", _1), "") }
+    File.write(copy, "")
+    [ [ "hicoach-restore-test", {} ], [ "hicoach-live", { web: "hicoach-restore-test" } ], [ "hicoach-live", { web: "hicoach-restore-test", broken: "hicoach-live" } ], [ nil, {} ], [ "hicoach-live", { web: nil } ] ].each do |database, web|
+      uses(database, **web)
+      said, well = run_it("", "", command: "restore-done")
+      assert_not well, said
+      assert_match(/Nothing was deleted/, said)
+      assert_path_exists copy
+    end
+
+    uses("hicoach-live")
+    said, well = run_it("", "", command: "restore-done")
+    assert well, said
+    assert_not File.exist?(copy)
   end
 
   test "no list, half a list or a task that failed never reads as nothing to do" do

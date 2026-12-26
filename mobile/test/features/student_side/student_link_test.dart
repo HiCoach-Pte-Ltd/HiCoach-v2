@@ -343,7 +343,10 @@ void main() {
       await t.pumpAndSettle();
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(_sent(app), {'shown_cents': 8000});
+      expect(_sent(app), {
+        'shown_cents': 8000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
+      });
       // Said once, by the page, and not again in the bar at the bottom.
       expect(find.words(_accepted), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
@@ -398,6 +401,7 @@ void main() {
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
         'shown_cents': 8000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
         'shown_place': '',
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
@@ -451,6 +455,7 @@ void main() {
         'learner_name': 'Chloe',
         'birth_year': 2016,
         'shown_cents': 8000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
         'shown_place': 'Kallang Tennis Centre',
       });
     });
@@ -741,6 +746,7 @@ void main() {
         'accept': {
           ..._example('lesson_link')['accept'] as Map<String, dynamic>,
           'shown_cents': cents,
+          'shown': 'as with $cents',
         },
       });
       var refused = false;
@@ -779,9 +785,12 @@ void main() {
       expect(
         [
           for (final sent in app.requestsTo('POST', '$_path/accept'))
-            (sent.data as Map)['shown_cents'],
+            [(sent.data as Map)['shown_cents'], (sent.data as Map)['shown']],
         ],
-        [0, 8000],
+        [
+          [0, 'as with 0'],
+          [8000, 'as with 8000'],
+        ],
       );
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });

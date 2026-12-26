@@ -63,6 +63,7 @@ module Explore
 
     def cards(rows)
       ratings = Reviews::Rating.many(rows.map { _1.coach.id })
+      Coach::Media.ready(rows.map { _1.coach.photo_key })
       rows.map { card(_1, ratings.fetch(_1.coach.id)) }
     end
 

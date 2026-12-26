@@ -38,6 +38,17 @@ module GroupClasses
     # The page of one week of a weekly class.
     def self.week_path(group_class) = "/g/#{group_class.shared_code}?week=#{group_class.starts_at.in_time_zone.to_date.iso8601}"
 
+    # What joining the class, or its waiting list, agrees to, to compare and never to show (Shown): when it is, the price
+    # at each class size, the place, and what its other weeks cost and where they are when that differs. The court isn't in
+    # it: only those with a place read it, and they are told of another one. When cancelling stops being free isn't either:
+    # the page names that time, and a class keeps it. shortcut: the other weeks are compared by their sentence, so new
+    # words for it ask everyone with an open page to press once more; compare the facts if that ever matters.
+    def self.shown(group_class, now)
+      others = group_class.group_class_series&.then { group_class.change_line(_1.coming_weeks(now), court: false) }
+      Digest::SHA256.hexdigest([ group_class.starts_at.to_i, group_class.ends_at.to_i, Price.rows(group_class).map { _1.values_at(:students, :price_cents) },
+                                 group_class.location_name, group_class.place_id, others ].to_json)
+    end
+
     # one_week: the page shows a week of theirs other than the next class, so nobody joins from it.
     # reads: what it reads of the people in it, for a page in a list of them (Listed.items).
     def initialize(group_class, user, now:, one_week: false, reads: PageReads.new([ group_class ], user))
@@ -54,6 +65,8 @@ module GroupClasses
     def state
       @state ||= find_state
     end
+
+    def shown = @shown ||= self.class.shown(@group_class, @now)
 
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)

@@ -1,8 +1,8 @@
 <% content_for :title, "Close HiCoach" %>
 <h1 class="admin-title">Close HiCoach</h1>
 <p class="admin-hint">For the night of the move and for a serious fault. While HiCoach is closed nobody can book, join a
-  class, buy a package, save a card or make an account, in the app or on hicoach.app. People can still see, move and
-  cancel what is booked, save a card for it, and write in their chats. This panel always works.</p>
+  class, buy a package or make an account, in the app or on hicoach.app. A card can be saved only for something booked
+  that still needs one. People can still see, move and cancel what is booked, and write in their chats. This panel always works.</p>
 
 <section class="admin-card" aria-labelledby="pause-now">
   <h2 class="admin-subtitle" id="pause-now"><%= @pause ? "Closed now" : "Open now" %></h2>
@@ -31,7 +31,7 @@
     <h2 class="admin-subtitle" id="pause-form"><%= @pause ? "Change how it is closed" : "Close it" %></h2>
     <%# seen is in the address: what was typed on an older page is then not put back into this form (admin/shared/_keep_typed). %>
     <%= form_with url: admin_pauses_path(seen: Admin::Pauses.seen(@pause)), class: "admin-stack-form",
-                  data: { ask: ("Close HiCoach now? Nobody can book, buy or save a card until you open it again." unless @pause) } do %>
+                  data: { ask: ("Close HiCoach now? Nobody can book or buy until you open it again." unless @pause) } do %>
       <label class="admin-field">
         <span class="admin-label">Why (only staff see this)</span>
         <textarea name="reason" rows="2" maxlength="<%= Pause::REASON_MAX %>" required><%= @boxes[:reason] %></textarea>

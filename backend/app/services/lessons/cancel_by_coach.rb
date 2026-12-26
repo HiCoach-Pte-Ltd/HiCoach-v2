@@ -18,7 +18,10 @@ module Lessons
   # optional typed note, which the student and HiCoach see. A lesson link the student has not
   # accepted (waiting_for_student) is withdrawn instead: no reason, no charge, no penalty point.
   #
-  # Refused (Requests::Refused): invalid_reason (not a reason this lesson and scope can be cancelled
+  # The app sends back what the sheet said would happen (shown, from Coach::CancellationPreview). When that has changed
+  # since (the free time ran out, the lesson is less than 24 hours away by now, it was moved), nothing is cancelled.
+  #
+  # Refused (Requests::Refused): shown_changed, invalid_reason (not a reason this lesson and scope can be cancelled
   # for now, or a detail that isn't one), reason_needed (a note over 300 characters), invalid_scope (all_later on a lesson with no active
   # series), not_cancellable (not confirmed or waiting for the student, or started; a second call gets
   # this and changes nothing). "All later" also lapses a waiting series change on an earlier lesson
@@ -87,6 +90,17 @@ module Lessons
       [ lesson, *later ]
     end
 
+    # What cancelling these lessons now does, to compare and never to show: when the lesson is, how many are cancelled
+    # and charged, the credit and card money taken, the credit given for weather, and the penalty points.
+    def self.shown(lesson, lessons, kind:, now:)
+      decisions = lessons.map { Cancellations::Rules.decide(lesson: _1, kind: kind, now: now) }
+      charged, free = lessons.zip(decisions).partition { |_, decision| decision.charged }
+      payments = charged.map { |one, _| Payment.new(one, now: now) }
+      credit_minutes = payments.sum(&:credit_minutes) + free.sum { |one, _| Credits.freed_by_cancelling(one, now: now).expired_minutes }
+      [ lesson.starts_at.to_i, lessons.size, charged.size, credit_minutes, payments.sum(&:no_trip_card_cents),
+        decisions.sum(&:credit_back_minutes), decisions.count(&:penalty_reason) ].join("-")
+    end
+
     # The lesson's series ends from this lesson on ("all later", by the coach or the student): it
     # holds no more time and creates no more weeks. A series change still waiting
     # whose weeks include this lesson's has nothing left to change, so it lapses (no notification, as
@@ -104,13 +118,14 @@ module Lessons
     # The reasons a detail can go with.
     DETAIL_KINDS = %w[coach_student_asked coach_other].freeze
 
-    def initialize(coach_profile, lesson, reason:, scope:, now:, note: nil, detail: nil)
+    def initialize(coach_profile, lesson, reason:, scope:, now:, note: nil, detail: nil, shown: nil)
       @coach = coach_profile
       @lesson = lesson
       @reason = reason.to_s
       @scope = scope.to_s
       @note = note.to_s.squish.presence
       @detail = detail.to_s.presence
+      @shown = shown
       @now = now
     end
 
@@ -120,12 +135,13 @@ module Lessons
         @lesson.reload
         self.class.check!(@lesson, scope: @scope, now: @now)
         kind = self.class.kind_for(@lesson, @reason, scope: @scope, now: @now)
+        lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
+        check_shown!(lessons, kind)
         return withdraw_link if kind == WITHDRAW_KIND
 
         note = note_for(kind)
         detail = detail_for(kind)
 
-        lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
         decisions = lessons.map { cancel(_1, kind, note, detail) }
         self.class.end_series!(@lesson, now: @now) if @scope == "all_later"
         notify(lessons, decisions.first, kind, note, detail)
@@ -134,6 +150,14 @@ module Lessons
     end
 
     private
+
+    def check_shown!(lessons, kind)
+      return unless @shown
+
+      now = self.class.shown(@lesson, lessons, kind: kind, now: @now)
+      moved = @shown.split("-").first != now.split("-").first
+      Shown.check!(@shown, now, moved ? Copy.moved_since(@lesson.starts_at) : Copy.refusal("cancel_changed"))
+    end
 
     # A link taken back closes whole: a series link with every week it has waiting (LessonLinks::Close).
     def withdraw_link
