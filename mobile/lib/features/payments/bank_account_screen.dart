@@ -16,6 +16,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'bank_account_controller.dart';
@@ -316,9 +317,12 @@ class _Failed extends StatelessWidget {
       child: Column(
         spacing: HiCoachShape.space16,
         children: [
-          Text(
-            "Couldn't load your bank account.",
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          HcTold(
+            child: Text(
+              "Couldn't load your bank account.",
+              textAlign: TextAlign.center,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
         ],
