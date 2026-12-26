@@ -51,6 +51,8 @@ module Push
     # Not alarms, but each asks this person for an answer.
     ANSWER = %w[lesson_disagreed reschedule_proposed lesson_link_sent].freeze
     KINDS = (Notification::KINDS - NEVER).freeze
+    # Can say the coach's reason for cancelling.
+    REASONED = %w[lesson_cancelled_by_coach class_cancelled].freeze
     CHANNELS = %w[requests reminders messages other].freeze
 
     # Who each kind is recorded for, as its Notify.record calls send it: only the coach, both sides, or
@@ -90,6 +92,14 @@ module Push
       new(notification).message
     end
 
+    # What a phone shows, also a locked one that anyone can read: the notice without the coach's reason for cancelling
+    # and the bank or the card with its last digits. The app's list of notices and the emails keep both.
+    def self.for_phone(notification)
+      words = self.for(notification) or return
+
+      words.with(body: new(notification).unlocked_only_left_out(words.body))
+    end
+
     def initialize(notification)
       @notification = notification
       @kind = notification.kind
@@ -118,6 +128,18 @@ module Push
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
       Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
                   expires_at: expires_at, notice: @notification.id)
+    end
+
+    def unlocked_only_left_out(body)
+      body = body.sub(@data["bank_account"], "bank account") if @data["bank_account"]
+      body = body.sub(" (#{@data['card']})", "") if @kind == "card_stopped"
+      before, after = body.split(/(?<=\.) [^.]+'s reason: /, 2) if REASONED.include?(@kind)
+      return body unless after
+
+      why = @lesson ? @lesson.cancellation&.coach_why : group_class&.cancelled_why
+      # A reason that isn't the one kept now: where it ends isn't known, so nothing after it is said.
+      rest = after.delete_prefix(why).delete_prefix(".").strip if why && after.start_with?(why)
+      [ before, rest.presence ].compact.join(" ")
     end
 
     # "coach" or "student": the side of the app the notice is for, as its address is.

@@ -43,6 +43,9 @@ class Cancellation < ApplicationRecord
   def not_approved? = UNAPPROVED.include?(detail)
   def approval_shut? = detail == APPROVAL_SHUT
 
+  # The coach's reason, as the lesson's page and its notice give it: what they picked, then what they wrote.
+  def coach_why = [ Copy.cancel_detail("coach", detail), note.presence ].compact.join(". ").presence
+
   # An open chat with the lesson's card then says it was cancelled.
   # shortcut: not for a weekly lesson's card, which would hear it once for each week; tell it from
   # Lessons::CancelByCoach and CancelByStudent if coaches miss it.
