@@ -75,10 +75,11 @@ module Packages
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
     # shown: how long the page they pressed on said the credit lasts (Buy.shown); nil from an app build that doesn't send it.
+    # shown_card: the card it named, the same (Shown.check_card!). Not for the bank's form or PayNow, where they pay with what they pick there.
     # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
     # (ask_first); nil from any other press. latest_purchase: which was their newest purchase of the package as
     # the page they pressed on was drawn, or as they were asked (Buy.latest_purchase).
-    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, shown: nil, have_minutes: nil, latest_purchase: nil)
+    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, shown: nil, shown_card: nil, have_minutes: nil, latest_purchase: nil)
       @link = link
       @user = user
       @now = now
@@ -86,6 +87,7 @@ module Packages
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
       @shown_weeks = shown.presence
+      @shown_card = shown_card
       @have = have_minutes.to_s[/\A\d+\z/]&.to_i
       @latest = latest_purchase.to_s.presence
     end
@@ -140,6 +142,7 @@ module Packages
         check!
         card = @user.usable_card(Credits.today(@now))
         refuse("package_card_needed") unless card && @user.airwallex_customer_id
+        Shown.check_card!(@shown_card, card)
         purchase = open_purchase
         # The code took the whole price: the credit is given, and nothing goes through Airwallex.
         next told(purchase) if purchase.paid?

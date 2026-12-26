@@ -45,6 +45,7 @@ module GroupClasses
 
     private
 
-    def check_card = (refuse("card_needed", "class_wait_card_needed") if @way == "automatic")
+    def check_card = (refuse("card_needed", "class_wait_card_needed") if card_pays?)
+    def card_pays? = @way == "automatic"
   end
 end

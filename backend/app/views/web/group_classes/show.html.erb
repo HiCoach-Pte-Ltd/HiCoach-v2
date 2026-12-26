@@ -170,6 +170,7 @@
         <%= hidden_field_tag :one_week_class, @group_class.id, id: nil if @page.one_week_ids.any? %>
         <p class="web-money"><%= @page.payment_line %></p>
         <% if @page.paying_with %>
+          <%= hidden_field_tag :shown_card, @page.shown_card, id: nil %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.join_button %></button>

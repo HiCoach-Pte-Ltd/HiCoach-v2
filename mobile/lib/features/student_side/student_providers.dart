@@ -1344,15 +1344,16 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
     if (_promo.isNotEmpty) 'promo_code': _promo,
     'shown_cents': ?shown.cents,
     'shown': ?shown.credit,
+    'shown_card': ?shown.card,
     'have_minutes': ?had.minutes,
     'latest_purchase': ?(had.minutes == null ? _latest : had.latest),
   };
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
-  /// [shown] is the price the pressed button was drawn with, and how long the
-  /// page said the credit lasts: the API charges nothing when either has
-  /// changed since. [had] is the page's, or that of [PackageAnother] with a yes.
+  /// [shown] is the price the pressed button was drawn with, how long the
+  /// page said the credit lasts and the card it named: the API charges
+  /// nothing when one has changed since. [had] is the page's, or that of [PackageAnother] with a yes.
   /// Sent twice, the API answers as the first time. Home and
   /// "Your packages" are read again. Throws the API's refusal; the link
   /// stays as it was.

@@ -797,6 +797,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       if (_step.oneWeek.isNotEmpty) 'one_week': _step.oneWeek,
       'one_week_class': ?_step.oneWeekClass,
       'shown': ?_step.shown,
+      'shown_card': ?_step.shownCard,
     };
   }
 

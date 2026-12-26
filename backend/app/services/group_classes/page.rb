@@ -602,7 +602,9 @@ module GroupClasses
     # Joining needs a saved card while payments are on, as confirming a lesson link does.
     def card = @user&.usable_card(@now.in_time_zone.to_date)
     # Which card pays: beside the card page's "Change" on hicoach.app, a line of its own in the app.
-    def paying_with = ("Paying with #{card.label}" if Payments.on? && card)
+    def paying_with = shown_card&.then { "Paying with #{_1}" }
+    # Sent back with the press, so that no other card pays (Shown.check_card!).
+    def shown_card = (card&.label if Payments.on?)
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 

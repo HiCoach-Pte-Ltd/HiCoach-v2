@@ -34,9 +34,9 @@ module LessonLinks
     # location_detail: the optional "Court or meeting point" line for a place the student chooses.
     # shown_cents: Page#shown_cents as the page was drawn; nil from an app build that doesn't send it, and then nothing
     # is compared. shown_place: the picked place's name as it was drawn, "" for none yet, compared the same way.
-    # shown: Page#shown, the same.
+    # shown: Page#shown, the same. shown_card: the card it named (Page#paying_card).
     def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil,
-                   shown_place: nil, shown: nil)
+                   shown_place: nil, shown: nil, shown_card: nil)
       @link = link
       @user = user
       @now = now
@@ -47,6 +47,7 @@ module LessonLinks
       @shown = shown_cents.to_s.strip.presence
       @shown_place = shown_place
       @shown_lesson = shown
+      @shown_card = shown_card
       @coach = link.coach_profile
     end
 
@@ -156,6 +157,7 @@ module LessonLinks
       read_inputs(lesson)
       Shown.check!(@shown_lesson, page.shown, Copy.refusal("link_does_other"))
       refuse_other_price(page.shown_cents)
+      Shown.check_card!(@shown_card, page.paying_card)
     end
 
     def refuse_other_price(cents)

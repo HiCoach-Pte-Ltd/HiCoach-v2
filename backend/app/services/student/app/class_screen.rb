@@ -120,10 +120,10 @@ module Student
       end
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
-      # learners the lines say this week only for, and one_week_class that week's class: the app sends both back, and shown.
+      # learners the lines say this week only for, and one_week_class that week's class: the app sends both back, and shown and shown_card.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, shown: @page.shown, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, shown: @page.shown, shown_card: @page.shown_card, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
           blocked: blocked(@page.card_button) }
       end
 
@@ -139,7 +139,7 @@ module Student
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           one_week: [], one_week_class: @class.id, # the app reads both steps alike; only joining has the first
-          shown: @page.shown,
+          shown: @page.shown, shown_card: @page.shown_card,
           button: GroupClasses::Page::WAIT_BUTTON, blocked: (blocked(nil) if @page.owes?) }
       end
 
