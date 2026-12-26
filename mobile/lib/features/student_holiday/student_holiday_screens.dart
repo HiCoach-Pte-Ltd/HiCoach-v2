@@ -440,10 +440,19 @@ class _StudentHolidayReviewScreenState
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    final asked = container.read(studentHolidayProvider)?.asks;
     try {
-      await ref.read(studentHolidayProvider.notifier).submit();
+      final notice = await container
+          .read(studentHolidayProvider.notifier)
+          .submit();
       if (mounted && stillOpen(this)) {
         replacePage(context, Routes.studentHolidayDone);
+      } else if (container.read(studentHolidayProvider)?.asks != asked) {
+        // The coach is at another holiday by now: its page stays.
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(notice)));
       } else {
         router.push(Routes.studentHolidayDone);
       }
@@ -454,7 +463,7 @@ class _StudentHolidayReviewScreenState
         ..showSnackBar(SnackBar(content: Text(e.message)));
       // Done perhaps, its answer lost: pressing again finds out.
       if (!answerLost(e)) {
-        ref.invalidate(studentHolidaysProvider);
+        container.invalidate(studentHolidaysProvider);
         _load();
       }
     } finally {

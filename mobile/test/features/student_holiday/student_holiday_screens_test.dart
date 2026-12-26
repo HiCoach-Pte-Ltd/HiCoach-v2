@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
+import '../../support/slow_answer.dart' show goTo;
 import '../students/students_screen_test.dart' show loadAppFonts;
 import '../holiday/holiday_support.dart';
 import '../lesson/lesson_support.dart' show holdPages, pumpLesson;
@@ -415,6 +416,78 @@ void main() {
     bens.complete();
     await t.pumpAndSettle();
     expect(find.text("Remove Ben's holiday?"), findsOneWidget);
+  });
+
+  testPhone('two holidays sent one after the other: each is sent, and each has '
+      'its own answer', (t) async {
+    const path = '/api/v1/coach/student_holidays';
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        holidays: [
+          setHoliday,
+          {
+            ...setHoliday,
+            'id': 'H2',
+            'learner_id': 'L2',
+            'learner_name': 'Ben',
+          },
+        ],
+        other: (o) => switch ((o.method, o.path)) {
+          ('GET', '$path/H2/change_preview') => jsonReply(200, {
+            ...removePreview(),
+            'title': "Remove Ben's holiday?",
+          }),
+          ('DELETE', '$path/H1') => jsonReply(200, {
+            'notice': "Chloe's holiday is removed.",
+          }),
+          ('DELETE', '$path/H2') => jsonReply(200, {
+            'notice': "Ben's holiday is removed.",
+          }),
+          _ => null,
+        },
+      ),
+    );
+    final button = find.widgetWithText(FilledButton, 'Remove holiday');
+    Future<void> openRemove(int which) async {
+      final row = find.text('Sat 19 Dec – Sat 9 Jan').at(which);
+      await t.ensureVisible(row);
+      await t.pumpAndSettle();
+      await t.tap(row);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove holiday'));
+      await t.pumpAndSettle();
+    }
+
+    await openRemove(0);
+    final chloes = Completer<void>(), bens = Completer<void>();
+    app.adapter.hold = chloes.future;
+    await t.tap(button);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    app.adapter.hold = null;
+    // A notice, say, takes the coach elsewhere, and they come back.
+    await goTo(t, app, Routes.home);
+    await goTo(t, app, Routes.holidayWho);
+    await t.pumpAndSettle();
+    await openRemove(1);
+    app.adapter.hold = bens.future;
+    await t.tap(button);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(app.requestsTo('DELETE', '$path/H2'), hasLength(1));
+    app.adapter.hold = null;
+    chloes.complete();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    // Told over Ben's page, which waits for its own answer.
+    expect(find.text("Chloe's holiday is removed."), findsOneWidget);
+    expect(find.text("Remove Ben's holiday?"), findsOneWidget);
+    expect(find.text('Holiday removed'), findsNothing);
+    bens.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text("Ben's holiday is removed."), findsOneWidget);
   });
 
   testPhone('a holiday Daniel set can be removed', (t) async {

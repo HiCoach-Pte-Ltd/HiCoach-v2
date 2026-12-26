@@ -43,7 +43,12 @@ class WalletController extends AsyncNotifier<Wallet> {
         .read(apiClientProvider)
         .post('/api/v1/coach/withdrawals');
     final wallet = Wallet.fromJson(json);
-    if (ref.mounted) state = AsyncData(wallet);
+    if (ref.mounted) {
+      state = AsyncData(wallet);
+    } else {
+      // Left, and perhaps opened again: that one reads what is left.
+      container.invalidate(walletProvider);
+    }
     // Home shows the wallet too, and the coach may be there by now.
     container.invalidate(homeControllerProvider);
     return wallet.withdrawals.first;
