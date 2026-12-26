@@ -523,7 +523,7 @@ Rails.application.routes.draw do
         post "/", action: :search, on: :collection
         resource :change, only: %i[new create], controller: "lesson_changes"
         # A refused form asked for again at its own address, as with disagreements below.
-        get :change, to: redirect(status: 302) { |_, request| "#{request.path}/new" }, as: nil
+        get :change, to: "lesson_changes#form_page", as: nil
         # A lesson's money back after the time to report it is over (Admin::LessonGiveBacksController).
         resource :give_back, only: :create, controller: "lesson_give_backs"
       end
@@ -559,7 +559,7 @@ Rails.application.routes.draw do
           post :make_up
           post :refund_again
           # A refused form stands at its own address. Asked for again there (signing in, a press on something gone), the page opens.
-          %i[decide make_up].each { |refused| get refused, to: redirect(status: 302) { |_, request| File.dirname(request.path, 2) }, as: nil }
+          %i[decide make_up].each { |refused| get refused, action: :form_page, as: nil }
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
         post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
