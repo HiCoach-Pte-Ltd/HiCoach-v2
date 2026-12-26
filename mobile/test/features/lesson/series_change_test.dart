@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
+import 'package:hi_coach/features/lesson/reschedule_options.dart' show isoDate;
 import 'package:hi_coach/features/lesson/skip_week_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,7 +37,9 @@ ResponseBody allLaterOptions(RequestOptions _) {
 /// `week_options` for the week of Sun 20 Dec: three suggestions and the
 /// week's seven days (Mon 14 to Sun 20) with free times at 5:00 pm, and
 /// 8:00 am on the Sunday.
-ResponseBody weekOptions(RequestOptions _) {
+ResponseBody weekOptions(RequestOptions _) => jsonReply(200, weekBody());
+
+Map<String, dynamic> weekBody() {
   Map<String, dynamic> slot(String day, String from, String to) => {
     'starts_at': '${day}T$from:00+08:00',
     'ends_at': '${day}T$to:00+08:00',
@@ -48,7 +52,7 @@ ResponseBody weekOptions(RequestOptions _) {
     'ends_at': '${day}T$from:00+08:00',
     'label': label,
   };
-  return jsonReply(200, {
+  return {
     'date': '2026-12-19',
     'title': 'Another time for Sun 20 Dec',
     'suggestions': [
@@ -70,7 +74,43 @@ ResponseBody weekOptions(RequestOptions _) {
           'no_free_line': null,
         },
     ],
-  });
+  };
+}
+
+/// The picker with two taken weeks at 9:00 am: Sun 20 Dec and Sun 3 Jan.
+ResponseBody twoTaken(RequestOptions _) {
+  final body = example('coach_series_change_options');
+  for (final s in ((body['days'] as List).first as Map)['slots'] as List) {
+    if (((s as Map)['taken_weeks'] as List).isNotEmpty) {
+      s['taken_weeks'] = [
+        {'date': '2026-12-19', 'line': takenWeek},
+        {'date': '2027-01-02', 'line': 'Sun 3 Jan is taken'},
+      ];
+    }
+  }
+  return jsonReply(200, body);
+}
+
+/// `week_options` of either taken week of [twoTaken].
+ResponseBody eitherWeek(RequestOptions o) {
+  final body = weekBody();
+  if (o.queryParameters['date'] != '2027-01-02') return jsonReply(200, body);
+  body
+    ..['date'] = '2027-01-02'
+    ..['title'] = 'Another time for Sun 3 Jan'
+    ..['suggestions'] = [
+      {
+        'starts_at': '2027-01-03T08:00:00+08:00',
+        'ends_at': '2027-01-03T09:00:00+08:00',
+        'label': 'Sun 3 Jan, 8:00 am',
+      },
+    ];
+  for (final (i, d) in (body['days'] as List).cast<Map>().indexed) {
+    d
+      ..['date'] = isoDate(DateTime.utc(2026, 12, 28 + i))
+      ..['slots'] = <Object?>[];
+  }
+  return jsonReply(200, body);
 }
 
 /// Chloe's lesson, Reschedule, then the sheet's [label]; for the period the
@@ -149,6 +189,33 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Go back'), findsOneWidget);
+  });
+
+  testPhone('end dates followed by different things each say their own', (
+    t,
+  ) async {
+    const captions = [
+      "After it, Chloe's lessons go back to Saturdays at 11:00 am.",
+      "After it, Chloe's lessons are on Sundays at 9:00 am.",
+    ];
+    await pumpLesson(
+      t,
+      change: (j) {
+        final series = j['series'] as Map;
+        final choices = (series['until_choices'] as List).take(2).toList();
+        for (final (i, c) in choices.indexed) {
+          (c as Map)['caption'] = captions[i];
+        }
+        series['until_choices'] = choices;
+      },
+    );
+    await t.tap(find.text('Reschedule'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('From this lesson until…'));
+    await t.pumpAndSettle();
+    for (final caption in captions) {
+      expect(find.text(caption), findsOneWidget, reason: caption);
+    }
   });
 
   testPhone('Go back on the end picker returns to the lesson', (t) async {
@@ -271,6 +338,122 @@ void main() {
     // Back to skipping.
     await tapScrolled(t, find.text('Skip this week'));
     expect(find.text('Pick another time'), findsOneWidget);
+  });
+
+  testPhone('a day off and a busy time in that week cannot be picked, and a '
+      'day with nothing free says so', (t) async {
+    final body = weekBody();
+    final days = (body['days'] as List).cast<Map<String, dynamic>>();
+    days[0]
+      ..['day_off'] = true
+      ..['hours_line'] = null
+      ..['slots'] = <Object?>[];
+    days[1]
+      ..['slots'] = <Object?>[]
+      ..['no_free_line'] = 'No free times on Tue 15 Dec.';
+    ((days[6]['slots'] as List).first as Map)
+      ..['state'] = 'lesson'
+      ..['learner_name'] = 'Priya Lim'
+      ..['line'] = 'Priya Lim';
+    await openSeriesPicker(
+      t,
+      label: 'From this lesson until…',
+      weekOptionsReply: (_) => jsonReply(200, body),
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await tapScrolled(t, find.text('Pick another time'));
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+    // It opens on the first day that isn't off.
+    expect(inSheet('No free times on Tue 15 Dec.'), findsOneWidget);
+    await t.tap(inSheet('14'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(inSheet('No free times on Tue 15 Dec.'), findsOneWidget);
+    await t.tap(inSheet('20'));
+    await t.pumpAndSettle();
+    expect(inSheet('Priya Lim'), findsOneWidget);
+    await t.tap(inSheet('8:00 am'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await t.tap(inSheet('5:00 pm'));
+    await t.pumpAndSettle();
+    expect(find.text('Sun 20 Dec moves to 5:00 pm'), findsOneWidget);
+  });
+
+  testPhone("the week's times that don't come say why, and Try again asks "
+      'again; a refusal has none', (t) async {
+    // One that can't be read: the app doesn't ask again by itself.
+    ResponseBody Function() answer = () => jsonReply(200, <String, dynamic>{});
+    await openSeriesPicker(
+      t,
+      label: 'From this lesson until…',
+      weekOptionsReply: (_) => answer(),
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await tapScrolled(t, find.text('Pick another time'));
+    expect(find.text("Couldn't load times."), findsOneWidget);
+    answer = () => errorReply(409, 'not_movable');
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for not_movable'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Go back'));
+    await t.pumpAndSettle();
+    expect(find.text('Pick another time'), findsOneWidget);
+  });
+
+  testPhone('of two taken weeks each keeps its own choice, also when there is '
+      "no signal or the answer can't be read", (t) async {
+    ResponseBody Function(RequestOptions) answer = offline;
+    final app = await openSeriesPicker(
+      t,
+      label: 'From this lesson until…',
+      optionsReply: twoTaken,
+      weekOptionsReply: eitherWeek,
+      proposeReply: (o) => answer(o),
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await tapScrolled(t, find.text('Pick another time').first);
+    await t.tap(find.text('Sun 20 Dec, 8:00 am'));
+    await t.pumpAndSettle();
+    await tapScrolled(t, find.text('Pick another time'));
+    expect(find.text('Mon 28 Dec – Sun 3 Jan'), findsOneWidget);
+    await t.tap(find.text('Sun 3 Jan, 8:00 am'));
+    await t.pumpAndSettle();
+    expect(find.text('Sun 20 Dec moves to 8:00 am'), findsOneWidget);
+    expect(find.text('Sun 3 Jan moves to 8:00 am'), findsOneWidget);
+    await tapScrolled(t, find.text('Skip this week').last);
+    await tapScrolled(t, find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    expect(find.text('Sun 20 Dec moves to 8:00 am'), findsOneWidget);
+    // Once the message is gone from over the button.
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+    answer = (_) => jsonReply(201, <String, dynamic>{});
+    await tapScrolled(t, find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    expect(find.text(unreadableAnswer), findsOneWidget);
+    expect(find.text('Pick a new time'), findsOneWidget);
+    expect(
+      app
+          .requestsTo(
+            'POST',
+            '/api/v1/coach/lessons/$lessonId/reschedule_requests',
+          )
+          .last
+          .data['weeks'],
+      [
+        {
+          'date': '2026-12-19',
+          'choice': 'move',
+          'starts_at': '2026-12-20T08:00:00+08:00',
+        },
+        {'date': '2027-01-02', 'choice': 'skip'},
+      ],
+    );
   });
 
   testPhone('closing the week picker keeps the week skipped', (t) async {
