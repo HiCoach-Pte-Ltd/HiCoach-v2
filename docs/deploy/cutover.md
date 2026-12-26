@@ -52,7 +52,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 
 | What | Where it comes from |
 |---|---|
-| **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from | `bash live.sh ready` prints it: "The version that is live." It is also on GitHub: **Actions → Live** → the newest green run → the summary, "Version:" |
+| **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from. **Write the date beside it and keep the paper:** after the opening night nobody goes back further than this version (`bad-days.md`, "A release goes wrong") | `bash live.sh ready` prints it: "The version that is live." It is also on GitHub: **Actions → Live** → the newest green run → the summary, "Version:" |
 | The script `rehearsal.sh`, fetched new **that day**. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Three things that come back in many steps" |
 | `bash rehearsal.sh live setup`, done the day before, and its key with Claude | `live.md`, "The night" |
 | Whoever stops the old app, awake, with a phone number and with their own list of what to press | You. The list is their answer to "Number 1, to send" (`joshua-steps.md`, S) |

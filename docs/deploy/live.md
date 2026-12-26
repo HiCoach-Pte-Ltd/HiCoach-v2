@@ -630,11 +630,9 @@ something can, so Claude says so in the pull request, and that one is released i
 **The apps don't go back either.** After cutover night, tick **Publish coach.hicoach.app** too, and never go back past the version the app in the stores was built
 from: `releases.md`, "Going back to an older server".
 
-**When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
-early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
-used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release (`bad-days.md`, "A release goes wrong",
-names the oldest version that is safe). Leave the new version
-running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
+**How far back.** One release, and never further than the version of the opening night (`bad-days.md`, "A release goes wrong"). A version can also start to
+keep something the one before can't read. Claude's pull request then says so, and it is named on that page. Leave the new version
+running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: lessons that waited are then charged.
 
 **Data was damaged, not the site.** Tell Claude first. The steps, and what they cost, are in `bad-days.md`, "The data is gone or wrong". Everything written
 after the time you go back to is lost, and Airwallex keeps what it took, so it is the last thing to try and never done alone.
