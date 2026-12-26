@@ -18,10 +18,11 @@ module Coach
     def outcome(...) = preview(...)[:outcome]
 
     test "the Cancel-reason-sheet board: Priya, Other" do
-      assert_equal({ reason: "other", scope: "this_lesson", lessons_count: 1, note_needed: false,
+      assert_equal({ reason: "other", scope: "this_lesson", starts_at: "2026-12-13T08:00:00+08:00", lessons_count: 1, note_needed: false,
                      outcome: [ "Priya isn't charged. The S$80 hold on the card is released.",
                                 "You get 1 penalty point, because the lesson is less than 24 hours away.",
-                                "The lesson leaves your Google Calendar and Priya's." ] }, preview(:priya_next_sunday, "other"))
+                                "The lesson leaves your Google Calendar and Priya's." ],
+                     shown: "#{t("2026-12-13 08:00").to_i}-1-0-0-0-0-1" }, preview(:priya_next_sunday, "other"))
     end
 
     test "Weather and The student asked, for Priya" do
@@ -129,8 +130,9 @@ module Coach
 
     test "withdrawing a lesson link the student hasn't accepted: no reason, no hold to release, no penalty point" do
       link = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), status: "waiting_for_student")
-      assert_equal({ reason: nil, scope: "this_lesson", lessons_count: 1, note_needed: false,
-                     outcome: [ "Marcus isn't charged. Nothing is taken from the card." ] },
+      assert_equal({ reason: nil, scope: "this_lesson", starts_at: "2026-12-12T18:00:00+08:00", lessons_count: 1, note_needed: false,
+                     outcome: [ "Marcus isn't charged. Nothing is taken from the card." ],
+                     shown: "#{t("2026-12-12 18:00").to_i}-1-0-0-0-0-0" },
                    preview(link, nil), "no calendar line: an unconfirmed lesson was never in one")
     end
   end

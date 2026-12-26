@@ -46,6 +46,9 @@ module Copy
     # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
     "already_cancelled" => "This lesson is already cancelled.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
+    # shown_changed (Shown), for the coach's cancel sheets and "Skip weeks"
+    "cancel_changed" => "What happens when you cancel has changed, so nothing is cancelled yet. Check it and press again.",
+    "skip_changed" => "Something about these weeks has changed, so nothing is skipped yet. Check them and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
@@ -339,6 +342,11 @@ module Copy
 
   # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
   def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
+
+  # shown_changed, for a lesson moved since the cancel sheet was opened.
+  def self.moved_since(starts_at)
+    "This lesson was moved to #{day_time(starts_at)}, so nothing is cancelled yet. Check it and press again."
+  end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)

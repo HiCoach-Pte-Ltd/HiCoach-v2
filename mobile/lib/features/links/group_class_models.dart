@@ -173,18 +173,23 @@ class CancelReason {
     required this.reason,
     required this.label,
     required this.penaltyLine,
+    this.shown,
     this.details = const {},
   });
 
   final String reason;
   final String label;
   final String? penaltyLine;
+
+  /// Goes back with the press as it is. Null from an older server.
+  final String? shown;
   final Map<String, String> details;
 
   factory CancelReason.fromJson(Map<String, dynamic> j) => CancelReason(
     reason: jsonString(j, 'reason'),
     label: jsonString(j, 'label'),
     penaltyLine: jsonOptString(j, 'penalty_line'),
+    shown: j['shown'] as String?,
     // A server from before the whys sends none.
     details: j['details'] == null
         ? const {}

@@ -201,7 +201,8 @@ module Coach
               lesson = lessons[occurrence.usual_starts_at]
               day = (lesson || occurrence).starts_at
               { date: date.iso8601, label: Copy.day(day),
-                penalty_line: (SeriesWeekSkipLines.penalty(day) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)) }
+                penalty_line: (SeriesWeekSkipLines.penalty(day) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)),
+                shown: SeriesWeekSkip.shown(day, lesson, @now) }
             end
     end
 
