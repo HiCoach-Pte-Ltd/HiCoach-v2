@@ -132,7 +132,7 @@ module Coach
     def before_the_end
       if held
         more = held.amount_cents > @payment.card_cents && @lesson.ends_at > @now
-        return Money.new(state: :held, cents: held.amount_cents, note: (:held_more if more), note_cents: @payment.card_cents)
+        return Money.new(state: :held, cents: held.amount_cents, note: (:held_more if more && !@lesson.no_show_report&.answerable?), note_cents: @payment.card_cents)
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
       if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)

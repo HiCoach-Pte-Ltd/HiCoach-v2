@@ -54,7 +54,7 @@
     <% end %>
   </section>
 <% else %>
-  <p class="admin-hint">Only staff who approve payouts can close or open HiCoach.</p>
+  <p class="admin-hint">Only staff who approve payouts can close or open HiCoach.<%= ask_an_approver %></p>
 <% end %>
 
 <% if @past.any? %>

@@ -3286,8 +3286,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S378. Airwallex out of reach** (#1312). No connection, or an answer that can't be read, isn't called the card's fault any more. The notices have
   "Book again" and "See the class".
 - **S379. A lesson over midnight.** A student can't ask for one. A coach can send one. Nothing is changed.
-- **S380. A silent mail server** (#1445). At most 3 emails, 3 notices to phones and 2 sign-in codes go out at the same moment, so that charges never wait behind them.
-  If Amazon needs 20 seconds for each email, the last of 30 people who ask for a code in one moment waits 5 minutes.
+- **S380. A silent mail server** (#1445). At most 3 emails and sign-in codes together (a code first) and 3 notices to phones go out at the same moment, so that charges never wait behind them.
+  If Amazon needs 20 seconds for each email, the last of 30 people who ask for a code in one moment waits about 3 and a half minutes.
 - **S381. A lesson that HiCoach paid the coach for, and then let go** (#1461). Money: it comes off the coach's statement in the month your staff decide it, as a refund does. In the
   next year it shows as a minus in that year. HiCoach's own part of a promo code stays with the coach.
 - **S382. Credit for a student whose account is closed or switched off** (#1462). Your staff read first that it can't be booked with.
@@ -4047,9 +4047,13 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S747. Two staff buttons on a page opened earlier** (#2173). Approving payouts now compares the list itself, not only the number and the total: a different list sends nothing. Closing a day for a coach stops when more is booked than the page said, shows it, and one more press closes the day.
 - **S748. A holiday set for a student** (#2201), by the coach or the other parent: the notice says "Nothing is charged." when that is so, as a coach's own holiday does.
 - **S749. A class nobody is in closes whatever takes its time** (#2203): also a new week of a weekly lesson or class, a holiday that is taken back, and a weekly lesson that staff make longer. Whoever left such a class late then pays nothing, as when a booking takes the time.
+- **S750 and S751. Do the tests notice a broken rule?** (#2214, #2221; tests only). Each rule was broken on purpose. Of 96 about credits and penalty points, 8 were noticed by no test; of 218 about money, 16. Tests now guard 17 of those 24, and the other 7 change nothing anybody sees. HiCoach itself was right in all.
 - **S752. Two more old screens, found after S738** (#2206, #2208, #2212). When the bank took the money early meanwhile, cancelling, declining a sent lesson, taking a request back or setting days off now stops and says "The S$80 already taken from the card comes back as 1 h of credit". Accepting the coach's new time stops when it is too late to put the card right afterwards. One more press does it. No sum changes.
 - **S753. "Nothing is charged." is said only once that is known** (#2209), after a lesson or class place is called off. Until then: "HiCoach is still checking the payment." So also when the student had opened the bank's approval page before the cancelling. What becomes of that money is M277, still open.
+- **S754. The next test build, 2.0.1, is ready to be made** (#2213, #2217), from 1 January, when Codemagic's free minutes start again. Nothing starts without you. The 15 tries for it are N1 to N15 in `docs/deploy/two-phones.md`, and the words for the testers are in `docs/deploy/joshua-steps.md`, A.
 - **S758. An old package page and "Renew automatically"** (#2211). A press could pay for a second package at once, because lessons booked meanwhile use up the first, and the page hadn't said so. Now nothing is bought, the page says the new amount, and the box is off again (as M241 says). Nobody can meet it today: renewals are off (M263). Left as it is: lessons booked while the bank's form is already open aren't compared.
+  A package whose first payment went through without HiCoach hearing of it, and that is bought again from the old page, is bought once, with renewing off when that would take something else than the page said (#2216).
+- **S759. Ten things your staff do, read on all sides** (#2219). Every sum was right, added by hand. Two sentences changed. While a report that the coach didn't come waits, no page says that money is charged when the lesson ends. Payouts says "None of the payouts below can be sent yet: each row says why." where it said S$0 for 0 payouts.
 
 ### Seen on 24 Dec, and left for now
 
