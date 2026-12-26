@@ -15,6 +15,12 @@ class AdminSportsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Tennis"
   end
 
+  test "with no sport yet, the page says so in place of an empty table" do
+    Sport.stub(:order, Sport.none) { get "/admin/sports" }
+    assert_select ".admin-empty", "No sports yet. One is listed here once a coach adds it."
+    assert_select ".admin-table", 0
+  end
+
   test "renaming a sport; a name another sport has is refused" do
     paddle = Sport.create!(name: "Paddle")
     patch "/admin/sports/#{paddle.id}", params: { name: "Padel" }

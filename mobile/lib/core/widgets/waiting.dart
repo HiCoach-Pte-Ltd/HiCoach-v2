@@ -34,30 +34,34 @@ class _HcWaitingState extends State<HcWaiting> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CircularProgressIndicator(
-          color: c.emerald700,
-          semanticsLabel: 'Loading',
-        ),
-        if (_long) ...[
-          const SizedBox(height: HiCoachShape.space16),
-          Semantics(
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: HiCoachShape.margin,
-              ),
-              child: Text(
-                'Still trying to reach HiCoach.\nYour signal may be weak.',
-                textAlign: TextAlign.center,
-                style: HiCoachText.bodyText.copyWith(color: c.grey),
+    // Large text on a small phone takes more than the room there is.
+    return SingleChildScrollView(
+      primary: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(
+            color: c.emerald700,
+            semanticsLabel: 'Loading',
+          ),
+          if (_long) ...[
+            const SizedBox(height: HiCoachShape.space16),
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.margin,
+                ),
+                child: Text(
+                  'Still trying to reach HiCoach.\nYour signal may be weak.',
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.bodyText.copyWith(color: c.grey),
+                ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

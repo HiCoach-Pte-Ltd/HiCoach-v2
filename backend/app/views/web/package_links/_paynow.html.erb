@@ -3,7 +3,7 @@
     is open the rest of the box is put away (web.css, .web-paynow-open), so one way to pay is on the page at a time.
     Without JavaScript only the card shows. Locals: page (PackageLinks::Page). The "Renew automatically" box is
     read when the button is pressed; without one on the page (no saved card) it goes as off. %>
-<div class="web-paynow" id="paynow" data-path="<%= page.path %>" data-shown-cents="<%= page.shown_cents %>" data-latest-purchase="<%= page.latest_purchase %>"<%= " data-have-minutes=#{page.have_minutes}" if @asking %> hidden>
+<div class="web-paynow" id="paynow" data-path="<%= page.path %>" data-shown-cents="<%= page.shown_cents %>" data-shown="<%= page.shown %>" data-latest-purchase="<%= page.latest_purchase %>"<%= " data-have-minutes=#{page.have_minutes}" if @asking %> hidden>
   <p class="web-box-lead" id="paynow-step" hidden><%= PackageLinks::Page::PAYNOW_STEP %></p>
   <p class="web-error" id="paynow-error" role="alert" hidden></p>
   <div id="paynow-form" class="web-card-form" hidden></div>
@@ -85,6 +85,7 @@
       busy(true);
       say("");
       hicoachSend(path + "/paynow", { auto_renew: renew && renew.checked ? "1" : "0", shown_cents: root.getAttribute("data-shown-cents"),
+                                      shown: root.getAttribute("data-shown"),
                                       have_minutes: root.getAttribute("data-have-minutes"),
                                       latest_purchase: root.getAttribute("data-latest-purchase") }, sorry, path)
         .then(function (j) {

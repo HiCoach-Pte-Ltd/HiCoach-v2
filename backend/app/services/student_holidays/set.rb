@@ -22,7 +22,8 @@ module StudentHolidays
     # The plan that was applied, for what the page says afterwards.
     attr_reader :plan
 
-    def initialize(user, learners:, starts_on:, ends_on:, now:, coach: nil, waive: false)
+    # shown: Plan#shown as the review gave it; nil from an older app, and then nothing is compared.
+    def initialize(user, learners:, starts_on:, ends_on:, now:, coach: nil, waive: false, shown: nil)
       @user = user
       @learners = learners
       @starts_on = starts_on
@@ -30,6 +31,7 @@ module StudentHolidays
       @now = now
       @coach = coach
       @waive = coach.present? && waive
+      @shown = shown
     end
 
     # The holidays set, one for each learner.
@@ -46,6 +48,7 @@ module StudentHolidays
         @plan = build_plan
         # Again inside the locks: a holiday set meanwhile by the same request sent twice shares these days.
         @plan.validate!
+        Shown.check!(@shown, @plan.shown, Copy.refusal("holiday_does_other"))
         coaches = @plan.coaches
         @plan.resumes
         holidays = @learners.to_h { [ _1.id, new_holiday(_1) ] }

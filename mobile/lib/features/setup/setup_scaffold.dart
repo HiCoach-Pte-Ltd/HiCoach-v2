@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/told.dart';
 import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/waiting.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
@@ -106,7 +107,7 @@ class SetupLoading extends StatelessWidget {
     if (error == null) {
       return Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space40),
-        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+        child: const Center(child: HcWaiting()),
       );
     }
     return Padding(

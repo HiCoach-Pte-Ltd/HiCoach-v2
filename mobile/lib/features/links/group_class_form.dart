@@ -532,7 +532,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
     final c = context.colors;
     final state = _check;
     if (state == null || state.isLoading) {
-      return const LinearProgressIndicator();
+      return const LinearProgressIndicator(semanticsLabel: 'Loading');
     }
     final check = state.value;
     if (state.hasError || check == null) {

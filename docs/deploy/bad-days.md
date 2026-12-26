@@ -331,7 +331,7 @@ a minute book and wait 20 seconds each for Airwallex. At 60 a minute on one serv
 Going back to an earlier time was tried on Claude's machine (24 Dec 2026), **not on Google Cloud**: a real PostgreSQL was put back to an exact second, and phones,
 codes and waiting jobs were looked at on it. Then the week above was put back by 1 hour and by 20 hours, at 38 moments each, with a stand-in for Airwallex that
 remembered everything. In the order above, all 76 ended with each card charged once, nothing left held and no payout sent twice. With step 7 left out,
-13 of the 38 that went back 20 hours ended wrong (`backend/test/slow/set_back.rb`). Not tried: steps 2, 4 and 5 at Google and GitHub, the names of Airwallex's buttons, and whether
+13 of the 38 that went back 20 hours ended wrong (`backend/test/slow/set_back.rb`). Not tried: steps 2, 4 and 5 at Google and GitHub (how to try them once: `not-seen-yet.md`), the names of Airwallex's buttons, and whether
 its list shows a payment within minutes.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.

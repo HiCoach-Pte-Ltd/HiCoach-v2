@@ -10,6 +10,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
 import '../links/link_form_widgets.dart';
@@ -140,8 +141,9 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       return SettingsPage(
         title: 'Group class rates',
         children: [
-          if (sports.isLoading)
-            Center(child: CircularProgressIndicator(color: c.emerald700))
+          // Still loading once it failed: it is tried again by itself.
+          if (sports.isLoading && !sports.hasError)
+            const Center(child: HcWaiting())
           else ...[
             HcTold(
               child: Text(

@@ -64,7 +64,7 @@ module Student
       # The confirm form's inputs, each nil when the page doesn't ask for it, as the website's form shows them.
       def accept
         { api_path: "/api/v1/student/lesson_links/#{@link.display_code}/accept", blocked: blocked,
-          shown_cents: @page.shown_cents, name: (name if @page.needs_name?), birth_year: (birth_year if @page.needs_birth_year?),
+          shown_cents: @page.shown_cents, shown: @page.shown, name: (name if @page.needs_name?), birth_year: (birth_year if @page.needs_birth_year?),
           place: (place if @page.needs_place?) }
       end
 

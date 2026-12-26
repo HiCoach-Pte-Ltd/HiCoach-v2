@@ -94,14 +94,6 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
 
   MyHolidaysController get _holidays => ref.read(myHolidaysProvider.notifier);
 
-  /// Asks first with [review]; true when the person pressed its button.
-  Future<bool> _confirmed(MyHolidayReview review) async =>
-      await showLessonSheet<bool>(
-        context,
-        (_) => HolidayReviewSheet(review: review),
-      ) ??
-      false;
-
   /// Reads a review, asks with it, and does it. A refusal at any step is
   /// said at [at] (or by the form's field for the form).
   Future<void> _run({
@@ -118,18 +110,18 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
     final messenger = ScaffoldMessenger.of(context);
     var confirmed = false;
     try {
-      final asked = await review();
-      if (!stillOpen(this)) return;
-      // One sent before was confirmed then.
-      if (!identical(asked, _lost) && !await _confirmed(asked)) return;
-      if (!mounted) return;
-      confirmed = true;
-      if (at == null) _lost = asked;
-      final notice = await keepUntilDone(
-        context,
-        myHolidaysProvider,
-        () => send(asked),
+      final notice = await _askAndSend(
+        this,
+        review,
+        send,
+        // One sent before was confirmed then.
+        confirmedBefore: (asked) => identical(asked, _lost),
+        onSend: (asked) {
+          confirmed = true;
+          if (at == null) _lost = asked;
+        },
       );
+      if (notice == null) return;
       if (at == null) _lost = null;
       sayNotice(messenger, notice);
       if (mounted) done?.call();
@@ -504,19 +496,13 @@ class _StudentHolidayChangeScreenState
     final messenger = ScaffoldMessenger.of(context);
     var confirmed = false;
     try {
-      final review = await holidays.changePreview(holiday.id, from, to);
-      if (!mounted || !stillOpen(this)) return;
-      final sure = await showLessonSheet<bool>(
-        context,
-        (_) => HolidayReviewSheet(review: review),
+      final notice = await _askAndSend(
+        this,
+        () => holidays.changePreview(holiday.id, from, to),
+        (review) => holidays.change(holiday.id, review),
+        onSend: (_) => confirmed = true,
       );
-      if (sure != true || !mounted) return;
-      confirmed = true;
-      final notice = await keepUntilDone(
-        context,
-        myHolidaysProvider,
-        () => holidays.change(holiday.id, review),
-      );
+      if (notice == null) return;
       sayNotice(messenger, notice);
       if (!mounted || !stillOpen(this)) return;
       leaveSaved(context, Routes.studentHolidays);
@@ -607,14 +593,54 @@ class _StudentHolidayChangeScreenState
   }
 }
 
+/// Reads a review, asks with it and sends it: the server's notice, or null when
+/// the person went back. When it would do something else by now, nothing is
+/// done, and the same is asked again with what it does now.
+Future<String?> _askAndSend(
+  State state,
+  Future<MyHolidayReview> Function() review,
+  Future<String> Function(MyHolidayReview review) send, {
+  required void Function(MyHolidayReview review) onSend,
+  bool Function(MyHolidayReview review)? confirmedBefore,
+}) async {
+  final context = state.context;
+  String? changed;
+  while (true) {
+    final asked = await review();
+    if (!context.mounted || !stillOpen(state)) return null;
+    if (confirmedBefore?.call(asked) != true) {
+      final sure = await showLessonSheet<bool>(
+        context,
+        (_) => HolidayReviewSheet(review: asked, changed: changed),
+      );
+      if (sure != true) return null;
+    }
+    if (!context.mounted) return null;
+    onSend(asked);
+    try {
+      return await keepUntilDone(
+        context,
+        myHolidaysProvider,
+        () => send(asked),
+      );
+    } on ApiError catch (e) {
+      if (e.code != shownChanged || !stillOpen(state)) rethrow;
+      changed = e.message;
+    }
+  }
+}
+
 /// The server's review, asked before a holiday is set, changed or removed:
 /// its title and who is away (or the dates before and after), the warning,
 /// each lesson and what happens to it, what starts again, who is told, then
 /// the server's button and its way back. Pops true for the button.
 class HolidayReviewSheet extends ConsumerWidget {
-  const HolidayReviewSheet({super.key, required this.review});
+  const HolidayReviewSheet({super.key, required this.review, this.changed});
 
   final MyHolidayReview review;
+
+  /// Why it is asked again: it would do something else than the last one said.
+  final String? changed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -635,6 +661,10 @@ class HolidayReviewSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SheetGrabber(),
+            if (changed case final changed?) ...[
+              StudentRefusal(changed),
+              const SizedBox(height: HiCoachShape.space12),
+            ],
             Semantics(
               header: true,
               child: Text(

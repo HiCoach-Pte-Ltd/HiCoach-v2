@@ -20,11 +20,11 @@ module Api
           render_error e.http_status, e.code, e.message
         end
 
-        # POST /api/v1/coach/holidays {starts_on, ends_on}
+        # POST /api/v1/coach/holidays {starts_on, ends_on, shown}: shown is the preview's
         def create
           asked = dates.merge(now: Time.current)
           set = nil
-          answer = once(done: -> { set = sent_again.holiday(**asked) }) { ::Holidays::Set.new(coach_profile, **asked).call }
+          answer = once(done: -> { set = sent_again.holiday(**asked) }) { ::Holidays::Set.new(coach_profile, **asked, shown: text_param(:shown)).call }
           render json: answer || set, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
@@ -44,7 +44,7 @@ module Api
         def update
           return unless (holiday = find_holiday)
 
-          render json: ::Holidays::Change.new(holiday, **dates, now: Time.current, seen: seen_dates).call
+          render json: ::Holidays::Change.new(holiday, **dates, now: Time.current, seen: seen_dates, shown: text_param(:shown)).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
@@ -53,7 +53,7 @@ module Api
         def destroy
           return unless (holiday = find_holiday)
 
-          render json: ::Holidays::Change.new(holiday, now: Time.current, seen: seen_dates).call
+          render json: ::Holidays::Change.new(holiday, now: Time.current, seen: seen_dates, shown: text_param(:shown)).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
