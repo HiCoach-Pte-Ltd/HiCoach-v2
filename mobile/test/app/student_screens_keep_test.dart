@@ -401,6 +401,67 @@ void main() {
       expect(_path(app), startsWith('/my/lessons'));
     });
 
+    _testPhone('a promo code typed and Back at once: a time taken '
+        'meanwhile is still said on the times', (t) async {
+      final server = _Server();
+      await times(t, server);
+      await _tapText(t, '7:00 am');
+      await _tapText(t, 'Next');
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      await typeIn(t, 'Promo code', 'SUMMER10');
+      await t.tap(find.byTooltip('Back'));
+      await settle(t);
+      server.answers['GET $_booking'] = _times(free: {'17:00'});
+      await awayAndBack(t);
+      expect(find.text('$gone Pick another time.'), findsOneWidget);
+    });
+
+    _testPhone('pulled down, a time picked and taken meanwhile is no '
+        'longer picked', (t) async {
+      final server = _Server();
+      final app = await times(t, server);
+      await _tapText(t, '7:00 am');
+      server.answers['GET $_booking'] = _times(free: {'17:00'});
+      final read = _count(app, 'GET', _booking);
+      await t.fling(find.text('Any time'), const Offset(0, 900), 1500);
+      await settle(t);
+      expect(_count(app, 'GET', _booking), read + 1);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsNothing);
+    });
+
+    _testPhone('a lesson the coach sent: another place picked for it '
+        'by someone else is the place shown', (t) async {
+      Map<String, dynamic> asking(String? place) {
+        final page = _example('lesson_link');
+        return {
+          ...page,
+          'accept': {
+            ...page['accept'] as Map<String, dynamic>,
+            'place': {
+              'label': 'Where would you like the lesson?',
+              'search': true,
+              'hint': null,
+              'picked': place == null ? null : {'name': place, 'address': null},
+              'type_hint': 'For example, Condo court',
+              'detail_label': 'Court or meeting point (optional)',
+              'detail_max_length': 60,
+              'place_path': '$_link/place',
+            },
+          },
+        };
+      }
+
+      final server = _Server()
+        ..answers['GET $_link'] = asking('Kallang Tennis Centre');
+      final app = await _open(t, _app(server), Routes.studentLink(_code));
+      server.answers['GET $_link'] = asking('Bishan Courts');
+      server.answers['POST $_link/accept'] = () => errorReply(500, 'x');
+      await awayAndBack(t);
+      await _tapText(t, 'Accept');
+      final sent = app.requestsTo('POST', '$_link/accept').single.data as Map;
+      expect(find.text(sent['shown_place'] as String), findsOneWidget);
+    });
+
     _testPhone('a booking on its way is sent once', (t) async {
       final server = _Server();
       final app = await details(t, server);
