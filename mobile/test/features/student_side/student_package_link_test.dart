@@ -285,6 +285,7 @@ void main() {
         'auto_renew': true,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.words(_notice), findsOneWidget);
@@ -311,6 +312,7 @@ void main() {
         'auto_renew': false,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -443,6 +445,7 @@ void main() {
         'auto_renew': true,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.text(message), findsOneWidget);
@@ -454,6 +457,7 @@ void main() {
         'auto_renew': true,
         'shown_cents': 150000,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -738,6 +742,7 @@ void main() {
         'auto_renew': true,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -776,6 +781,7 @@ void main() {
         'promo_code': 'SUMMER',
         'shown_cents': 91500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
@@ -803,6 +809,7 @@ void main() {
         'auto_renew': true,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -842,6 +849,7 @@ void main() {
         'promo_code': 'FREE',
         'shown_cents': 0,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
@@ -1175,6 +1183,7 @@ void main() {
         'auto_renew': false,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'have_minutes': 420,
         'latest_purchase': '00000000-0000-4000-8000-000000000071',
       });
@@ -1351,6 +1360,7 @@ void main() {
         'auto_renew': false,
         'shown_cents': 95500,
         'shown': '52',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(form.sessions.single.kind, 'payment');

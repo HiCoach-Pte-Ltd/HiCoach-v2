@@ -30,7 +30,8 @@ module GroupClasses
         there = self.class.in_ids(@class) + WaitingList.waits(@class).pluck(:learner_id)
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
-        check_shown("class_wait_changed")
+        check_shown("class_wait_changed", :shown)
+        check_shown_card if card_pays?
 
         fresh.each { GroupClassWait.create!(group_class: @class, learner: _1, payer: @user, way: @way) }
       end
@@ -45,6 +46,7 @@ module GroupClasses
 
     private
 
-    def check_card = (refuse("card_needed", "class_wait_card_needed") if @way == "automatic")
+    def check_card = (refuse("card_needed", "class_wait_card_needed") if card_pays?)
+    def card_pays? = @way == "automatic"
   end
 end

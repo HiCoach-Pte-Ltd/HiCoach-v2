@@ -1144,8 +1144,18 @@ void main() {
 
       testPhone('the sheet says so and shows it as it is now, with the same '
           'people ticked, and one more press joins', (t) async {
-        final app = await press(t, dearer(step({'shown': 'now'})));
+        final app = await press(
+          t,
+          dearer(
+            step({
+              'shown': 'now',
+              'shown_card': 'Mastercard ending 1111',
+              'lines': ['Paying with Mastercard ending 1111.'],
+            }),
+          ),
+        );
         for (final text in [
+          'Paying with Mastercard ending 1111.',
           changed,
           'Bishan Sports Hall',
           '2 students: S\$90 each',
@@ -1156,6 +1166,10 @@ void main() {
         await _tap(t, send);
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('Your places are booked'), findsOneWidget);
+        expect(
+          app.requestsTo('POST', joinPath).last.data,
+          containsPair('shown_card', 'Mastercard ending 1111'),
+        );
         expect(
           [
             for (final r in app.requestsTo('POST', joinPath))

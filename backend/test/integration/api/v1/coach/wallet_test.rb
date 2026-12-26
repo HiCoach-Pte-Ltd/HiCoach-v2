@@ -266,6 +266,20 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil line.("2026-12-15 12:00")
   end
 
+  test "a coach who taught a lesson paid for in the old app reads why it isn't in the wallet, for 30 days" do
+    line = ->(at) { wallet_at(at)["moved_credit_line"] }
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), paid_in_old_app: true)
+    moved = V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: t("2026-12-14 02:00"))
+    assert_nil line.("2026-12-14 08:45"), "not taught yet"
+
+    lesson.update_columns(status: "completed")
+    assert_equal "A lesson paid for in the old app adds nothing to your wallet.", line.("2026-12-15 12:00")
+    assert_nil line.("2027-01-15 12:00")
+
+    moved.update!(created_at: t("2026-12-16 02:00"))
+    assert_nil line.("2026-12-16 12:00"), "taught in the old app"
+  end
+
   test "a coach from the old app reads for 30 days that what they earned there isn't counted here" do
     line = ->(at) { wallet_at(at)["moved_credit_line"] }
     coach = users(:daniel).coach_profile

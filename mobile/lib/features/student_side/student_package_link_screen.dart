@@ -637,6 +637,7 @@ class _StudentPackageLinkScreenState
                           : () => _buy(apiPath, autoRenew, (
                               cents: buy.shownCents,
                               credit: buy.shown,
+                              card: buy.shownCard,
                             ), buy.had),
                       child: _sending
                           ? StudentSending(label: buy.button)
