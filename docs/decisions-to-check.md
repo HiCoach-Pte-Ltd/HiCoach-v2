@@ -41,7 +41,7 @@ A yes doesn't skip the checks. Each change goes in only after a second reading, 
 
 **Answered on 26 Dec 2026.** Joshua wrote "Put all three in". Each is in as recommended: D119 (#2057), D120 (#2058) and D121 (#2059).
 The same day he said "yes" to putting in the repair that warns students in time about their card (S727, #2139). It is in. The four were tried together on the newest HiCoach before they went in, and fitted (S765).
-And to D132 he wrote "Yes, check ID first": a coach's first payout waits until staff have checked their ID. It is being built (S777), and isn't in yet.
+And to D132 he wrote "Yes, check ID first": a coach's first payout waits until staff have checked their ID. It is being built (S777), and isn't in yet. How they check it is open again: he wants a way without a video call.
 
 **In already:** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
 (#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
@@ -1189,7 +1189,7 @@ Still open, and on the page where you tap:
   Recommended: as today. Daniel shouldn't have to teach a lesson that may not be paid. Other way: it always goes ahead, he isn't asked, and the S$80 is taken when it ends, or owed if the card says no. It is rare, and only in those two days. No change before your answer.
   In already, words only (S773, #2284): Sarah read "Daniel can call the lesson off" and "It goes ahead" on one page. Now she reads only the first, which is what happens today.
 - **D132. The ID check and a coach's first payout.** Today your staff look at a coach's ID only for the Verified Coach mark (Q83), and approve a first payout like any other. Airwallex looks at how payouts are checked.
-  Recommended: the first payout waits for the same short video call. **Payouts** says that it waits, and the coach reads what to do. Nobody sends or stores a picture of an ID. It would hold for coaches from the old app too, so the calls would start in the weeks before the night. Other way: as today. **Answered on 26 Dec 2026: "Yes, check ID first".** Being built (S777).
+  Recommended: the first payout waits for the same short video call. **Payouts** says that it waits, and the coach reads what to do. Nobody sends or stores a picture of an ID. It would hold for coaches from the old app too, so the calls would start in the weeks before the night. Other way: as today. **Answered on 26 Dec 2026: "Yes, check ID first".** Being built (S777). How is open again: Joshua finds the video call too complicated and wants a way without one.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
