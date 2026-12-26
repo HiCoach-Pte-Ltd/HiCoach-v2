@@ -67,7 +67,7 @@ class FeesTest < ActiveSupport::TestCase
   end
 
   test "the price to charge to receive an amount is the next whole dollar that brings at least that much" do
-    { 8_000 => 8_500, 5_000 => 5_300, 10_000 => 10_500, 104 => 300, 7_612 => 8_000 }.each do |wanted, price|
+    { 8_000 => 8_500, 5_000 => 5_300, 10_000 => 10_500, 104 => 300, 7_612 => 8_000, 9_540 => 10_000, 9_541 => 10_100 }.each do |wanted, price|
       assert_equal price, fee.price_to_receive_cents(wanted), "to receive #{wanted}"
       assert_operator fee.coach_receives_cents(price), :>=, wanted
       assert_operator fee.coach_receives_cents(price - 100), :<, wanted
