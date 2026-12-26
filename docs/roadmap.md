@@ -98,7 +98,7 @@ Tests cover each of these. Nobody has seen them work outside a test, a stand-in 
 
 The steps are under "The tries on a test build" below.
 
-**With Airwallex's test system:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
+**With Airwallex's test system** (what to try there, one by one: `docs/deploy/airwallex-tries.md`)**:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
 PayNow, have worked. So did holding S$60 for a class place on a saved Google Pay test card, except that joining for two
 people at once was refused twice and worked a few minutes later (below). Not tried: the charge when a lesson ends, a
 package bought by card, a second card on a payment whose first card was declined (#1887), a refund and its fee, a payout, a dispute, a new fee, a hold the bank has dropped, and
@@ -269,6 +269,7 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 
 - A small suggestion: a setting on GitHub that lets a change in only once its checks are green. The check called "Tests" can't simply be required, because
   a change to the docs alone never starts it. Joshua hasn't been asked yet.
+- "Show more" for the classes in Find a coach. Its first page shows every open class. From about 50 open classes it shows the first ones and a "Show more".
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
 - Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
@@ -558,6 +559,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   162. M271 (money): a student gave up credit by closing, and staff remove the coach later: does the money for those hours go back too? Recommended: yes, as today. Nothing to build.
   163. M272 (money): a code for "the first lesson only" on a weekly lesson whose first lesson credit pays in full: refused, so the student keeps it? Recommended: yes. Not built.
   164. M273 (money): may staff accept a bank's question about a package and give part back at Airwallex? Recommended: no, always answer the bank. Not built.
+  165. M274 (money): a coach says after the move that the old app still owes them. Recommended: Joshua looks in Stripe and pays by bank transfer. Nothing to build.
+  166. P61: is the company registered for GST, and what do staff say when somebody asks for a tax invoice? No recommendation: only Joshua knows.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

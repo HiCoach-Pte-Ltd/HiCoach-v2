@@ -6,11 +6,13 @@ the real Airwallex do. Tick each point on Airwallex's **test site** (the sandbox
 - **Written** on 26 Dec 2026 from Airwallex's pages and our code. The script was tried against a stand-in only, so a button or a word may differ.
 - **The script stops at the first surprise**, asks nothing but the test site, and shows no key and no card number.
 
-## Joshua's part, as short as it gets (about 45 minutes, 10 of them waiting; nobody has timed it)
+## Joshua's part, as short as it gets (about 35 minutes, 10 of them waiting; nobody has timed it)
 
 **Why you:** steps 1 and 4 need your sign-in at Google, or that of somebody you let into the Google Cloud project `hicoach-app`.
 
-1. - [ ] **Airwallex's messages** (once). [staging.md](staging.md), step 9: it tells the sandbox where to send them.
+1. - [ ] **Airwallex's messages: only look** (2 minutes). They were set up already: the test site's release of 26 Dec 2026 ran with them on. In the sandbox open **Developer → Webhooks** and the subscription whose
+   address ends in `/webhooks/airwallex`. Under **PaymentDispute** and under **Transfer** every event must be ticked. One isn't? Tick it and save: the secret key stays as it is.
+   No such subscription there? Then do [staging.md](staging.md), step 9.
 2. - [ ] **One more box on the test key** (once). In the sandbox: **Settings → Developer → API keys**, the three dots beside the test key, **Edit API key**. Under **Simulations** tick **Simulations**, Write.
    It lets the script make a dispute, or a payout that fails. **Never tick it on the real key.**
 3. - [ ] **A test card** (once). [joshua-steps.md](joshua-steps.md), C2, step 1.
@@ -19,6 +21,9 @@ the real Airwallex do. Tick each point on Airwallex's **test site** (the sandbox
    ```sh
    curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/staging/airwallex-tries.sh -o airwallex-tries.sh && bash airwallex-tries.sh
    ```
+
+   **It says 404?** Then the repository is private by now. Open `deploy/staging/airwallex-tries.sh` on GitHub, press **Download raw file**, then in Cloud Shell the three dots → **Upload**, and
+   paste `bash airwallex-tries.sh`.
 
    It does points 1, 2, 4, 5 and 7 by itself. Then, for point 3, it says **YOUR TURN** twice: accept an enquiry in the sandbox, and later refund a payment there. It gives you the number to look for each time.
 5. - [ ] **One answer back.** Copy everything it printed and send it to Claude, whatever the last line says.

@@ -181,6 +181,60 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "the credit lasts shorter by now: the PayNow button and the bank's step take nothing, and each goes on when pressed again" do
+    changed = "How long the credit lasts has changed, so nothing is bought yet. Check it and press again."
+    lisa_with_a_card
+    with_paynow do |fake|
+      open_page(package_page)
+      @package.update!(expiry_weeks: 4)
+      next_page { find("#paynow-start").click }
+      assert_text changed
+      assert_text "9 Jan 2027"
+      assert_no_selector "#bank-form"
+
+      fake.needs_action = true
+      next_page { find("#buy-pay").click }
+      fake.needs_action = false
+      @package.update!(expiry_weeks: 8)
+      next_page { find("#pay-start").click }
+      assert_text changed
+      assert_empty PackagePurchase.where(payer: lisa, status: %w[starting paid])
+      find("#pay-start").click
+      assert_selector "#bank-form"
+      assert_equal 8, PackagePurchase.find_by!(payer: lisa, status: "starting").expiry_weeks
+    end
+  end
+
+  test "a place picked on the booking page: a distance charge that is now also charged with no trip is said before anything is booked" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home, surcharge_when_no_trip: false)
+    lisa_with_a_card
+    with_places do
+      with_trips do
+        open_page(BOOKING)
+        find("[data-day='day-2026-12-13']").click
+        find("label:has(#{PICKED.first})").click
+        find("details:has(#book-place) > summary").click
+        pick = lambda do |says|
+          find("#book-place").set("")
+          find("#book-place").set("kallang tennis")
+          find(".web-place-option", text: "Kallang Tennis Centre").send_keys(:enter)
+          assert_text says
+        end
+        pick.("It isn't charged if the lesson is cancelled.")
+        daniel.update!(surcharge_when_no_trip: true)
+        next_page { find("[data-book-form] [type=submit]").click }
+        assert_text "Pick the place again to see it, then ask."
+        assert_not Lesson.exists?(payer: lisa, created_via: "student_booking")
+
+        find("details:has(#book-place) > summary").click if has_no_selector?("#book-place", wait: 0)
+        pick.("It is still charged if you cancel late")
+        next_page { find("[data-book-form] [type=submit]").click }
+        assert Lesson.find_by!(payer: lisa, created_via: "student_booking").surcharge_when_no_trip
+      end
+    end
+  end
+
   test "a new card: what the bank refuses is said and the same form takes another, and a card saved is asked for once" do
     signed_in(lisa)
     with_payments do |fake|
@@ -362,6 +416,27 @@ class WebPageScriptsTest < BrowserTest
       next_page { press_place("#google-sign-in") }
       assert_link "Account"
       assert_current_path BOOKING
+    end
+  end
+
+  test "while Google's sign-in waits the box is dimmed and sends nothing more, and no answer is said after a while" do
+    with_google do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      page.execute_script("var usual = AbortSignal.timeout; AbortSignal.timeout = function () { return usual.call(AbortSignal, 1500); };")
+      between.hold = "POST /auth/google"
+      press_place("#google-sign-in")
+      assert_selector ".web-sign-in[aria-busy]"
+      assert_equal "One moment", find("#web-sending", visible: :all).text(:all)
+      page.execute_script("hicoachGoogle({ credential: 'x' })")
+      assert_selector "#sign-in-error", text: "No answer yet. Check your connection, then try again."
+      assert_no_selector ".web-sign-in[aria-busy]"
+      assert_equal 1, times_sent("POST /auth/google")
+
+      between.hold = nil
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Enter its password once"
+      assert_no_selector ".web-sign-in[aria-busy]"
     end
   end
 

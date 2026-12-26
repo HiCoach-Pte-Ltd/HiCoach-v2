@@ -8,6 +8,7 @@ import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -79,19 +80,30 @@ class _SkipWeekSheet extends StatefulWidget {
 }
 
 class _SkipWeekSheetState extends State<_SkipWeekSheet> {
-  /// The ticked weeks, in the order the API offers them.
-  final _chosen = <SkipChoice>{};
+  /// The weeks offered: read again when one had changed.
+  late List<SkipChoice> _weeks = widget.weeks;
+
+  /// The usual dates of the ticked weeks.
+  final _chosen = <DateTime>{};
+
+  /// Why the last press did nothing: one of the weeks had changed.
+  String? _changed;
+
+  List<SkipChoice> get _ticked => [
+    for (final d in _weeks)
+      if (_chosen.contains(d.date)) d,
+  ];
 
   /// The call is on its way: the button is off until it lands.
   bool _sending = false;
 
   Future<void> _skip() async {
     if (_chosen.isEmpty || _sending) return;
-    final dates = [
-      for (final d in widget.weeks)
-        if (_chosen.contains(d)) isoDate(d.date),
-    ];
-    setState(() => _sending = true);
+    final weeks = _ticked;
+    setState(() {
+      _sending = true;
+      _changed = null;
+    });
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
     try {
@@ -99,7 +111,11 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
           .read(apiClientProvider)
           .post(
             '/api/v1/coach/series/${widget.seriesId}/skipped_weeks',
-            body: {'dates': dates},
+            body: {
+              'dates': [for (final d in weeks) isoDate(d.date)],
+              if (weeks.every((d) => d.shown != null))
+                'shown': [for (final d in weeks) d.shown],
+            },
           );
       final done = SkippedWeek.fromJson(json);
       // A created lesson of that week is cancelled: the schedule and Home
@@ -115,10 +131,42 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       if (mounted) closeLessonSheet(context, true);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      if (e.code == shownChanged) {
+        return _readAgain(messenger, container, e.message);
+      }
       _failed(messenger, e.message);
     } on FormatException {
       _failed(messenger, unreadableAnswer);
     }
+  }
+
+  /// The weeks as they are now, the same ones ticked, with why nothing was
+  /// skipped. When they can't be read, or none is left, the sheet closes.
+  Future<void> _readAgain(
+    ScaffoldMessengerState messenger,
+    ProviderContainer container,
+    String message,
+  ) async {
+    final lesson = lessonDetailsProvider(widget.lessonId);
+    container.invalidate(lesson);
+    var weeks = const <SkipChoice>[];
+    try {
+      weeks =
+          (await container.read(lesson.future)).series?.skipChoices ?? weeks;
+    } on Object {
+      // Said below: the lesson's page has its own "Try again".
+    }
+    if (!mounted || weeks.isEmpty) {
+      _failed(messenger, message);
+      if (mounted) closeLessonSheet<bool>(context);
+      return;
+    }
+    setState(() {
+      _sending = false;
+      _changed = message;
+      _weeks = weeks;
+      _chosen.retainAll([for (final d in weeks) d.date]);
+    });
   }
 
   void _failed(ScaffoldMessengerState messenger, String message) {
@@ -131,10 +179,11 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final count = _chosen.length;
+    final ticked = _ticked;
+    final count = ticked.length;
     final button = switch (count) {
       0 => 'Pick the weeks',
-      1 => 'Skip ${_chosen.single.label}',
+      1 => 'Skip ${ticked.single.label}',
       _ => 'Skip $count weeks',
     };
     return LessonSheetBody(
@@ -155,25 +204,26 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
         HcRadioList(
           label: 'Weeks to skip',
           children: [
-            for (final d in widget.weeks)
+            for (final d in _weeks)
               HcRadioRow(
                 label: d.label,
                 multiple: true,
-                selected: _chosen.contains(d),
+                selected: _chosen.contains(d.date),
                 onTap: _sending
                     ? null
                     : () => setState(
-                        () => _chosen.contains(d)
-                            ? _chosen.remove(d)
-                            : _chosen.add(d),
+                        () => _chosen.contains(d.date)
+                            ? _chosen.remove(d.date)
+                            : _chosen.add(d.date),
                       ),
               ),
           ],
         ),
       ],
       foot: [
-        for (final d in widget.weeks)
-          if (d.penaltyLine case final line? when _chosen.contains(d))
+        if (_changed case final changed?) HcRefusal(changed),
+        for (final d in ticked)
+          if (d.penaltyLine case final line?)
             Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
         FilledButton(
           onPressed: count == 0 || _sending ? null : _skip,

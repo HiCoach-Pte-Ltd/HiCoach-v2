@@ -33,7 +33,7 @@ module Coach
     def as_json(*)
       { learner_id: learner.id, learner_name: learner.name, starts_on: starts_on, ends_on: ends_on, title: title, intro: intro,
         warning: warning, lines: lines.map(&:to_h), nothing_line: nothing_line, resume_lines: resume_lines, waive: waive,
-        told_line: told_line, button: button }
+        told_line: told_line, button: button, shown: shown }
     end
 
     def charged_payers = @plan.items.select { _1.lesson && _1.decision.charged }.map(&:payer)

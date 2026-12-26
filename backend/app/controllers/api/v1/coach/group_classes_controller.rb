@@ -87,13 +87,14 @@ module Api
         # POST /api/v1/coach/group_classes/:id/cancel {scope, reason, detail}: scope "this_class" (the
         # default), or "all_later" for a weekly class: this class and every later one. reason is one
         # the class's cancel_choices offer for that scope ("weather" or "other"; none for a class
-        # nobody is in), and detail, optional, one of that reason's details. Answers the class as it
-        # is now, who was told, and the sentence that says so, with any penalty point.
+        # nobody is in), and detail, optional, one of that reason's details. shown is the one that reason
+        # came with. Answers the class as it is now, who was told, and the sentence that says so, with
+        # any penalty point.
         def cancel
           asked = { scope: params[:scope], reason: text_param(:reason), detail: text_param(:detail), note: text_param(:note) }
           cancelled = nil
           result = once(done: -> { cancelled = sent_again.class_cancelled(group_class, **asked) }) do
-            ::GroupClasses::Cancel.new(coach_profile, group_class, **asked, now: Time.current).call
+            ::GroupClasses::Cancel.new(coach_profile, group_class, **asked, shown: text_param(:shown), now: Time.current).call
           end || cancelled
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }

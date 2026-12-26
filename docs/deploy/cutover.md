@@ -154,6 +154,8 @@ and `v1:check` fails while v1 still owes a refund.
 4. **Credit lessons whose wallet has expired or has no expiry date**: a person decides with the
    student.
 5. **Transfers still pending for coaches with no Stripe account.**
+   **And for every coach:** whoever runs the old app looks in Stripe whether the coaches' payouts really reach their banks. The announcement tells them that
+   lessons before the move "are paid out the way they are now". Do this before the announcement goes out.
 6. **Weekly lessons the import sets aside** (the report's reasons `next_time_in_the_past`,
    `crosses_8am_singapore`, `slots_not_back_to_back`, `slots_not_readable`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.

@@ -30,14 +30,14 @@ module Api
         end
 
         # POST /api/v1/student/lesson_links/:code/accept {learner_name, birth_year, location_name, location_detail,
-        # shown_cents}: the last is the screen's accept.shown_cents, sent back as it came.
+        # shown_cents, shown}: the last two are the screen's accept.shown_cents and accept.shown, sent back as they came.
         # Sent again by the one it booked for (a double tap, or an answer lost), it answers as the first time did;
         # nothing more is held and the coach isn't told again. A link whose time was taken says that again too.
         def accept
           result = ::LessonLinks::Confirm.new(@link, current_user, now: Time.current, learner_name: text_param(:learner_name),
                                               birth_year: params[:birth_year], location_name: text_param(:location_name),
                                               location_detail: text_param(:location_detail), shown_cents: params[:shown_cents],
-                                              shown_place: params[:shown_place]).call
+                                              shown_place: params[:shown_place], shown: text_param(:shown)).call
           current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ]) if result.status == :confirmed
           answered
         rescue ::Requests::Refused => e
