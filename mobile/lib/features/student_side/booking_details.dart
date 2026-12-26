@@ -30,13 +30,13 @@ enum BookingAt { times, custom, place, child, send, promo }
 /// request sent again after a dropped connection is the same request.
 class BookingForm {
   BookingForm({required VoidCallback onPlaceChanged}) {
-    // Other words typed over a picked place leave it only typed: its
-    // ticket and charge go, and the money line is read again.
-    place.addListener(() {
-      if (picked != null && place.placeId != picked!.ticket) {
-        picked = null;
-        onPlaceChanged();
-      }
+    // A place picked, and other words typed over it: the money line is read
+    // again. Typing is heard on the box's own text.
+    var last = picked;
+    Listenable.merge([place, place.text]).addListener(() {
+      if (picked == last) return;
+      last = picked;
+      onPlaceChanged();
     });
   }
 
@@ -58,8 +58,11 @@ class BookingForm {
   bool repeat = false;
   final place = PlaceFieldController();
 
-  /// The place picked from the suggestions, with its charge.
-  PickedPlace? picked;
+  /// The place picked from the suggestions, with its charge, for as long as
+  /// its words stand in the box: other words are only typed, and send neither.
+  PickedPlace? get picked => place.placeId == _picked?.ticket ? _picked : null;
+  set picked(PickedPlace? place) => _picked = place;
+  PickedPlace? _picked;
   String court = '';
   final title = TextEditingController();
   final note = TextEditingController();

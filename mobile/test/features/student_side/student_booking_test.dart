@@ -1285,6 +1285,42 @@ void main() {
       expect(body['place_shown'], 'dropped');
     });
 
+    testPhone('other words typed over the picked place: it goes with its '
+        'charge, and comes back with its own words', (t) async {
+      const charge = 'Daniel adds S\$20 for the trip to this place.';
+      final app = await _book(t, _app());
+      Map<String, dynamic> asked() =>
+          _requests(app, 'GET', '$_booking/details').last.queryParameters;
+      await _toDetails(t);
+      await _tapText(t, 'Place');
+      await typeIn(t, 'Where?', 'kall');
+      await pause(t);
+      final before = _requests(app, 'GET', '$_booking/details').length;
+      await _tapText(t, 'Kallang Tennis Centre');
+      expect(_requests(app, 'GET', '$_booking/details'), hasLength(before + 1));
+      final ticket = asked()['place_ticket'];
+      expect(ticket, isNotNull);
+
+      await typeIn(t, 'Where?', 'My condo');
+      await t.pumpAndSettle();
+      expect(find.text(charge), findsNothing);
+      expect(asked(), isNot(contains('place_ticket')));
+      expect(asked(), isNot(contains('place_charge_cents')));
+
+      await typeIn(t, 'Where?', 'Kallang Tennis Centre');
+      await t.pumpAndSettle();
+      expect(find.text(charge), findsOneWidget);
+      expect(asked()['place_ticket'], ticket);
+
+      await typeIn(t, 'Where?', 'My condo');
+      await t.pumpAndSettle();
+      await _ask(t);
+      final body = _lastBody(app);
+      expect(body['location_name'], 'My condo');
+      expect(body, isNot(contains('place_ticket')));
+      expect(body, isNot(contains('place_charge_cents')));
+    });
+
     testPhone('Back goes to the times with the starts still picked', (t) async {
       await _book(t, _app());
       await _toDetails(t);
