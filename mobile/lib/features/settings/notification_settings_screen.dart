@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/push/push_devices.dart';
 import '../../core/widgets/left_early.dart';
@@ -51,8 +52,8 @@ final notificationSettingsProvider =
       retry: (_, _) => null,
     );
 
-class NotificationSettingsController
-    extends AsyncNotifier<NotificationSettings> {
+class NotificationSettingsController extends AsyncNotifier<NotificationSettings>
+    with ShowsAnswer<NotificationSettings> {
   @override
   Future<NotificationSettings> build() async => NotificationSettings.fromJson(
     await ref.watch(apiClientProvider).get('/api/v1/me/notifications'),
@@ -70,7 +71,7 @@ class NotificationSettingsController
         .read(apiClientProvider)
         .patch('/api/v1/me/notifications', body: {name: on});
     final saved = NotificationSettings.fromJson(json);
-    if (ref.mounted) state = AsyncData(saved);
+    if (ref.mounted) showAnswer(saved);
   }
 }
 

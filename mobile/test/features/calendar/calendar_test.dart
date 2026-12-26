@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart'
         ValueKey;
 
 import '../../support/fake_api.dart';
+import '../../support/older_read.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_answer.dart';
 
@@ -139,6 +140,52 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
 }
 
 void main() {
+  for (final (what, press, after) in [
+    (
+      'a calendar unticked while the page is read again stays unticked',
+      (WidgetTester t) => t.tap(find.byKey(const ValueKey('calendar-$_main'))),
+      () {
+        final json = _calendar();
+        for (final c in json['calendars'] as List) {
+          (c as Map)['blocks'] = false;
+        }
+        return json;
+      },
+    ),
+    (
+      'disconnected while the page is read again, it stays so',
+      (WidgetTester t) async {
+        await t.tap(find.text('Disconnect'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Disconnect').last);
+      },
+      () => _calendar(connected: false),
+    ),
+  ]) {
+    testPhone(what, (t) async {
+      final app = _app(_calendar(), after: after());
+      await _open(t, app);
+      await olderReadLands(
+        t,
+        app,
+        path: '/api/v1/coach/calendar',
+        after: after(),
+        press: () => press(t),
+        shows: () {
+          if (after()['connected'] == false) {
+            expect(find.text('Disconnect'), findsNothing);
+          } else {
+            final box = find.descendant(
+              of: find.byKey(const ValueKey('calendar-$_main')),
+              matching: find.byType(Checkbox),
+            );
+            expect(t.widget<Checkbox>(box).value, isFalse);
+          }
+        },
+      );
+    });
+  }
+
   testPhone('Settings has a Google Calendar row that opens the screen', (
     t,
   ) async {

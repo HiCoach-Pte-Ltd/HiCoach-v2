@@ -21,7 +21,7 @@ import 'students_screen_test.dart'
     show homeJson, loadAppFonts, overviewJson, path, testPhone;
 
 const _chloe = '5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d02';
-const _page = '/api/v1/coach/students/$_chloe';
+const chloePage = '/api/v1/coach/students/$_chloe';
 
 Map<String, dynamic> pageJson() =>
     deepCopy(readExample('coach_student')) as Map<String, dynamic>;
@@ -46,10 +46,10 @@ Future<TestApp> openChloe(
           200,
           overviewJson(),
         ),
-        ('GET', _page) => jsonReply(200, body),
-        ('PUT', '$_page/note') when save != null => save(o),
-        ('GET', '$_page/history') when more != null => more(o),
-        ('GET', '$_page/history') => jsonReply(200, {
+        ('GET', chloePage) => jsonReply(200, body),
+        ('PUT', '$chloePage/note') when save != null => save(o),
+        ('GET', '$chloePage/history') when more != null => more(o),
+        ('GET', '$chloePage/history') => jsonReply(200, {
           'lessons': [
             {
               'id': 'old-lesson',
@@ -62,11 +62,11 @@ Future<TestApp> openChloe(
           ],
           'next_page': null,
         }),
-        ('PUT', '$_page/note') when failSave => errorReply(
+        ('PUT', '$chloePage/note') when failSave => errorReply(
           422,
           'note_too_long',
         ),
-        ('PUT', '$_page/note') => jsonReply(200, {
+        ('PUT', '$chloePage/note') => jsonReply(200, {
           'note': {'text': 'Serve is better', 'saved_on': 'Sat 12 Dec'},
         }),
         _ => errorReply(404, 'not_found'),
@@ -115,7 +115,7 @@ void main() {
           200,
           overviewJson(),
         ),
-        ('GET', _page) => jsonReply(200, pageJson()),
+        ('GET', chloePage) => jsonReply(200, pageJson()),
         _ => errorReply(404, 'not_found'),
       },
     );
@@ -247,7 +247,10 @@ void main() {
     await t.tap(find.text('Show more'));
     await t.pumpAndSettle();
     expect(
-      app.requestsTo('GET', '$_page/history').single.queryParameters['page'],
+      app
+          .requestsTo('GET', '$chloePage/history')
+          .single
+          .queryParameters['page'],
       '2',
     );
     expect(find.text('Cancelled by you'), findsOneWidget);
@@ -263,7 +266,7 @@ void main() {
     expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
     await t.tap(_save);
     await t.pumpAndSettle();
-    expect(app.requestsTo('PUT', '$_page/note').single.data, {
+    expect(app.requestsTo('PUT', '$chloePage/note').single.data, {
       'text': 'Serve is better',
       'shown': (pageJson()['note'] as Map)['text'],
     });
@@ -306,7 +309,7 @@ void main() {
     await t.ensureVisible(_save);
     await t.tap(_save);
     await t.pumpAndSettle();
-    expect(app.requestsTo('PUT', '$_page/note'), hasLength(2));
+    expect(app.requestsTo('PUT', '$chloePage/note'), hasLength(2));
     expect(find.text('Volleys next.'), findsNothing);
     expect(t.widget<FilledButton>(_save).onPressed, isNull);
   });
@@ -447,7 +450,7 @@ void main() {
       await t.tap(find.text('Leave'));
       await t.pumpAndSettle();
       expect(path(app), '/students');
-      expect(app.requestsTo('PUT', '$_page/note'), isEmpty);
+      expect(app.requestsTo('PUT', '$chloePage/note'), isEmpty);
       expect(find.text(question), findsNothing);
       expect(TypedText.asksBeforeRefresh, isFalse);
     });

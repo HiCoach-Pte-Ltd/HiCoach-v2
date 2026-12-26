@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/disagreement.dart' show DisagreedAbout;
@@ -17,7 +18,8 @@ final groupClassProvider = AsyncNotifierProvider.autoDispose
       GroupClassController.new,
     );
 
-class GroupClassController extends AsyncNotifier<GroupClassDetails> {
+class GroupClassController extends AsyncNotifier<GroupClassDetails>
+    with ShowsAnswer<GroupClassDetails> {
   GroupClassController(this.id);
 
   final String id;
@@ -153,7 +155,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
   /// student's place ([classDisagreedAbout]). Schedule and Home are read
   /// again: a cancelled class leaves them, and what it earns changes.
   void show(Map<String, dynamic> json) {
-    state = AsyncData(GroupClassDetails.fromJson(json));
+    showAnswer(GroupClassDetails.fromJson(json));
     ref
       ..invalidate(scheduleProvider)
       ..invalidate(requestsProvider)

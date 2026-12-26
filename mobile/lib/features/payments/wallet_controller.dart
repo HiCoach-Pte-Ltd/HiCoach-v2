@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/shows_answer.dart';
 import '../home/home_controller.dart';
 import 'wallet_models.dart';
 
@@ -10,7 +11,7 @@ final walletProvider =
       WalletController.new,
     );
 
-class WalletController extends AsyncNotifier<Wallet> {
+class WalletController extends AsyncNotifier<Wallet> with ShowsAnswer<Wallet> {
   @override
   Future<Wallet> build() async {
     final json = await ref.watch(apiClientProvider).get('/api/v1/coach/wallet');
@@ -44,7 +45,7 @@ class WalletController extends AsyncNotifier<Wallet> {
         .post('/api/v1/coach/withdrawals');
     final wallet = Wallet.fromJson(json);
     if (ref.mounted) {
-      state = AsyncData(wallet);
+      showAnswer(wallet);
     } else {
       // Left, and perhaps opened again: that one reads what is left.
       container.invalidate(walletProvider);

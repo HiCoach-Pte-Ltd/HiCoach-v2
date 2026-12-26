@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/calendar/phone_calendar_sync.dart';
@@ -38,7 +39,8 @@ final appleTicksProvider =
       );
     });
 
-class CalendarController extends AsyncNotifier<CalendarPage> {
+class CalendarController extends AsyncNotifier<CalendarPage>
+    with ShowsAnswer<CalendarPage> {
   @override
   Future<CalendarPage> build() async =>
       CalendarPage.fromJson(await ref.watch(apiClientProvider).get(_path));
@@ -99,7 +101,7 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
           },
         );
     if (!ref.mounted) return;
-    state = AsyncData(CalendarPage.fromJson(json));
+    showAnswer(CalendarPage.fromJson(json));
   }
 
   /// The server's notice, and whether lessons may still be in the calendar.
@@ -107,7 +109,7 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
     final json = await ref
         .read(apiClientProvider)
         .delete('/api/v1/coach/calendar');
-    if (ref.mounted) state = AsyncData(CalendarPage.fromJson(json));
+    if (ref.mounted) showAnswer(CalendarPage.fromJson(json));
     return (
       notice: json['notice'] as String?,
       left: json['lessons_left'] == true,
