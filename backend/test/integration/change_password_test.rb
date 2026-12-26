@@ -156,4 +156,10 @@ class ChangePasswordTest < ActionDispatch::IntegrationTest
       assert_response :too_many_requests
     end
   end
+
+  test "on hicoach.app: Forgot your current password? comes back to Account once the new one is set" do
+    here = browser
+    here.get "/account/password"
+    here.assert_select "a[href=?]", "/auth/forgot?return_to=%2Faccount", text: "Forgot your current password?"
+  end
 end

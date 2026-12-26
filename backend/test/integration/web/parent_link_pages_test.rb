@@ -39,6 +39,7 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
 
       page = lisa_makes_the_link
       follow_redirect!
+      assert_select "#row-#{chloe.id} details[open]"
       assert_includes response.body, "Send this link to the other parent. It works once, until Sat 19 Dec."
       assert_includes response.body, ">hicoach.app#{page}</a>"
       assert_includes response.body, %(href="https://wa.me/?text=Join%20me%20as%20Chloe%27s%20parent%20on%20HiCoach)
@@ -59,6 +60,7 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Lisa Moh asks you to join as a parent of Chloe on HiCoach."
       assert_includes response.body, "Lessons Lisa booked stay on Lisa&#39;s card. You pay for the lessons you book."
       assert_includes response.body, "Sign in to join"
+      assert_select ".web-sign-in form[action='/auth/password'] input[name=return_to][value='#{page}']"
       assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
 
       assert_no_difference("GuardianLink.count") { post "#{page}/join" }
@@ -203,6 +205,40 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       post "#{CHILDREN}/#{learners(:marcus).id}/parents/#{users(:marcus).id}/remove"
       assert_response :not_found
+    end
+  end
+
+  test "a parent who paid for a lesson is told that the child stays on the list, before and after they stop being a parent" do
+    at_sample_time do
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), tom, now: Time.current)
+      lessons(:chloe_jan_2).update_columns(payer_id: tom.id, status: "completed", starts_at: t("2026-12-05 11:00"), ends_at: t("2026-12-05 12:00"))
+      sign_in(tom, CHILDREN)
+      get CHILDREN
+      assert_select "div[popover] p", "The lessons and class places you paid for stay on your pages, so Chloe stays on your list."
+      assert_select "div[popover] p", { text: /comes off your list/, count: 0 }
+
+      post "#{CHILDREN}/#{chloe.id}/remove"
+      follow_redirect!
+      assert_select ".web-notice", "You're no longer Chloe's parent on HiCoach."
+      assert_select "#row-#{chloe.id}"
+    end
+    assert_not GuardianLink.exists?(parent: tom, learner: chloe)
+  end
+
+  test "removing a parent who waits for a place in a full class says that the place in line goes" do
+    says = "Tom's places in line for Chloe are given up. Nothing is charged."
+    at_sample_time do
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), tom, now: Time.current)
+      sign_in(lisa, CHILDREN)
+      get CHILDREN
+      assert_select "div[popover] p", { text: says, count: 0 }
+      CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+      params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+                 min_students: 1, title: "Beginners' clinic", rates: (1..2).map { { students: _1, hourly_rate_cents: 5000 } } }
+      full = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: Time.current).call
+      GroupClassWait.create!(group_class: full, learner: chloe, payer: tom)
+      get CHILDREN
+      assert_select "div[popover] p", says
     end
   end
 end

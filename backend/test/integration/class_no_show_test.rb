@@ -180,4 +180,26 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Coach didn&#39;t show up, reported by Lisa Moh for Chloe&#39;s place"
     assert_includes response.body, "The coach said no"
   end
+
+  test "on hicoach.app: with a phone she is told, pressed twice it is one report, and one that comes too late says why" do
+    give_phone(lisa)
+    sign_in_on_the_web(:lisa)
+    assert_same_page_when_pressed_again { post page }
+    follow_redirect! if response.redirect?
+    assert_includes response.body, "Daniel has your report. You&#39;ll be told when Daniel answers."
+
+    NoShows::Answer.new(place, agree: false, now: Time.current, by: users(:daniel)).call
+    post "#{page}/take_back"
+    follow_redirect!
+    assert_select ".web-error", 1
+    assert_not_includes response.body, Student::ClassNoShowPage::TAKEN_BACK_NOTICE
+    assert_equal "declined", place.reload.no_show_report.status
+
+    place.no_show_report.destroy!
+    travel_to t("2026-12-16 09:01")
+    post page
+    follow_redirect!
+    assert_select ".web-error", /You can report once for each place/
+    assert_nil NoShowReport.find_by(group_class_place: place)
+  end
 end

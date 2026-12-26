@@ -203,7 +203,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_includes response.body, "This time has been taken"
-    assert_includes response.body, "booking page"
+    assert_select "a.web-button[href=?]", coach.booking_page_url, "Go to Daniel's booking page"
     assert_equal [ "taken", 0 ], [ @class.reload.status, @class.places.count ]
     assert_equal @class.id, Notification.find_by!(user: users(:daniel), kind: "class_taken").data["group_class_id"]
   end
@@ -339,6 +339,75 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "The place in line is given up."
       assert_equal [ users(:nina).id ], GroupClassWait.waiting.pluck(:payer_id)
+    end
+  end
+
+  test "someone who sends the waiting list form as a place opens has the place at once, and is told of it if they asked for that" do
+    { "automatic" => "Your place is booked", "tell" => "There's a place now. Join the class to take it." }.each_with_index do |(way, said), i|
+      small = make_class(capacity: 2, starts_at: "2026-12-#{17 + i}T08:00:00+08:00")
+      small_path = "/g/#{small.display_code}"
+      %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+      travel_to(now + 5.minutes) do
+        sign_in_on_the_page(:lisa)
+        get small_path
+        assert_select "form[action='#{small_path}/wait']"
+        GroupClasses::Leave.new(small, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+        post "#{small_path}/wait", params: { myself: "1", way: way }
+        follow_redirect!
+        assert_includes CGI.unescapeHTML(response.body), said
+        assert_equal [ way == "automatic" ? 1 : 0, 1 ],
+                     [ small.places.confirmed.where(payer: users(:lisa)).count, Notification.where(user: users(:lisa)).where("data->>'group_class_id' = ?", small.id).count ]
+      end
+    end
+  end
+
+  test "someone in line who adds another and is refused finds that form open, with why" do
+    small = make_class(capacity: 2)
+    small_path = "/g/#{small.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+    travel_to(now + 5.minutes) do
+      sign_in_on_the_page(:lisa)
+      post "#{small_path}/wait", params: { myself: "1", way: "tell" }
+      follow_redirect!
+      assert_select "details.web-class-more:not([open]) form[action='#{small_path}/wait']"
+      post "#{small_path}/wait", params: { child_names: [ "Ethan" ], child_birth_years: [ "" ], way: "tell" }
+      follow_redirect!
+      assert_select "[role=alert]", Copy.child_birth_year("Ethan")
+      assert_select "details.web-class-more[open] input[name='child_names[]'][value=Ethan]"
+    end
+  end
+
+  test "the waiting list of someone who owes for a lesson asks for that first; else it says which card pays, with a way to change it" do
+    small = make_class(capacity: 2)
+    small_path = "/g/#{small.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+    give_card(users(:lisa))
+    with_payments do
+      travel_to(now + 5.minutes) do
+        sign_in_on_the_page(:lisa)
+        get small_path
+        assert_select "form[action='#{small_path}/wait'] .web-pay-card a[href*='/account/card']", "Change"
+
+        UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: users(:lisa), amount_cents: 8000, reason: "issuer_declined")
+        get small_path
+        assert_select "[role=alert]", GroupClasses::Page::OWES_LINE
+        assert_select "a.web-button[href*='/account/card']", Student::CardPage::OWED_BUTTON
+        assert_select "form[action='#{small_path}/wait']", 0
+      end
+    end
+  end
+
+  test "the page says the distance charge of the class's place, and asks for no more children than there are places" do
+    @class.update!(surcharge_cents: 2000)
+    small = make_class(capacity: 2, starts_at: "2026-12-17T08:00:00+08:00")
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get path
+      assert_includes response.body, "Daniel adds a S$20 distance charge for this place, split among the students."
+      assert_select "input[name='child_names[]']", 3
+      get "/g/#{small.display_code}"
+      assert_not_includes response.body, "distance charge"
+      assert_select "input[name='child_names[]']", 2
     end
   end
 
@@ -507,6 +576,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       shown = CGI.unescapeHTML(response.body)
       [ "You have a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec, 8:00 am?" ].each { assert_includes shown, _1 }
       assert_not_includes shown, "The entire series"
+
+      post "#{weekly_path}/leave", params: { learner_id: learners(:marcus).id, scope: "this_class", class_id: third.id }
+      assert_redirected_to week_path, "a refusal is said on the page of the same week"
 
       post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", class_id: third.id }
       assert_equal 1, third.joined

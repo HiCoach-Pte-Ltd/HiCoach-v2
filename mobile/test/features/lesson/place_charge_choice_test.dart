@@ -131,6 +131,8 @@ void main() {
     expect(find.byType(HcRefusal), findsOneWidget);
     expect(find.text('Check it, then save again.'), findsOneWidget);
     expect(find.text(r'Everyone pays S$90 now.'), findsOneWidget);
+    // The lesson's page is as old as the sheet was.
+    expect(app.requestsTo('GET', path), hasLength(2));
     await tapText(t, 'Save');
     expect(lastSave(app)['charge_distance'], isFalse);
     expect(lastSave(app)['shown'], {'place_charge': 'newer'});

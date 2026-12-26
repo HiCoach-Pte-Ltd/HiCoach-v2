@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -12,11 +13,14 @@ import '../../support/fake_api.dart';
 
 const _c = HiCoachColors.brand;
 
+void _nothing() {}
+
 Future<void> _pump(
   WidgetTester t, {
   bool wide = false,
   Widget? fill,
   Widget? footer,
+  VoidCallback? onDone = _nothing,
 }) async {
   t.view.physicalSize = const Size(390, 800);
   t.view.devicePixelRatio = 1;
@@ -32,7 +36,7 @@ Future<void> _pump(
             onBack: () {},
             title: 'Your holidays',
             about: 'Two are set.',
-            trailing: HcBandButton('Done', onPressed: () {}),
+            trailing: HcBandButton('Done', onPressed: onDone),
           ),
           fill: fill,
           footer: footer,
@@ -47,6 +51,27 @@ Color? _colour(WidgetTester t, String text) =>
     t.widget<Text>(find.text(text)).style?.color;
 
 void main() {
+  for (final (wide, on, off) in [
+    (false, _c.emerald400, _c.greyOnDark),
+    (true, _c.emerald700, _c.grey),
+  ]) {
+    testWidgets(
+      'a word to tap can be read while it is off, ${wide ? 'on a computer' : 'on a phone'}',
+      (t) async {
+        Color? words() => t
+            .renderObject<RenderParagraph>(find.text('Done'))
+            .text
+            .style
+            ?.color;
+        await _pump(t, wide: wide);
+        expect(words(), on);
+        await _pump(t, wide: wide, onDone: null);
+        await t.pumpAndSettle();
+        expect(words(), off);
+      },
+    );
+  }
+
   group('how far the browser goes back once a page is done with', () {
     int steps(List<String> pages, {bool Function(String)? over}) => stepsToSame(
       [for (final p in pages) Uri.parse(p)],

@@ -50,6 +50,22 @@ void main() {
     );
   });
 
+  testWidgets('on a tablet on its side Home is read again when pulled down', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = appWith(home());
+    await app.pump(t);
+    await t.pumpAndSettle();
+    const path = '/api/v1/coach/home';
+    final before = app.requestsTo('GET', path).length;
+    await t.fling(find.text('Your earnings'), const Offset(0, 400), 1000);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', path), hasLength(before + 1));
+  });
+
   // The same finding: some presses showed no ring anywhere on screen, because
   // Tab had gone back to things scrolled out of sight, and the menu beside the
   // screen was never reached at all.

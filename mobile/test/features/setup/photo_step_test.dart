@@ -52,6 +52,17 @@ class BrokenPicker extends FakeMediaPicker {
       throw PlatformException(code: 'invalid_image');
 }
 
+/// Fails until [opens], and is then left without picking anything.
+class SecondTimePicker extends BrokenPicker {
+  bool opens = false;
+
+  @override
+  Future<PickedPhoto?> pickPhoto() async => opens ? null : super.pickPhoto();
+
+  @override
+  Future<PickedVideo?> pickVideo() async => opens ? null : super.pickVideo();
+}
+
 /// A 300 by 200 PNG, as the picker would answer.
 PickedPhoto landscapePhoto() =>
     PickedPhoto(img.encodePng(img.Image(width: 300, height: 200)));
@@ -242,6 +253,25 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final what in ['photo', 'video']) {
+    testPhone("what was said about a $what goes when another is picked", (
+      t,
+    ) async {
+      final picker = SecondTimePicker();
+      await MediaApp(picker: picker).open(t);
+      final said = find.text(
+        "Couldn't open that $what. Try again, or pick another one.",
+      );
+      await t.tap(find.text('Add a $what'));
+      await t.pumpAndSettle();
+      expect(said, findsOneWidget);
+      picker.opens = true;
+      await t.tap(find.text('Add a $what'));
+      await t.pumpAndSettle();
+      expect(said, findsNothing);
+    });
+  }
 
   testPhone('Back on the crop sends nothing', (t) async {
     final m = MediaApp(picker: FakeMediaPicker(photo: landscapePhoto()));

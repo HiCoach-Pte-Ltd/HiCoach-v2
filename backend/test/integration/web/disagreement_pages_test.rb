@@ -76,6 +76,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
 
       get "#{lesson_path}/disagree/files"
       assert_includes page_text, "You can add 4 more, 10 MB each."
+      assert_not_includes page_text, "You can add more until HiCoach decides."
       put "#{lesson_path}/disagree/files", params: { file_ids: [ upload("court-booking.pdf", "application/pdf") ] }
       assert_redirected_to lesson_path
       follow_redirect!
@@ -173,6 +174,78 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
       follow_redirect! if response.redirect?
       assert_select ".web-error", Copy.refusal("media_unavailable")
       assert_select "input[name='file_ids[]'][value='#{id}']", 1
+    end
+  end
+
+  test "files added to words already sent, one of them not hers: refused with the reason, and only her own is still listed" do
+    MediaStore.current = MediaStore::Fake.new
+    as_lisa("2026-12-12 12:30") do
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30." }
+      own = upload("court-booking.pdf", "application/pdf")
+      put "#{lesson_path}/disagree/files", params: { file_ids: [ own, SecureRandom.uuid ] }
+      assert_response :unprocessable_entity
+      assert_select ".web-error", Copy.refusal("media_missing")
+      assert_equal [ own ], css_select("input[name='file_ids[]']").map { _1["value"] }
+      assert_empty lesson.disagreement.files
+    end
+  end
+
+  test "the bucket can't be reached as she sends: her words and the file that arrived stay in the form, and no other file" do
+    MediaStore.current = MediaStore::Fake.new
+    as_lisa("2026-12-12 12:30") do
+      sent, taken_out = upload("court-booking.pdf", "application/pdf"), upload("chat.pdf", "application/pdf")
+      MediaStore.current.stub(:info, ->(*) { raise MediaStore::Unavailable }) do
+        post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30.", file_ids: [ sent ] }
+      end
+      assert_response :unprocessable_entity
+      assert_select "#disagree-error", Copy.refusal("media_unavailable")
+      assert_select "textarea[name=text]", "Daniel left at 11:30."
+      assert_equal [ sent ], css_select("input[name='file_ids[]']").map { _1["value"] }
+      assert_nil lesson.disagreement
+
+      # Asked for again on the open form, the same words and file go.
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30.", file_ids: [ sent ] }
+      assert_redirected_to lesson_path
+      assert_equal [ sent ], lesson.reload_disagreement.files.ids
+      assert_nil DisagreementFile.find(taken_out).disagreement_id
+    end
+  end
+
+  test "words sent after the 48 hours go back to the lesson, which says why" do
+    as_lisa("2026-12-14 12:00") do
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30." }
+      assert_redirected_to lesson_path
+      follow_redirect!
+      assert_select ".web-error", Copy.refusal("cant_disagree")
+    end
+    assert_nil lesson.disagreement
+  end
+
+  test "no upload while the bucket can't be reached: the page's script is told in words" do
+    as_lisa("2026-12-12 12:30") do
+      MediaStore.current.stub(:upload, ->(*, **) { raise MediaStore::Unavailable }) do
+        post "#{lesson_path}/disagree/files", params: { name: "a.pdf", content_type: "application/pdf", byte_size: 10 }, as: :json
+      end
+      assert_response :service_unavailable
+      assert_equal Copy.refusal("media_unavailable"), response.parsed_body["error"]
+    end
+  end
+
+  test "with 5 files sent there is no page to add more, and one added all the same is refused with the reason" do
+    MediaStore.current = MediaStore::Fake.new
+    as_lisa("2026-12-12 12:30") do
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30.", file_ids: Array.new(4) { upload("#{_1}.pdf", "application/pdf") } }
+      get "#{lesson_path}/disagree/files"
+      assert_includes page_text, "You can add 1 more, 10 MB each."
+      assert_select "#files[data-left='1'][data-needed=true]"
+      last, late = upload("last.pdf", "application/pdf"), upload("late.pdf", "application/pdf")
+      put "#{lesson_path}/disagree/files", params: { file_ids: [ last ] }
+      get "#{lesson_path}/disagree/files"
+      assert_redirected_to lesson_path
+      put "#{lesson_path}/disagree/files", params: { file_ids: [ late ] }
+      follow_redirect!
+      assert_select ".web-error", Copy.refusal("file_count")
+      assert_equal 5, lesson.disagreement.files.count
     end
   end
 end
