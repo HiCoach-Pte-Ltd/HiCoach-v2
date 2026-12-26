@@ -120,7 +120,7 @@ module StudentHolidays
     end
 
     # What a plan changes with one coach, or of one payer's, for their notification: who is away,
-    # the lessons cancelled, the weeks with no lesson made yet, and the class places given up (paid: not free).
+    # the lessons cancelled, the weeks with no lesson made yet, and the class places given up (paid: not free; checking: not known yet).
     def self.changes(plan, coach: nil, payer: nil)
       items = plan.items.select { coach ? _1.coach == coach : _1.payer == payer }
       places = plan.places.select { coach ? _1.group_class.coach_profile == coach : _1.payer == payer }
@@ -135,13 +135,10 @@ module StudentHolidays
         classes: places.map do |place|
           group_class = place.group_class
           { group_class_id: group_class.id, title: group_class.shown_title, starts_at: group_class.starts_at.in_time_zone.iso8601,
-            learner_name: place.learner.name, paid: (true unless free?(place)) }.compact
+            learner_name: place.learner.name, paid: (true unless Payments::PlaceMoneyBack.nothing_paid?(place)),
+            checking: (true if CardPayment.maybe_taken?(place)) }.compact
         end }
     end
-
-    # Nothing was, is or stays paid for a place given up: not late, in a month paid for, or with money going back to the card.
-    def self.free?(place) = !place.monthly && place.late_charge_cents.nil? && Payments::PlaceMoneyBack.line([ place ], place.payer).nil?
-    private_class_method :free?
 
     private
 
