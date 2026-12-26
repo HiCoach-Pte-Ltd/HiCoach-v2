@@ -3946,12 +3946,18 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S696. A student who has all the money back through the bank** (#2104) no longer reads that S$40 of it couldn't be sent back. Neither does the coach.
 - **S697. The keyboard on hicoach.app** (#2094). Tab goes round inside an open pop-up. After paying for a package the focus is on the bank's step, and after picking a place on that place.
 - **S698. "Pick the place from the suggestions."** (#2103) goes away once a place is picked.
+- **S699. The keyboard keeps its place** (#2110, #2111). In the app in a browser: in the password box after a wrong password, and at the next step's heading after "Next". On the staff pages: at the list after a search. Nothing changes for somebody who taps.
 - **S700. A second Enter can't send money on the staff pages** (#2105). The question opens on the page itself, and neither a second Enter nor a double click answers it. Its button says what it does, like "Approve and send S$1,627.20 in 2 payouts".
 - **S701. The other parent cancels a lesson for free** (#2107). The notice to the parent who pays adds "Nothing is charged. The S$60 held on your card is let go." With credit it says that the credit comes back.
 - **S702. A weekly lesson with a promo code, for a student with credit** (#2106) adds "Your credit pays first, and WEEKS3 only comes off what your card pays."
 - **S703. "Send it again" on Disagreements sends only the refund it stands beside** (#2109). When a lesson had two failed refunds, the button could send the other one, and pressing it twice sent both. No sum changes.
 - **S709. A removed coach, after HiCoach accepted the bank's question about a package** (#2112). The money for the unused credit, S$143.36 in the example, is now put down for the student, and staff settle it by hand. Before, it never was, and nobody was told. How the sum is worked out doesn't change.
 - **S716. Airwallex's messages about payouts** (#2115) are now also read where Airwallex's own page says the details are. HiCoach may have missed every one of them. It asks Airwallex every 5 minutes as well, until 3 days after a payout was paid, so this matters for one that comes back later. Not checked with the real Airwallex.
+- **S715. A suggested place picked with Enter twice** (#2114) is asked of Google once.
+- **S717. A failed payout keeps the bank's reason** (#2119), like "90701: Account closed", also when Airwallex cancels the transfer afterwards without a reason. Before, staff could read only "Cancelled at Airwallex".
+- **S718. A helper's first week, walked with only the staff texts** (#2118). Put right: what "Close HiCoach" says about saving a card, a wrong or new WhatsApp number (it had no answer), "Ask the coach: was this class held?" in the morning list, the first line of a failed refund, and who refunds in Stripe (you do). No rule changes.
+- **S719. A dispute whose last day is over** (#2121) says "HiCoach didn't answer in time", not "Needs HiCoach's answer". It stays in the list, below the ones that can still be answered.
+- **S720. Stats and Earnings for a coach with years of lessons** (#2123) go through less. With 3 years of made-up lessons, Stats for all time took 351 milliseconds, not 527. The figures are the same.
 
 ### Seen on 24 Dec, and left for now
 

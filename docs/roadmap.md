@@ -98,7 +98,7 @@ Tests cover each of these. Nobody has seen them work outside a test, a stand-in 
 
 The steps are under "The tries on a test build" below.
 
-**With Airwallex's test system:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
+**With Airwallex's test system** (what to try there, one by one: `docs/deploy/airwallex-tries.md`)**:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
 PayNow, have worked. So did holding S$60 for a class place on a saved Google Pay test card, except that joining for two
 people at once was refused twice and worked a few minutes later (below). Not tried: the charge when a lesson ends, a
 package bought by card, a second card on a payment whose first card was declined (#1887), a refund and its fee, a payout, a dispute, a new fee, a hold the bank has dropped, and
@@ -269,6 +269,7 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 
 - A small suggestion: a setting on GitHub that lets a change in only once its checks are green. The check called "Tests" can't simply be required, because
   a change to the docs alone never starts it. Joshua hasn't been asked yet.
+- "Show more" for the classes in Find a coach. Its first page shows every open class. From about 50 open classes it shows the first ones and a "Show more".
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
 - Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
