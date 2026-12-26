@@ -137,6 +137,20 @@ module Packages
       end
     end
 
+    test "her account was switched off while the code was open: all of it goes back, and she isn't told in an app she can't open" do
+      with_paynow do |fake|
+        purchase = open_code
+        sarah.update_columns(switched_off_at: Time.current)
+        travel 2.days + 1.hour
+        Buy.sweep(now: Time.current)
+        pay_paynow(fake, purchase.intent_id)
+        Buy.settle(PackagePurchase.find(purchase.id), now: Time.current)
+        perform_enqueued_jobs(only: CardRefundsJob)
+        assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
+        assert_empty Notification.where(user: sarah, kind: "package_money_back")
+      end
+    end
+
     test "paid after it was given up: no credit, and all of it goes back once" do
       with_paynow do |fake|
         purchase = open_code
