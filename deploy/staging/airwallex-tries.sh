@@ -224,7 +224,7 @@ point_8() {
 
 [ $# -gt 0 ] || set -- 1 2 4 5 7 3
 POINT=0
-sign_in > /dev/null 2>&1 || surprise "Airwallex's test site doesn't take the saved test keys. The real account's keys never work there."
+sign_in > /dev/null || surprise "Airwallex's test site doesn't take the saved test keys. The real account's keys never work there. An error line above this one? Then the reason is there, and not the keys."
 for POINT in "$@"; do
   [[ "$POINT" =~ ^[1-9]$ ]] || surprise "this can only try 1 to 9."
   echo
