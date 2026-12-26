@@ -1,0 +1,73 @@
+# The hour with two phones
+
+For Joshua: one person, with an iPhone and an Android phone. No try on a real phone is written down yet, and Claude has no phone. The tries that would cost most if they
+fail come first, so you can stop anywhere.
+
+**It is for build 28 (2.0.0), the one that waits for you.** You need no new build. Build 28 is the app as it was on 24 Dec at 9:00 am, more than 100 changes behind the newest. Where
+that matters, this page says so. It works for a later build too.
+
+**Before the hour**
+
+- [ ] Do it between 8 am and 10 pm. At night a request comes without the alarm, on purpose.
+- [ ] Both phones have **the old** HiCoach, from the App Store or Google Play. The test app comes over it, in try 1.
+- [ ] Ready on a computer: [joshua-steps.md, A](joshua-steps.md#a-a-test-build-on-your-phones-about-an-hour), steps 4 and 5, up to "Install". Do steps 4.1 to 4.3 and 5.1 to 5.3 before the hour, because Apple and Google can make you wait.
+- [ ] Ready on paper: the sample people's password (A, "Before you start", says where it is).
+
+The two people are **Daniel**, the coach (`daniel@example.sg`), and **Lisa**, a parent (`lisa.moh@example.sg`). They share that password. All of it is on the test site: made-up people, no real money. Never type
+a real card, and don't press Apple Pay or Google Pay, because those use your own.
+
+**What to send Claude:** the number of the try, "good" or what you saw instead, which phone, and a picture. "Good" helps too.
+**Stop and write at once** if the app closes by itself, or says "Can't reach HiCoach right now" again and again. Once is fine: the test site sleeps when nobody uses it, and
+needs half a minute to wake up.
+
+## The hour
+
+- [ ] **1. The new app lands on the old one** (15 minutes, both phones). Wrong here, everybody who updates on the night is stuck.
+  Follow "The try over the old app" in [A](joshua-steps.md#a-a-test-build-on-your-phones-about-an-hour), its steps 1 to 5, and come back here at the sign-in page.
+  - Good: the green icon stands where the old one stood, and the app opens on "Sign in or create an account".
+- [ ] **2. Google and Apple let you in** (5 minutes). Press **Continue with Google** on the Android phone and **Continue with Apple** on the iPhone, with your own accounts.
+  - Good: the app asks for a WhatsApp number, or how you will use HiCoach, or opens a Home. All three mean that you are in. Any other sentence: send it.
+  - Sign out again: **Sign out** is at the bottom of the page that asks for the number. From a Home, use **Account**, or a coach's photo at the top, then the bottom of the page.
+  - Now press **Sign in with email**: **Daniel on the iPhone, Lisa on the Android phone.** If it asks for a WhatsApp number, type your own. If "Turn on notifications" comes, press **Continue** and **Allow**.
+    Swipe the app away and open it again. Good: you are still signed in.
+    If you said no to notices before, allow them for HiCoach in the phone's own Settings, or tries 3 to 5 can't work.
+- [ ] **3. A request reaches a locked iPhone** (5 minutes). Swipe HiCoach away on the iPhone and lock it, sound on. On Android, as Lisa: **Book** beside Daniel, a free time at least two days from
+  now, **Next**, **Book now**, **Just this lesson**. If it asks for a card first: `4035 5010 0000 0008`, any later date, any 3 digits.
+  - Good: within a minute, "Booking request" with a sound. Tap it: the request itself opens, not only Home. Press **Accept**. Lisa's phone gets "Chloe's lesson is booked", and a tap on it opens that lesson.
+- [ ] **4. A press on a screen that is out of date** (3 minutes). Leave Lisa's phone open on that lesson. On the iPhone, as Daniel, open the same lesson in **Schedule**: **Cancel**, then **Cancel lesson**.
+  - Good: Lisa's phone is told "Chloe's lesson on ... is cancelled", and the lesson says so by itself. If it still offers **Move lesson**, press it: "This lesson is already cancelled."
+  - Bad: the page stays as it was and lets Lisa move the lesson.
+- [ ] **5. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones and swap: **Daniel on Android, Lisa on the iPhone.** If Android asks "Show requests over the lock screen", press
+  **Open settings** and allow it: it asks only once. Go back to HiCoach, swipe it away, put the phone on silent and lock it. As Lisa on the iPhone, book another time as in try 3.
+  - Good: the Android screen lights up with the request over the lock screen, without a sound.
+- [ ] **6. A card, and the bank's page inside the app** (5 minutes). As Lisa on the iPhone: **Account**, **Your card**, **Use a different card** (or **Add a card**).
+  - First close the form halfway. Good: nothing is saved. Tell Claude which amount the form shows, and whether it has a "save this card" box.
+  - Then `4012 0003 0000 0088`, any later date, any 3 digits. The bank's page asks for a code: `1234`. Good: you come back to HiCoach by yourself, and the card is there. Nothing is taken.
+- [ ] **7. A package, and the same one again** (4 minutes). As Lisa: **Home**, **Book** beside Daniel, **Buy a package**, **See package**, **Pay S$750**. It is test money. If the bank's page comes, the code is `1234` again.
+  - Good: "Your package is bought". Daniel's phone gets "Package bought".
+  - Now do the same once more. Good with build 28: at the top, "You just bought this package, at ... Are you sure you want to buy another? Nothing has been taken." Build 28 can't answer that, so a second one can't
+    be bought. The next build asks it in a pop-up, with **Buy another for S$750** and **Not now**. Bad: it buys a second one without asking.
+- [ ] **8. A HiCoach link opens the app** (2 minutes). Send yourself `https://hicoach.app/daniel-reyes` in WhatsApp and tap it on the iPhone. Don't type it in the browser: that never opens an app.
+  - Good: Daniel's booking page, inside the app. Tap it on the Android phone too: the app opens on Daniel's own Home, because the page is his. Android 11 or older opens the browser, on purpose.
+- [ ] **9. Apple Calendar blocks a coach's hours** (5 minutes). Swap back: **Daniel on the iPhone, Lisa on Android.** As Daniel: his photo at the top of Home, **Calendar**, **Use Apple Calendar**. If it asks whether to use it
+  instead, press **Use Apple Calendar** again. Allow full access.
+  - Good: the iPhone's own Calendar app has a calendar called HiCoach, with his coming lessons.
+  - Pick a day and an hour that Lisa's phone shows as free (**Book** beside Daniel). In the iPhone's Calendar, put an event of your own there, in another calendar. Open HiCoach on the iPhone and wait a minute. Open Daniel's page as Lisa again. Good: that hour is no longer free.
+
+That is 50 minutes, and 10 for what goes slowly. "Too many tries with this email" means more than 10 sign-ins in 15 minutes: wait, it goes by itself.
+
+## Not in this hour
+
+**When you have more time, with build 28:** the card from Thailand, `3569 5999 9909 7585`, which must be refused while the card before it stays. Then no signal, a photo and a video, moving a lesson with the calendar on, installing from a coach's page, and a holiday changed on two phones. The last five are numbers 8 to 11 and 13 of
+"The tries on a test build" in [the roadmap](../roadmap.md). Its number 12, Google Calendar, waits for its key ([E](joshua-steps.md#e-google-calendar-20-minutes-then-googles-review)).
+
+**Only with the next build:** the pop-up for a second package, "I'm 18 or over" for somebody new, listening to a booking with VoiceOver, a parent who takes over a child's sign-in, a phone set to another
+country's time, and an all-day event marked Busy in Apple Calendar.
+
+**Not before a second version is in the stores:** "Update required".
+
+## How this page was made (26 Dec 2026)
+
+Claude ran build 28's own code and the newest app in a browser at a phone's width, both against today's server with the sample people, and pressed tries 3, 4 and 7, with a stand-in for Airwallex. Names of
+buttons and notices are copied from there. The pages of tries 2, 6 and 9 were read in the code. **Not seen by anybody:** a real notice, the lock screen, Google's, Apple's and the bank's own pages, a link that opens the app, and
+the minutes, which are guesses.
