@@ -201,7 +201,8 @@ module GroupClasses
       { scope: scope, label: label,
         reasons: reasons.map do |reason|
           { reason: reason, label: Cancel::LABELS.fetch(reason), penalty_line: Cancel.penalty_line(classes, joined, reason: reason, now: now),
-            details: Cancel.details_for(reason).map { |detail, words| { detail: detail, label: words } } }
+            details: Cancel.details_for(reason).map { |detail, words| { detail: detail, label: words } },
+            shown: Cancel.shown(classes, joined, kind: Cancel::KINDS.fetch(reason), now: now) }
         end }
     end
 

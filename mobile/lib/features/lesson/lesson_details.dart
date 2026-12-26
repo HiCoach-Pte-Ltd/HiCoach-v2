@@ -177,7 +177,12 @@ class UntilChoice {
 
 /// A week of the series the coach can skip.
 class SkipChoice {
-  const SkipChoice({required this.date, required this.label, this.penaltyLine});
+  const SkipChoice({
+    required this.date,
+    required this.label,
+    this.penaltyLine,
+    this.shown,
+  });
 
   /// The week's usual date (midnight UTC of the Singapore date).
   final DateTime date;
@@ -189,12 +194,17 @@ class SkipChoice {
   /// backend doesn't send it.
   final String? penaltyLine;
 
+  /// Goes back with the week when it is skipped, as it is. Null from an older
+  /// backend.
+  final String? shown;
+
   factory SkipChoice.fromJson(Map<String, dynamic> json) => SkipChoice(
     date: jsonDate(json, 'date'),
     label: jsonString(json, 'label'),
     penaltyLine: json.containsKey('penalty_line')
         ? jsonOptString(json, 'penalty_line')
         : null,
+    shown: json['shown'] as String?,
   );
 }
 
