@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M274, P61, P62, Q86, Q94, Q95, Q96, D69 and D110 to D129 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M274, P61, P62, Q86, Q94, Q95, Q96, D69 and D110 to D130 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 63 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 64 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -179,6 +179,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D127 | Shall three staff pages start with what staff look for? | Yes |
 | D128 | Shall Payments say which card paid for a package, as it does for a lesson? | Yes |
 | D129 | Five small words and places on pages that are loading or didn't load: change them? | Yes, all five |
+| D130 | Five ideas for less to read on a coach's page and a class's page: which ones? | Yes, 1 to 4 |
 | D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
@@ -3986,6 +3987,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S714. After a press that was refused, the page behind it shows the new state too** (#2145): Home and Lessons for a class, and the times and prices for a booking.
 - **S722. The support answers, pressed as the person who gets them** (#2128). Six said something that wasn't so, for example that hicoach.app has a bell. Seven are new, 36 to 42, such as "I bought 4 hours and see 3". When somebody writes that their number is wrong, staff write to their address and wait for the reply, because a sender can be faked.
 - **S723. Home says what booked lessons hold** (#2132), in the app and on hicoach.app: "Another 1 h is kept for your coming lessons."
+- **S724. Three servers ready for the opening night** (#2141). With 200 people arriving at once, Find a coach took up to 4 seconds on one server and 0.7 on three, on Claude's machine. It costs under US$1 for the night, and about US$26 a month if nobody puts it back to one: that stands in the next morning's steps.
 - **S725. The card a page names is the card that pays** (#2148), for a package, a class and a lesson link on hicoach.app. If another card was saved meanwhile, nothing is done: "The card that pays is now Mastercard ending 1111, so nothing is done yet. Check it and press again."
 - **S726. A link or message opened later, or by somebody else** (#2134). A package link that somebody else bought says so, not "That link isn't right". "Invite a friend" no longer counts the places left. Whoever opens "Pay now" from an email while signed out reads "Sign in to add yours, or to pay for a lesson."
 - **S728. More of S704** (#2144): "this and all future lessons", asking to move a lesson that was moved already, joining a weekly class whose next lesson can't be cancelled free any more, all future classes, and a cancel or a holiday that gives back less credit than the page said.
@@ -4279,6 +4281,12 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   3. A student's lesson or chat that didn't load has the title "Lesson" or "Chat".
   4. hicoach.app says "Looking for places" while it looks for a place.
   5. It says "Checking this time" while a time the student typed is checked.
+- **D130. Less to read on a coach's page and a class's page.** You said of the booking screens on 11 December: "Too much words". The coach's page on hicoach.app had 193 words then, and has 235 now. What was said twice there goes without a question (#2165). These five are for you. Recommended: yes to 1 to 4, no to 5. Other way: name the numbers you want. None is built.
+  1. Group classes stand under the times on a coach's page.
+  2. A class's price there is one line, "S$45 to S$60 each". The price for each number of students stands on the class's own page.
+  3. "No reviews yet" goes. The line comes with the first review.
+  4. On hicoach.app "Message" and "Buy a package" stand side by side, as in the app.
+  5. The box to join a class no longer repeats how the price works. Not recommended, because it is about money.
 - **#2033. Codes and notices while Airwallex is silent.** HiCoach asks Airwallex every 5 minutes about each lesson to charge and each card to hold. When Airwallex gives no answer, these questions pile up, and sign-in codes and notices wait
   behind them: in a test with 80 lessons and 60 cards, over 28 minutes. With this change a code takes 2 seconds. What it costs: after such a silence a card can be held or charged up to 25 minutes later than today. No amount
   changes. **Answered on 25 Dec 2026: yes, and it is in.**
