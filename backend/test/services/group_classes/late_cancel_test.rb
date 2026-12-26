@@ -319,6 +319,25 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
     end
   end
 
+  { false => "weren't waived", true => "are waived" }.each do |waive, says|
+    test "a day added gives up the class place late, and the charges #{says}: the same dates sent again with the switch the other way are refused" do
+      with_payments do
+        group_class = make_class
+        %i[marcus priya sarah_koh].each { join(group_class, _1) }
+        day = group_class.starts_at.to_date
+        away = StudentHolidays::Set.new(coach.user, learners: [ learners(:priya) ], coach: coach, starts_on: day + 1, ends_on: day + 1, now: late - 1.hour).call.sole
+        press = ->(on) { StudentHolidays::Change.new(StudentHoliday.find(away.id), by: coach.user, now: late, dates: [ day, day + 1 ], waive: on).call }
+        press.(waive)
+        cost = -> { place_of(group_class, :priya).reload.late_charge_cents }
+        assert_equal waive, cost.call.nil?
+        assert_no_changes(cost) do
+          assert_nothing_raised { press.(waive) }
+          assert_includes assert_raises(Requests::Refused) { press.(!waive) }.message, says
+        end
+      end
+    end
+  end
+
   test "waived, or set before free cancellation ends, the coach's holiday for a student charges nothing for the class" do
     with_payments do
       # It needs one student, so it is held with Sarah alone.

@@ -147,7 +147,7 @@ module StudentHolidays
     # Set at the moment its changes are made: a class place it gives up is never earlier than the
     # holiday (Change knows the places a holiday gave up by that).
     def new_holiday(learner)
-      StudentHoliday.create!(learner: learner, starts_on: @starts_on, ends_on: @ends_on, set_by: @user, coach_profile: @coach, created_at: @now)
+      StudentHoliday.create!(learner: learner, starts_on: @starts_on, ends_on: @ends_on, set_by: @user, coach_profile: @coach, created_at: @now, updated_at: @now)
     end
 
     # One notification for each coach, with what the holiday changes with them; and one for a

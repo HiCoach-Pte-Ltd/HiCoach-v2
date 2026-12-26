@@ -90,6 +90,50 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec. Lisa has been told.", body["notice"]
   end
 
+  # The day added has Chloe's lesson of today, inside the window. The first press decides about its charge.
+  { "without the waiver, then with it" => [ false, nil, "The holiday has these dates already, and the late charges weren't waived. You can waive a late lesson on its own page." ],
+    "with the waiver, then without it" => [ true, 60, "The holiday has these dates already, and the late charges are waived." ]
+  }.each do |how, (first, waived, says)|
+    test "the same new dates sent again, #{how}: it says what is true, and nothing changes" do
+      as_coach(:post, PATH, dates)
+      id = body.dig("holiday", "id")
+      longer = { starts_on: "2026-12-12", ends_on: "2027-01-09" }
+      as_coach(:patch, "#{PATH}/#{id}", longer.merge(waive: first))
+      assert_response :ok
+      late = -> { lessons(:chloe_today).reload.cancellation.attributes }
+      assert_equal [ true, waived ], [ lessons(:chloe_today).reload.cancellation.charged?, late.call["waived_minutes"] ]
+      assert_same_when_sent_again(at: now + 1.minute)
+
+      assert_no_changes -> { [ late.call, CreditBatch.count, Notification.count, StudentHoliday.find(id).attributes ] } do
+        as_coach(:patch, "#{PATH}/#{id}", longer.merge(waive: !first))
+      end
+      assert_equal [ 409, "holiday_changed", says ], [ response.status, *body["error"].values_at("code", "message") ]
+    end
+  end
+
+  test "a late lesson the coach waived by hand since: the same dates sent again are answered as before, with the waiver or without" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    longer = { starts_on: "2026-12-12", ends_on: "2027-01-09" }
+    as_coach(:patch, "#{PATH}/#{id}", longer.merge(waive: false))
+    travel_to(now + 1.minute) { Waivers::Set.new(coach_profiles(:daniel), lessons(:chloe_today), minutes: 60, now: Time.current).call }
+    [ false, true ].each do |waive|
+      as_coach(:patch, "#{PATH}/#{id}", longer.merge(waive: waive))
+      assert_response :ok, waive.to_s
+    end
+  end
+
+  test "a later change that cancels nothing late, sent again: an earlier waiver doesn't stand in its way" do
+    as_coach(:post, PATH, dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-13", waive: true))
+    id = body.dig("holiday", "id")
+    travel_to(now + 1.minute) { patch "#{PATH}/#{id}", params: { starts_on: "2026-12-12", ends_on: "2026-12-20", waive: false }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    assert_same_when_sent_again(at: now + 2.minutes)
+    # Nothing late to waive: with the switch on it is the same request.
+    as_coach(:patch, "#{PATH}/#{id}", { starts_on: "2026-12-12", ends_on: "2026-12-20", waive: true })
+    assert_response :ok
+  end
+
   test "changed by Lisa since the review: nothing moves, today's late lesson is not charged; read again, it does what the review says" do
     as_coach(:post, PATH, dates)
     id = body.dig("holiday", "id")

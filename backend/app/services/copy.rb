@@ -100,6 +100,9 @@ module Copy
     "holiday_overlaps" => "You already have a holiday in those dates.",
     # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
     "holiday_does_other" => "What happens to your lessons has changed, so nothing is done yet. Check it and press again.",
+    # A student's holiday sent again with the same dates, and the switch for the late charges the other way.
+    "holiday_not_waived" => "The holiday has these dates already, and the late charges weren't waived. You can waive a late lesson on its own page.",
+    "holiday_waived" => "The holiday has these dates already, and the late charges are waived.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",

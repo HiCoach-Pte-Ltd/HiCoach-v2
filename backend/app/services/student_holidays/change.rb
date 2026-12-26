@@ -30,7 +30,8 @@ module StudentHolidays
   #
   # Refuses (Requests::Refused): holiday_over (it has ended), invalid_date (new dates that are not
   # dates, end before they start or before today, start before today, or move the first day of a
-  # holiday that has started), holiday_overlaps (another holiday of the learner's own shares a day).
+  # holiday that has started), holiday_overlaps (another holiday of the learner's own shares a day), holiday_changed
+  # (the dates were changed since, or have been changed to these already with the late charges waived, or not, the other way).
   class Change
     NOTICE = 24.hours
 
@@ -108,6 +109,7 @@ module StudentHolidays
         @holiday.reload
         validate!
         refuse_other_dates
+        refuse_other_waiver if by_coach? && after == was
         sort_out
         # The same dates again (a second press after a lost answer) do nothing.
         Shown.check!(@shown, shown, Copy.refusal("holiday_does_other")) unless after == was
@@ -190,6 +192,14 @@ module StudentHolidays
       return if @seen.empty? || @seen == was.map(&:iso8601) || after == was
 
       refuse("holiday_changed", "#{Copy.changed_since('somebody')} The dates now: #{Student::HolidaysPage.dates(*was)}.")
+    end
+
+    # The same dates again, with the switch for the late charges the other way: nothing is waived now, or taken back. updated_at
+    # is when the dates were set or last changed.
+    def refuse_other_waiver
+      return if @holiday.late_charges_as_asked?(@waive, cancelled_at: @holiday.updated_at)
+
+      refuse("holiday_changed", Copy.refusal(@waive ? "holiday_not_waived" : "holiday_waived"))
     end
 
     def refuse(code, message = Copy.refusal(code))
@@ -383,7 +393,7 @@ module StudentHolidays
     def change_record!
       if removing? && !started? then @holiday.destroy!
       elsif removing? then @holiday.update!(ends_on: today - 1)
-      else @holiday.update!(starts_on: @new_dates[0], ends_on: @new_dates[1])
+      elsif after != was then @holiday.update!(starts_on: @new_dates[0], ends_on: @new_dates[1], updated_at: @now)
       end
     end
 
