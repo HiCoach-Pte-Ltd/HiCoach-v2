@@ -3464,6 +3464,7 @@ A coach's holiday for one student (Joshua's answers of 9 Dec 2026, before piece 
 - Who is told (Decided): both parents of a child (Lisa and Tom), or the student when they have their own login, with the dates and each lesson cancelled and what it costs.
 - Late charges (Decided): the review has a "Waive the late charges" switch. Turned on, each lesson inside the coach's cancellation window is waived as the Waive button does: Lisa is still charged and gets the whole lesson back as credit with Daniel.
   - The review's lines say what a late lesson takes and what a lesson in time gives back, as the cancel sheet does: "It's inside your cancellation window, so Lisa is charged S$80.", "so Lisa's 1 h of credit for the lesson is used.", "Nothing is charged. 1 h of credit goes back to Lisa's credits." (Recommended: Claude's choice, 23 Dec 2026)
+  - The same dates sent again with the switch the other way (Recommended: Claude's choice, 26 Dec 2026). Daniel changes the dates, and sends the same dates again with the switch on: nothing is waived by that, and he reads "The holiday has these dates already, and the late charges weren't waived. You can waive a late lesson on its own page." Sent with it off after it was on, nothing is taken back: "The holiday has these dates already, and the late charges are waived."
 
 Details of a coach's holiday for one student (Confirmed by Joshua, 11 Dec 2026; were Claude's choices; built in piece 5d):
 
