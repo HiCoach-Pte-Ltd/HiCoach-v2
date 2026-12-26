@@ -743,4 +743,52 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes CGI.unescapeHTML(response.body), "Only staff named to approve payouts can decide"
     assert_not disagreement.reload.decided?
   end
+
+  def decide_refused
+    travel_to t("2026-12-12 12:30")
+    sign_in_approver
+    @it = Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", now: Time.current).call
+    @decide = decide_admin_disagreement_path(@it)
+    post @decide, params: { choice: "unchanged", decision: " " }
+    assert_response :unprocessable_entity
+  end
+
+  test "signed out on a page that refused a decision, the page opens again after signing in" do
+    decide_refused
+    delete "/admin/sign_in"
+    post @decide, params: { choice: "unchanged", decision: "Both photos show 12:00." }, headers: { "Referer" => "http://www.example.com#{@decide}" }
+    sign_in_approver
+    get response.parsed_body["open"]
+    follow_redirect!
+    assert_select "[data-refused]", /nothing was sent/
+    assert_select "form[action='#{@decide}']", 1
+  end
+
+  test "a press on something gone, from a page that refused a decision, leads back to the page" do
+    decide_refused
+    post "/admin/disagreements/months/#{SecureRandom.uuid}/refund_again", headers: { "Referer" => "http://www.example.com#{@decide}" }
+    2.times { follow_redirect! }
+    assert_select "[data-refused]", Admin::BaseController::GONE
+    assert_select "form[action='#{@decide}']", 1
+  end
+
+  test "what was typed to make up for an old decision comes back when it is refused" do
+    travel_to t("2026-12-12 15:00")
+    sign_in_approver
+    old, newer = lessons(:chloe_today), lessons(:marcus_today)
+    [ [ old, users(:lisa), "12:00" ], [ newer, users(:marcus), "14:00" ] ].each do |lesson, who, at|
+      Disagreement.create!(lesson: lesson, side: "student", opened_by: who, opened_at: t("2026-12-12 11:50"), reason: "Left early.", outcome: "refunded", decision: "All of it.",
+                           refunded_minutes: 60, refunded_cents: 8000, decided_at: t("2026-12-12 #{at}"), decided_by: users(:priya))
+      CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 #{at}"))
+    end
+    stub_const(Admin::DisagreementsController, :DECIDED_SHOWN, 1) do
+      get admin_disagreements_path(decided: "all")
+      form = make_up_admin_disagreement_path(old.disagreement)
+      hidden = css_select("form[action='#{form}'] input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+      post form, params: { **hidden, amount: "90", reason: "Half was meant." }
+      assert_response :unprocessable_entity
+      assert_select "form[action='#{form}'] input[name=amount][value='90']", 1
+      assert_select "form[action='#{form}'] textarea", "Half was meant."
+    end
+  end
 end
