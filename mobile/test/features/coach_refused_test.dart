@@ -347,6 +347,19 @@ void main() {
         ),
       };
 
+  // The other buttons that are off while it is sent. A question that closed
+  // leaves the one that asked it. "Save" has a spinner for its words then.
+  const off = {
+    'a bank account': ['Save'],
+    'class rates removed': ['Remove these rates'],
+    'a promo code stopped': ['Stop code'],
+    'a photo removed': ['Remove photo', 'Change photo'],
+    'a video removed': ['Remove video', 'Replace video'],
+    'Cancel lesson': ['Keep the lesson'],
+    'Skip weeks': ['Go back'],
+    'Weather stop': ['Go back'],
+  };
+
   for (final MapEntry(key: name, value: (open, steps, button, method, path))
       in buttons.entries) {
     testPhone('$name: a second tap sends nothing, why it failed is said, and '
@@ -385,15 +398,19 @@ void main() {
         if (twice) {
           await t.tapAt(at);
           await t.pump(const Duration(milliseconds: 400));
-          // Nor can the coach go back as if it was not sent.
-          final back = switch (name) {
-            'Cancel lesson' => 'Keep the lesson',
-            'Skip weeks' || 'Weather stop' => 'Go back',
-            _ => null,
-          };
-          if (back != null) {
-            final button = find.widgetWithText(TextButton, back);
-            expect(t.widget<TextButton>(button).enabled, isFalse);
+          // Nor can the coach go back as if it was not sent, or be asked
+          // the same question again.
+          for (final words in off[name] ?? const <String>[]) {
+            final buttons = find.ancestor(
+              of: words == 'Save'
+                  ? find.byType(CircularProgressIndicator)
+                  : find.text(words),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            );
+            expect(buttons, findsWidgets, reason: words);
+            for (final b in t.widgetList<ButtonStyleButton>(buttons)) {
+              expect(b.enabled, isFalse, reason: words);
+            }
           }
         }
         gate.complete();
