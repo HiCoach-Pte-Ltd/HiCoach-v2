@@ -25,14 +25,14 @@ module Prices
         coach_sport = @coach.coach_sports.includes(:sport).find_by(id: @coach_sport_id) ||
                       raise(::Requests::Refused.new("not_found", "That isn't one of your sports."))
         plan = Plan.new(@coach, coach_sport, @params, now: @now)
-        # A rise that has started is the class's rate by now, whether or not the nightly job has run.
-        plan.series.each { _1.settle_rate!(@now) }
+        plan.check_shown!
+        plan.series.each(&:save!)
         change = record(plan)
         coach_sport.update!(hourly_rate_cents: plan.rate_cents)
         # A package priced as a discount off the rate follows it (Joshua, 20 Dec 2026).
         packages = Package.follow_rate!(coach_sport)
         if change.nil? && plan.chosen.empty?
-          next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings.", *Lines.packages(packages) ]
+          next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings.", *Lines.unlisted(plan.unlisted), *Lines.packages(packages) ]
         end
 
         counts = Hash.new(0)
@@ -44,14 +44,14 @@ module Prices
         Emails::PriceChange.send_for(@coach, coach_sport.sport, @told)
         Lines.done(plan.sport_name, plan.rate_cents, counts: counts, rises_from: plan.rises_from,
                    one_offs: plan.one_off_lessons.size, kept: plan.rise_for_new_bookings? ? plan.kept.size : 0, told: plan.rise_for_new_bookings?) +
-          Lines.packages(packages)
+          Lines.unlisted(plan.unlisted) + Lines.packages(packages)
       end
     end
 
     private
 
     def record(plan)
-      changed = plan.chosen.reject { plan.waiting?(_1) || (plan.kind(_1) == "same" && !_1.next_rate_cents) }
+      changed = plan.changed
       return if changed.empty? && [ nil, plan.rate_cents ].include?(plan.previous_rate_cents)
 
       rises = changed.any? { plan.kind(_1) == "rise" }

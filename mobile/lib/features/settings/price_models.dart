@@ -14,6 +14,7 @@ class PricePreview {
     required this.choices,
     required this.series,
     required this.lines,
+    this.shown,
   });
 
   final String sportName;
@@ -40,6 +41,10 @@ class PricePreview {
   /// What the change does, for the sheet.
   final List<String> lines;
 
+  /// The list as it stands, to send back with the change ([shownChanged]). Null
+  /// from an older server.
+  final String? shown;
+
   factory PricePreview.fromJson(Map<String, dynamic> json) => PricePreview(
     sportName: jsonString(jsonMap(json, 'sport'), 'name'),
     hourlyRateCents: jsonInt(json, 'hourly_rate_cents'),
@@ -55,6 +60,7 @@ class PricePreview {
     ),
     series: jsonList(json, 'series', PriceSeries.fromJson),
     lines: jsonStrings(json, 'lines'),
+    shown: json['shown'] as String?,
   );
 }
 

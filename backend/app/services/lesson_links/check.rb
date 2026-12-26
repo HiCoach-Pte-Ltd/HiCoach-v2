@@ -46,7 +46,7 @@ module LessonLinks
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, price_line_opens:, hourly_rate_cents:,
-    #   usual_hourly_rate_cents:, ends_on: } (price: what the student pays for a lesson, the distance
+    #   usual_hourly_rate_cents:, ends_on:, shown: } (price: what the student pays for a lesson, the distance
     #   charge included, and price_line says whether there is one; price_line_opens is "trips_start" when it
     #   sends the coach there; the rate the price is at, and the
     #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil)
@@ -61,8 +61,11 @@ module LessonLinks
         price_line: [ Copy.surcharge_form_line(@quote, student_picks: @student_picks), least_line ].compact.join(" "),
         price_line_opens: ("trips_start" if @quote.why == :no_start),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
-        ends_on: (ends_on&.iso8601 unless refusal) }
+        ends_on: (ends_on&.iso8601 unless refusal), shown: self.class.shown(@form, @quote) }
     end
+
+    # What a lesson costs, as the form showed it (Shown): sent back with the lesson.
+    def self.shown(form, quote) = (form.price_cents + quote.cents).to_s
 
     # Why the time can't be had, {code:, message:}, or nil.
     def refusal = refusal_or_skipped_weeks([])

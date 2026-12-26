@@ -55,6 +55,7 @@ module Lessons
 
         why = self.class.why_not(@coach, asked, now: @now)
         refuse(*why) if why
+        Shown.check!(@params[:shown]&.to_s, LessonLinks::Check.shown(form, asked.quote), Copy.refusal("lesson_costs_other"))
         form.repeats ? book_weekly(form, asked) : book(form, asked)
       end
     end

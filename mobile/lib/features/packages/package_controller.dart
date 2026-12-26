@@ -26,7 +26,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
     return CoachPackages.fromJson(json);
   }
 
-  /// Adds a package. Throws ApiError with the API's message when it is
+  /// Adds a package at the price the preview showed ([shown]). Throws ApiError with the API's message when it is
   /// refused (`422 package_price`, `409 package_upfront`, …).
   Future<void> add({
     required String sportId,
@@ -34,6 +34,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
     required PackagePrice price,
     required int expiryWeeks,
     required String payout,
+    String? shown,
   }) {
     final api = ref.read(apiClientProvider);
     final body = {
@@ -51,7 +52,9 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
         null => null,
       },
       now: () async => ids(await _read(api)),
-      send: () => _apply(api.post('/api/v1/coach/packages', body: body)),
+      send: () => _apply(
+        api.post('/api/v1/coach/packages', body: {...body, 'shown': ?shown}),
+      ),
     );
   }
 
@@ -63,6 +66,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
     int? expiryWeeks,
     String? payout,
     String? status,
+    String? shown,
   }) => _apply(
     ref
         .read(apiClientProvider)
@@ -73,6 +77,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
             'expiry_weeks': ?expiryWeeks,
             'payout': ?payout,
             'status': ?status,
+            'shown': ?shown,
           },
         ),
   );

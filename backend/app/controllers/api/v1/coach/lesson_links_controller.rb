@@ -30,7 +30,7 @@ module Api
         end
 
         # POST /api/v1/coach/lesson_links {student, starts_at, duration_minutes, repeats, place_chosen_by,
-        # location_name, court_booker, title, note_for_student, private_note, sport_id}
+        # location_name, court_booker, title, note_for_student, private_note, sport_id, shown}
         def create
           link = ::LessonLinks::Create.new(coach_profile, params, now: Time.current).call
           render json: { lesson_id: link.first_lesson.id, link: ::LessonLinks::Share.call(link) }, status: :created

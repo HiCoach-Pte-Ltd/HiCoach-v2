@@ -411,6 +411,47 @@ void main() {
       expect(find.text('9:00 to 10:00 am'), findsOneWidget);
     });
 
+    testPhone('a price that has changed since is shown, and one more press '
+        'sends the lesson', (t) async {
+      var dollars = 80;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path == checkPath) {
+              return jsonReply(200, {
+                ...checkJson(),
+                'price': 'S\$$dollars',
+                'hourly_rate_cents': dollars * 100,
+                'usual_hourly_rate_cents': dollars * 100,
+                'shown': '${dollars}00',
+              });
+            }
+            if (o.method != 'POST') return null;
+            if ((o.data as Map)['shown'] == '12000') {
+              return jsonReply(201, {'lesson_id': lessonId, 'link': linkJson});
+            }
+            dollars = 120;
+            return errorReply(409, 'shown_changed');
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await tapText(t, 'Send lesson link');
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text(r'S$120'), findsOneWidget);
+      await tapText(t, 'Send lesson link');
+      expect(
+        app
+            .requestsTo('POST', '/api/v1/coach/lesson_links')
+            .map((r) => (r.data as Map)['shown']),
+        ['8000', '12000'],
+      );
+      expect(find.text('Message to Lisa'), findsOneWidget);
+    });
+
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();
       final app = await open(

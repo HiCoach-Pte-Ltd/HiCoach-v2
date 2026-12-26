@@ -267,7 +267,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   /// Runs [call], then goes back to the list. Shows the API's refusal.
-  Future<void> _send(Future<void> Function() call) async {
+  Future<void> _send(
+    CoachPackage? package,
+    Future<void> Function() call,
+  ) async {
     setState(() {
       _sending = true;
       _error = null;
@@ -279,6 +282,11 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       leaveSaved(context, Routes.settingsPackages);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
+      // The package at its price now, under the refusal: one more press saves it.
+      if (e is ApiError && e.code == shownChanged) {
+        await _check(package);
+        if (!mounted) return;
+      }
       setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -290,7 +298,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final hours = package?.hours ?? _readHours(null)!;
     final price = _readPrice(hours)!;
     final weeks = parsePackageWeeks(_weeks.text)!;
+    final shown = _preview?.shown;
     return _send(
+      package,
       () => package == null
           ? notifier.add(
               sportId: _sportId!,
@@ -298,12 +308,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
               price: price,
               expiryWeeks: weeks,
               payout: _payout,
+              shown: shown,
             )
           : notifier.change(
               package.id,
               price: price,
               expiryWeeks: weeks,
               payout: _payout,
+              shown: shown,
             ),
     );
   }
@@ -329,7 +341,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       ),
     );
     if (sure != true || !mounted) return;
-    await _send(() => ref.read(packagesProvider.notifier).remove(package.id));
+    await _send(
+      package,
+      () => ref.read(packagesProvider.notifier).remove(package.id),
+    );
   }
 
   @override
@@ -506,6 +521,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
             onPressed: _busy
                 ? null
                 : () => _send(
+                    package,
                     () => ref
                         .read(packagesProvider.notifier)
                         .change(

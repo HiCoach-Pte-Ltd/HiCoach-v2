@@ -173,6 +173,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
             if (_picked.contains(s.id)) s.id,
         ],
         startsOn: _riseReached(p) ? p.risesFromOn : null,
+        shown: p.shown,
       );
       if (!mounted || !stillOpen(this)) {
         messenger
@@ -183,6 +184,11 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       leaveSaved(context, Routes.settingsRates, lines);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
+      // The list as it is now, under the refusal: one more press does it.
+      if (e is ApiError && e.code == shownChanged) {
+        await _load(p.hourlyRateCents);
+        if (!mounted) return;
+      }
       setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);

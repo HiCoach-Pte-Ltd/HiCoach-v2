@@ -21,6 +21,9 @@ final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 
 const _tennis = '6f1d2c3a-0c55-4a8e-9d1e-2b7c5a9e1f01';
 const _pickleball = '9a7c4e21-3b6d-4f0a-8e5c-1d2b3c4d5e02';
+final _shown =
+    (readExample('coach_price_change')! as Map<String, dynamic>)['shown']
+        as String;
 const _chloe = '4c2a8e60-1f3b-4d5c-9e7a-0b2c4d6e8f13';
 const _classRatesPath = '/api/v1/coach/sports/$_tennis/class_rates';
 const _rise = '8d3f1b72-5e6a-4c7b-9d8e-1f2a3b4c5d60';
@@ -292,6 +295,7 @@ void main() {
         'applies_to': 'some_series',
         'series_ids': [_chloe],
         'starts_on': '2026-12-27',
+        'shown': _shown,
       },
     );
   });
@@ -356,6 +360,7 @@ void main() {
         'applies_to': 'some_series',
         'series_ids': [_chloe],
         'starts_on': '2026-12-27',
+        'shown': _shown,
       },
     );
     // Back on Sports and rates, with what changed.
@@ -363,6 +368,33 @@ void main() {
       find.text('Tennis is now S\$90 an hour for new bookings.'),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('rate-done')), findsOneWidget);
+  });
+
+  testPhone('a list that has changed since is shown again with what the API '
+      'says, and one more press saves', (t) async {
+    var asked = 0;
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
+            jsonReply(200, {
+              ...readExample('coach_price_change')! as Map<String, dynamic>,
+              'shown': 'list ${++asked}',
+            }),
+        ('PATCH', '/api/v1/coach/sports/$_tennis'): (o) =>
+            (o.data as Map)['shown'] == 'list 1'
+            ? errorReply(409, 'shown_changed')
+            : jsonReply(200, readExample('coach_sport_rate')),
+      },
+    );
+    await askNinety(t, app);
+    await t.tap(find.byKey(const ValueKey('applies-all_series')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for shown_changed'), findsOneWidget);
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('rate-done')), findsOneWidget);
   });
 
@@ -379,7 +411,11 @@ void main() {
     await t.pumpAndSettle();
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis').single.data,
-      {'hourly_rate_cents': 9000, 'applies_to': 'new_bookings'},
+      {
+        'hourly_rate_cents': 9000,
+        'applies_to': 'new_bookings',
+        'shown': _shown,
+      },
     );
   });
 
