@@ -773,7 +773,7 @@ void main() {
   testPhone('a refused leave of the line, sent again or pulled down, is not '
       'said any more', (t) async {
     var refuse = true;
-    await _open(
+    final app = await _open(
       t,
       _app(
         reply: (o) => o.path != '$_path/stop_waiting'
@@ -787,6 +787,8 @@ void main() {
     final leave = find.text('Take Ethan off the waiting list');
     await _tap(t, leave);
     expect(said, findsOneWidget);
+    // The class may have changed meanwhile, so it is read again.
+    expect(app.requestsTo('GET', _path), hasLength(2));
     await t.drag(find.byType(Scrollable).first, const Offset(0, 400));
     await t.pumpAndSettle();
     expect(said, findsNothing);
@@ -1651,6 +1653,9 @@ void main() {
       await _tap(t, send);
       final said = find.text('test message for class_full');
       expect(said.hitTestable(), findsOneWidget);
+      // Asked again, it isn't said behind the sheet.
+      await openSheet(t);
+      expect(said, findsNothing);
     });
 
     testPhone('a refusal of what was ticked or typed stays in the sheet, '
@@ -2047,6 +2052,34 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
     });
 
+    testPhone('the two ways wait while it is being sent', (t) async {
+      final app = await openWaitSheet(t);
+      await _tap(t, inSheet(find.text('Join automatically')));
+      final answer = slow(app);
+      await t.ensureVisible(waitSend);
+      await t.tap(waitSend);
+      await t.pump();
+      final tell = inSheet(find.text("Tell me when there's a place"));
+      await t.tap(tell, warnIfMissed: false);
+      await t.pump();
+      expect(
+        t
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        'automatic',
+      );
+      expect(
+        t
+            .widgetList<RadioListTile<String>>(
+              find.byType(RadioListTile<String>),
+            )
+            .map((way) => way.enabled),
+        everyElement(isFalse),
+      );
+      answer();
+      await t.pumpAndSettle();
+    });
+
     testPhone('a screen reader hears the two ways as one choice, each with '
         'what it means', (t) async {
       final semantics = t.ensureSemantics();
@@ -2351,6 +2384,35 @@ void main() {
         }
       });
     }
+
+    testPhone('with reduce motion it is back at its title at once', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await openLink(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', byCode) => jsonReply(200, open()),
+            ('POST', '$byCode/join') => jsonReply(200, {
+              'notice': null,
+              'group_class': _class(),
+            }),
+            _ => null,
+          },
+        ),
+      );
+      t.view.physicalSize = const Size(390, 600);
+      await t.pumpAndSettle();
+      await _tap(t, find.text('Join the class'));
+      final scroll = Scrollable.of(
+        t.element(find.text('Message Daniel', skipOffstage: false)),
+      ).position;
+      final places = <double>{};
+      scroll.addListener(() => places.add(scroll.pixels));
+      await _tap(t, find.text('Join the class').last);
+      expect(places, {0});
+    });
 
     testPhone('it can be joined from there; a place then goes by the class, '
         'not the link', (t) async {
