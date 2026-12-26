@@ -19,7 +19,7 @@ module Student
           approve: approve(lost_hold_line, approve_line || (booking_line unless @page.other_payer)),
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: @page.rows.map { |label, value| { label: label, value: value, maps_url: (@page.maps_url if label == "Place") } },
-          notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
+          notes: notes, buttons: Changes.buttons(@page), **({ take_back_shown: Requests::TakeBack.shown(@lesson) } if @page.take_back_path), coach_request: Changes.coach_request(@page.request_card),
           own_request: Changes.own_request(@page.own_request_card), other_times: Changes.other_times(@page, week: @page.skipped_week), report_weather: report_weather,
           report_no_show: report_no_show, take_back_no_show: take_back_no_show,
           disagreement: DisagreementScreen.box(@page.disagreement, @lesson), report_disagreement: report_disagreement,

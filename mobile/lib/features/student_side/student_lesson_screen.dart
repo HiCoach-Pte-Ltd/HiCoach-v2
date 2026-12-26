@@ -374,7 +374,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                     OutlinedButton(
                       onPressed: _sending != null
                           ? null
-                          : () => _send('take_back', _At.takeBack),
+                          : () => _send(
+                              'take_back',
+                              _At.takeBack,
+                              body: {'shown': ?lesson.takeBackShown},
+                            ),
                       child: _words(label, sending: _sending == 'take_back'),
                     ),
                     ?refusalAt(_At.takeBack),

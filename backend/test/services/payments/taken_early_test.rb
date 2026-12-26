@@ -1101,6 +1101,20 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
   end
 
+  test "taking the request back on a page from before the money was taken does nothing until the page says what becomes of it" do
+    lesson.update!(status: "waiting_for_coach")
+    press = ->(shown) { Requests::TakeBack.new(sarah, Lesson.find(lesson.id), now: Time.current, shown: shown).call }
+    old = Requests::TakeBack.shown(Lesson.find(lesson.id))
+    taken
+
+    refused = assert_raises(Requests::Refused) { press.(old) }
+    assert_equal "What happens to the money for this lesson has changed, so your request isn't taken back yet. Check it and press again.", refused.message
+    assert_equal [ "waiting_for_coach", [] ], [ lesson.reload.status, batches ]
+
+    press.(Requests::TakeBack.shown(Lesson.find(lesson.id)))
+    assert_equal [ "cancelled", [ 60 ] ], [ lesson.reload.status, batches.map(&:second) ]
+  end
+
   test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
     lesson(minutes: 120)

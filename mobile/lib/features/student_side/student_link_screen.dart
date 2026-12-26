@@ -589,7 +589,7 @@ class _DeclineSheet extends ConsumerStatefulWidget {
   const _DeclineSheet({required this.code, required this.decline});
 
   final String code;
-  final ({String question, String line, String button, String keep}) decline;
+  final DeclineQuestion decline;
 
   @override
   ConsumerState<_DeclineSheet> createState() => _DeclineSheetState();
@@ -614,7 +614,11 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
     final page = router.state.uri.path;
     final link = ref.read(provider.notifier);
     try {
-      final notice = await keepUntilDone(context, provider, link.decline);
+      final notice = await keepUntilDone(
+        context,
+        provider,
+        () => link.decline(widget.decline.shown),
+      );
       if (mounted) closeLessonSheet<String>(context);
       sayNotice(messenger, notice);
       goBackFrom(router, page);

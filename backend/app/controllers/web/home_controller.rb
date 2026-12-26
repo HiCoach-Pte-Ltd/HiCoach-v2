@@ -89,7 +89,7 @@ module Web
 
       series = lesson.recurring_series
       record = series&.status == "waiting_for_coach" ? series : lesson
-      ::Requests::TakeBack.new(current_user, record, now: Time.current).call
+      ::Requests::TakeBack.new(current_user, record, now: Time.current, shown: text_param(:shown)).call
       flash[:notice] = ::Student::LessonPage::TAKEN_BACK_NOTICE
       redirect_to "/home"
     rescue Requests::Refused => e

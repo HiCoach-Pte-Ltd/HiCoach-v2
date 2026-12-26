@@ -41,12 +41,12 @@ module Api
           done ::Student::MovePage.sent_notice(@lesson)
         end
 
-        # POST /api/v1/student/lessons/:id/take_back: a booking the coach hasn't answered (for the first lesson
-        # of a weekly request, the whole request).
+        # POST /api/v1/student/lessons/:id/take_back {shown}: a booking the coach hasn't answered (for the first lesson
+        # of a weekly request, the whole request). shown is the lesson's take_back_shown, as it came.
         def take_back
           series = @lesson.recurring_series
           weekly = series&.status == "waiting_for_coach"
-          ::Requests::TakeBack.new(current_user, weekly ? series : @lesson, now: Time.current).call
+          ::Requests::TakeBack.new(current_user, weekly ? series : @lesson, now: Time.current, shown: text_param(:shown)).call
           done weekly ? ::Student::LessonPage::TAKEN_BACK_NOTICE : ::Student::LessonPage::TAKEN_BACK_HERE
         end
 

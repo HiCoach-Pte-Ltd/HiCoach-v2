@@ -923,6 +923,10 @@ void main() {
     await t.pumpAndSettle();
 
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
+    // What the sheet said, sent back as it came.
+    expect(app.requestsTo('POST', '$_path/decline').single.data, {
+      'shown': '0',
+    });
     expect(find.text(_notice), findsOneWidget);
     expect(_at(app), Routes.studentHome);
     expect(find.text('Accept this lesson?'), findsNothing);
