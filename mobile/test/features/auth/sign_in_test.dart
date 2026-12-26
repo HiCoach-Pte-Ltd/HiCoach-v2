@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart'
         SizedBox,
         TextField,
         TextInputType;
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart'
     show SignInNotLoaded, SocialSignIn;
@@ -88,6 +89,13 @@ void testOn(
     await body(t);
   });
 }
+
+/// The colour "Sign in with email" is drawn in, on Ink.
+Color? _emailWords(WidgetTester t) => t
+    .renderObject<RenderParagraph>(find.text('Sign in with email'))
+    .text
+    .style
+    ?.color;
 
 void main() {
   testWidgets('the headline keeps its words whole on a small phone with text '
@@ -779,6 +787,27 @@ void main() {
       },
     );
 
+    testOn(
+      TargetPlatform.iOS,
+      'the email button can be read while Google signs in',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => jsonReply(201, sessionJson())),
+        );
+        await app.pump(t);
+        await t.pumpAndSettle();
+        expect(_emailWords(t), HiCoachColors.brand.emerald400);
+        final answer = Completer<void>();
+        app.adapter.hold = answer.future;
+        await t.tap(find.text('Continue with Google'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        expect(_emailWords(t), HiCoachColors.brand.greyOnDark);
+        answer.complete();
+        await t.pumpAndSettle();
+      },
+    );
+
     testOn(TargetPlatform.iOS, 'Continue is disabled while sending', (t) async {
       final answer = Completer<ResponseBody>();
       final app = TestApp(reply: googleReply(() => answer.future));
@@ -968,6 +997,22 @@ void main() {
       answer.complete();
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '/api/v1/sessions/google'), hasLength(1));
+    });
+
+    testWidgets('the email button can be read while Google is checked', (
+      t,
+    ) async {
+      final app = await open(t);
+      expect(_emailWords(t), HiCoachColors.brand.emerald400);
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.ensureVisible(find.text(google));
+      await t.tap(find.text(google));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(_emailWords(t), HiCoachColors.brand.greyOnDark);
+      answer.complete();
+      await t.pumpAndSettle();
     });
 
     testWidgets('an email with a password asks for it once', (t) async {
