@@ -20,6 +20,7 @@ import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../links/link_models.dart';
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -198,8 +199,9 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       return SettingsPage(
         title: 'New rate',
         children: [
-          if (sports.isLoading)
-            Center(child: CircularProgressIndicator(color: c.emerald700))
+          // Still loading once it failed: it is tried again by itself.
+          if (sports.isLoading && !sports.hasError)
+            const Center(child: HcWaiting())
           else ...[
             HcTold(
               child: Text(

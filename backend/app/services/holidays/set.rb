@@ -17,12 +17,14 @@ module Holidays
   # the lesson rules: one with a student in it that is less than 24 hours away gets a point too.
   class Set
     # points: false when staff close a day for a coach who can't (Admin::CoachDays): no penalty point.
-    def initialize(coach_profile, starts_on:, ends_on:, now:, points: true)
+    # shown: the review's, as it was sent back; nil from an older app, and then nothing is compared.
+    def initialize(coach_profile, starts_on:, ends_on:, now:, points: true, shown: nil)
       @coach = coach_profile
       @starts_on = starts_on
       @ends_on = ends_on
       @now = now
       @points = points
+      @shown = shown
     end
 
     # The review as it was before setting, with done: the Holiday-done card.
@@ -30,6 +32,7 @@ module Holidays
       CoachLock.with(@coach) do
         preview = Coach::HolidayPreview.new(@coach, starts_on: @starts_on, ends_on: @ends_on, now: @now)
         review = preview.call
+        Shown.check!(@shown, preview.shown, Copy.refusal("holiday_does_other"))
         holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: @starts_on, ends_on: @ends_on, set_at: @now)
 
         children = Set.children(preview.items, @coach)

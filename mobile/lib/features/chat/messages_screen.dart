@@ -14,6 +14,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_top.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/waiting.dart';
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
@@ -37,7 +38,7 @@ class MessagesScreen extends ConsumerWidget {
     } else if (state.hasError && !signedOut) {
       body = ChatListFailed(onRetry: () => ref.invalidate(chatListProvider));
     } else {
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = const Center(child: HcWaiting());
     }
 
     return Scaffold(

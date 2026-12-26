@@ -80,7 +80,7 @@ class _LockScreenCoverState extends ConsumerState<LockScreenCover>
           ),
         ),
         if (over)
-          ColoredBox(
+          Material(
             color: c.paper,
             child: SafeArea(
               child: Center(

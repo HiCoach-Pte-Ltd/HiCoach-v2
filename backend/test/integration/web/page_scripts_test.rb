@@ -181,6 +181,60 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "the credit lasts shorter by now: the PayNow button and the bank's step take nothing, and each goes on when pressed again" do
+    changed = "How long the credit lasts has changed, so nothing is bought yet. Check it and press again."
+    lisa_with_a_card
+    with_paynow do |fake|
+      open_page(package_page)
+      @package.update!(expiry_weeks: 4)
+      next_page { find("#paynow-start").click }
+      assert_text changed
+      assert_text "9 Jan 2027"
+      assert_no_selector "#bank-form"
+
+      fake.needs_action = true
+      next_page { find("#buy-pay").click }
+      fake.needs_action = false
+      @package.update!(expiry_weeks: 8)
+      next_page { find("#pay-start").click }
+      assert_text changed
+      assert_empty PackagePurchase.where(payer: lisa, status: %w[starting paid])
+      find("#pay-start").click
+      assert_selector "#bank-form"
+      assert_equal 8, PackagePurchase.find_by!(payer: lisa, status: "starting").expiry_weeks
+    end
+  end
+
+  test "a place picked on the booking page: a distance charge that is now also charged with no trip is said before anything is booked" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home, surcharge_when_no_trip: false)
+    lisa_with_a_card
+    with_places do
+      with_trips do
+        open_page(BOOKING)
+        find("[data-day='day-2026-12-13']").click
+        find("label:has(#{PICKED.first})").click
+        find("details:has(#book-place) > summary").click
+        pick = lambda do |says|
+          find("#book-place").set("")
+          find("#book-place").set("kallang tennis")
+          find(".web-place-option", text: "Kallang Tennis Centre").send_keys(:enter)
+          assert_text says
+        end
+        pick.("It isn't charged if the lesson is cancelled.")
+        daniel.update!(surcharge_when_no_trip: true)
+        next_page { find("[data-book-form] [type=submit]").click }
+        assert_text "Pick the place again to see it, then ask."
+        assert_not Lesson.exists?(payer: lisa, created_via: "student_booking")
+
+        find("details:has(#book-place) > summary").click if has_no_selector?("#book-place", wait: 0)
+        pick.("It is still charged if you cancel late")
+        next_page { find("[data-book-form] [type=submit]").click }
+        assert Lesson.find_by!(payer: lisa, created_via: "student_booking").surcharge_when_no_trip
+      end
+    end
+  end
+
   test "a new card: what the bank refuses is said and the same form takes another, and a card saved is asked for once" do
     signed_in(lisa)
     with_payments do |fake|
@@ -335,6 +389,66 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  INSTAGRAM = "Mozilla/5.0 (Linux; Android 14; SM-S918B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android".freeze
+  # What each app's own browser calls itself, and the phones' own browsers.
+  INSIDE = [ INSTAGRAM, "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.10.0" ].freeze
+  OUTSIDE = [ "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+              "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" ].freeze
+
+  def calls_itself(name) = page.driver.browser.execute_cdp("Network.setUserAgentOverride", userAgent: name)
+
+  def with_google_and_apple
+    was = ENV["APPLE_WEB_CLIENT_ID"]
+    ENV["APPLE_WEB_CLIENT_ID"] = "web-apple"
+    with_google { yield }
+  ensure
+    ENV["APPLE_WEB_CLIENT_ID"] = was
+  end
+
+  test "inside another app, such as Instagram, the sign-in says how to open the page in the phone's browser, and email works" do
+    with_google_and_apple do
+      INSIDE.zip(%w[Chrome Safari Safari]).each do |name, browser|
+        calls_itself(name)
+        open_page(BOOKING)
+        first("a[href='#sign-in']").click
+        assert_selector "#sign-in .web-outside", text: "choose to open this page in #{browser}"
+        assert_no_selector "#google-sign-in, #apple-sign-in, #sign-in-new, .web-or"
+      end
+      execute_script("Object.defineProperty(navigator, 'clipboard', { value: undefined })")
+      find("#outside-copy").click
+      assert_selector "#outside-link a", text: BOOKING
+      find("#sign-in summary").click
+      find("#sign-in [name=email]").set(lisa.email)
+      find("#sign-in [name=password]").set("correct-horse")
+      next_page { find("#sign-in form [type=submit]").click }
+      assert_link "Account"
+
+      # A new tab may never open there.
+      link = find("footer a", text: "Terms")
+      execute_script("arguments[0].addEventListener('click', function (event) { event.preventDefault(); })", link)
+      link.click
+      assert_nil link["target"].presence
+    end
+  end
+
+  test "in a phone's or computer's own browser both buttons stand, and Apple's says so when no window can open" do
+    with_google_and_apple do
+      OUTSIDE.each do |name|
+        calls_itself(name)
+        open_page(BOOKING)
+        first("a[href='#sign-in']").click
+        assert_selector "#google-sign-in"
+        assert_selector "#apple-sign-in"
+        assert_no_selector ".web-outside"
+      end
+      execute_script("window.open = function () { return null; }")
+      find("#apple-sign-in").click
+      assert_selector "#sign-in-error", text: "Apple's window didn't open."
+    end
+  end
+
   # Google says who pressed its button: Lisa, by her address.
   def with_google
     was = ENV["GOOGLE_WEB_CLIENT_ID"]
@@ -362,6 +476,27 @@ class WebPageScriptsTest < BrowserTest
       next_page { press_place("#google-sign-in") }
       assert_link "Account"
       assert_current_path BOOKING
+    end
+  end
+
+  test "while Google's sign-in waits the box is dimmed and sends nothing more, and no answer is said after a while" do
+    with_google do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      page.execute_script("var usual = AbortSignal.timeout; AbortSignal.timeout = function () { return usual.call(AbortSignal, 1500); };")
+      between.hold = "POST /auth/google"
+      press_place("#google-sign-in")
+      assert_selector ".web-sign-in[aria-busy]"
+      assert_equal "One moment", find("#web-sending", visible: :all).text(:all)
+      page.execute_script("hicoachGoogle({ credential: 'x' })")
+      assert_selector "#sign-in-error", text: "No answer yet. Check your connection, then try again."
+      assert_no_selector ".web-sign-in[aria-busy]"
+      assert_equal 1, times_sent("POST /auth/google")
+
+      between.hold = nil
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Enter its password once"
+      assert_no_selector ".web-sign-in[aria-busy]"
     end
   end
 

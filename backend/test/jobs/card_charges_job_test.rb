@@ -604,6 +604,7 @@ class CardChargesJobTest < ActiveJob::TestCase
     2.times { back_at("2026-12-15 11:05") }
     assert_equal [ "completed", 8000, "no_card" ], [ taught.reload.status, taught.unpaid_charge&.amount_cents, taught.unpaid_charge&.reason ]
     assert_equal 1, Notification.where(user: sarah, kind: "lesson_unpaid").count
+    assert_match(/\ASarah had no card to charge for the lesson on /, Notification.where(kind: "lesson_not_paid_yet").sole.body)
     assert_empty CoachEarning.where(lesson: taught)
   end
 

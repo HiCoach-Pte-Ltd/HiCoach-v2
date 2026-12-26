@@ -3,7 +3,7 @@
 For whoever answers WhatsApp on 9737 5966. Keep this page open. It has three parts: [the morning](#1-the-morning),
 [what people ask](#2-what-people-ask) and [what you never do](#3-what-you-never-do).
 
-Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 35 questions.
+Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 42 questions.
 [The staff handbook](staff-handbook.md) has every job in the panel, step by step. When a page in the panel says something else than
 this one, the panel is right: tell Joshua.
 
@@ -95,6 +95,13 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [My lesson is at the wrong time](support/answers.md#33-my-lesson-is-at-the-wrong-time) | You, Joshua if the old app had another time |
 | [I get no emails](support/answers.md#34-i-get-no-emails-from-hicoach) | You, Joshua if several people say so |
 | [I asked my bank for my money back](support/answers.md#35-i-asked-my-bank-for-my-money-back) | You, and Joshua the same day |
+| [My bank wants me to approve the payment](support/answers.md#36-my-bank-wants-me-to-approve-the-payment) | You |
+| [My coach sent me a link](support/answers.md#37-my-coach-sent-me-a-link-what-do-i-do) | You |
+| [I bought 4 hours and see 3](support/answers.md#38-i-bought-4-hours-and-i-see-only-3) | You, Joshua if it doesn't add up |
+| [Can both my children use the credit?](support/answers.md#39-can-both-my-children-use-the-same-credit) | You |
+| [Where is my money from the old app? (a coach)](support/answers.md#40-im-a-coach-where-is-my-money-from-the-old-app) | You, then Joshua |
+| [How do I send a first lesson? (a coach)](support/answers.md#41-im-a-coach-how-do-i-send-a-student-their-first-lesson) | You |
+| [Can I get a receipt?](support/answers.md#42-can-i-get-a-receipt-or-a-list-of-what-i-paid) | You, Joshua for a tax invoice |
 
 ### I didn't get my code
 
@@ -124,6 +131,7 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
+| Anything, and they opened a link in Instagram, Facebook, TikTok or another app, and see no Google or Apple button | "Google and Apple don't work inside that app. Please tap 'Copy link' on the page, open Safari or Chrome, and paste it there." |
 | Signs in with password | "Please tap 'Forgot password?'. We email you a code, and you choose a new password." |
 | Their page, found by name or number, with another email than they typed | "Please try the other email addresses you use. You may have signed up with one of those." Don't write which email it is. |
 | Nobody, by email, name or number | "Please try the other email addresses you use, and 'Continue with Google' and 'Continue with Apple' too. If none works, tell us the emails you may have used in the old app." Don't say that an email isn't known. |
@@ -426,6 +434,7 @@ A coach. **Look:** one of the lessons they mean, on **Lessons**, **Money**.
 |---|---|
 | "Paid with credit: 1 h, from the old app" | "This lesson was paid with credit from the old app. That credit adds nothing to the new wallet." |
 | "Paid in the old app" | "This lesson was paid in the old app, so it adds nothing to the new wallet." |
+| "Given back in the old app, or still to be: look there for its payment" | "Thank you. I'm asking about it and will write to you again." Then to Joshua: he looks in Stripe. |
 | "Owed" | "The student's card didn't pay for this lesson yet. It is added to your wallet once they have paid." |
 | "Coach's earning" with an amount | "This lesson added [amount] to your wallet, after HiCoach's fee." |
 
@@ -484,7 +493,7 @@ Does **Reports** say that the student reported the coach? Then see [The coach di
 
 Somebody has a new WhatsApp number, or typed it wrong. Only they can change it, and coaches and students reach them at the one on their page.
 
-**Look:** the number at the top of their page. Be sure first that it is them: an email from the email on their page.
+**Look:** the number at the top of their page. Be sure first that it is them: write to the email on their page, and wait for their reply to it. An email that only seems to come from there proves nothing.
 
 **Paste, to a student or parent:** "Please open Account, tap 'WhatsApp number', and type the new one. Your coaches then reach you there."
 **Paste, to a coach:** "Please open Settings, tap 'WhatsApp number', and type the new one. Your students then reach you there."

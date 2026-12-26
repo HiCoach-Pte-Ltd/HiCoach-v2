@@ -272,6 +272,8 @@ module PackageLinks
 
     # "Paying with Visa ending 4242", beside the card page's "Change".
     def paying_with = "Paying with #{card.label}"
+    # Sent back with the press, so that no other card pays (Shown.check_card!).
+    def shown_card = card.label
 
     # Under "Renew automatically" (Packages::Renew, which buys nothing once the price has gone up or the credit lasts shorter). A promo code comes off this purchase only, so the hint
     # says what a renewal costs before the student pays.
@@ -322,6 +324,8 @@ module PackageLinks
     # sentences beside it. The page and the app send it back with the press, and a press whose figure is no
     # longer the price is refused, not charged at a price nobody was shown (Packages::Buy).
     def shown_cents = quote.due_cents
+    # The same of how long the credit lasts, which "Use it by" says (Packages::Buy.shown).
+    def shown = Packages::Buy.shown(@package)
 
     # Under the button.
     def payment_line

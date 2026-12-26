@@ -75,6 +75,12 @@ class Lesson < ApplicationRecord
   # The lessons of weekly weeks that are back on after a holiday: the one cancelled, or the one made since.
   def self.back_on(weeks) = weeks.filter_map { _1.lesson || find_by(recurring_series: _1.series, starts_at: _1.starts_at, status: "confirmed") }
 
+  # Finished in the old app, which gave its money back or still owed it (Import::V1::PastLessons): nobody is told here that nothing was
+  # charged. Cancellation#in_old_app? is the same for a cancelled one.
+  def money_unclear_in_old_app?
+    paid_in_old_app.nil? && status == "completed" && V1Import.exists?(v2_table: "lessons", v2_id: id, created_at: ends_at..)
+  end
+
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
@@ -102,6 +108,11 @@ class Lesson < ApplicationRecord
     free = Cancellation.where.not(id: Cancellations::Rules.chargeable).where.not(id: Cancellation.joins(:moves).where("v1_imports.created_at >= cancellations.cancelled_at"))
     paid = where(paid_in_old_app: true)
     paid.where(status: "cancelled", id: free.select(:lesson_id)).or(paid.where(status: "declined"))
+  end
+  # Paid for in the old app and taught here, after the move: it adds nothing to the coach's wallet.
+  scope :paid_there_taught_here, -> do
+    where(paid_in_old_app: true, status: %w[confirmed completed])
+      .where("EXISTS (SELECT 1 FROM v1_imports WHERE v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id AND v1_imports.created_at < lessons.ends_at)")
   end
   # Those of them on staff's list, to give back in Stripe by hand and mark as given back (OldAppRefund).
   scope :old_app_to_give_back, -> { old_app_money_back.where.not(id: OldAppRefund.standing.select(:lesson_id)) }

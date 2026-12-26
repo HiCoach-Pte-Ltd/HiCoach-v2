@@ -886,7 +886,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         get PAGE
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00" ], note: note }
         fields = css_select("form#card-ask input[type=hidden]").map { [ _1["name"], _1["value"] ] }.reject { |name, _| name == "authenticity_token" }
-        assert_equal [ [ "card_added", "1" ], [ "length", "30" ], [ "note", note ], [ "shown_cents", "4000" ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ],
+        assert_equal [ [ "card_added", "1" ], [ "length", "30" ], [ "note", note ], [ "shown", "hours24-part" ], [ "shown_cents", "4000" ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ],
                      fields.sort
         post "/account/card", params: { intent_id: intent }, as: :json
         assert_response :ok
@@ -1249,7 +1249,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
           ticket = response.parsed_body["suggestions"][0]["ticket"]
           post "#{PAGE}/place", params: { ticket: ticket, session: "typing-1" }, as: :json
           assert_response :ok
-          assert_equal({ "name" => "Kallang Tennis Centre", "address" => "Kallang Tennis Centre, 52 Stadium Rd, Singapore", "charge_cents" => 3000,
+          assert_equal({ "name" => "Kallang Tennis Centre", "address" => "Kallang Tennis Centre, 52 Stadium Rd, Singapore", "charge_cents" => 3000, "shown" => "dropped",
                          "charge_line" => "Daniel adds a S$30 distance charge to each lesson here, because the place is 5 km or more from " \
                                           "where Daniel's trips start. It isn't charged if the lesson is cancelled." }, response.parsed_body)
           assert_empty Lesson.where(payer: lisa, created_via: "student_booking"), "asking about a place books nothing"

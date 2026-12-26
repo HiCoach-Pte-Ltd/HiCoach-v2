@@ -132,6 +132,7 @@ const lateCancel = {
     {'counts': true, 'label': r'S$50 each, as if Priya came'},
     {'counts': false, 'label': r'S$60 each, the rate for 2'},
   ],
+  'shown': '2-5000-6000',
 };
 const chosenLine =
     r"Priya cancelled late and pays S$50. You chose that Priya doesn't count "
@@ -646,6 +647,32 @@ void main() {
       await tapText(t, 'Create class link');
       final body = sentBody(app, 'POST', classesPath);
       expect((body['listed'], body['prerequisite']), (true, 'Can serve'));
+    });
+
+    testPhone('the weeks left out go back as shown, and when they have changed '
+        'the form shows the new ones', (t) async {
+      var weeks = 0;
+      final app = await openClassForm(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method == 'POST') return errorReply(409, 'shown_changed');
+            if (o.path != '$classesPath/check') return null;
+            weeks++;
+            return jsonReply(200, {
+              'refusal': null,
+              'warnings': ['Week $weeks is skipped.'],
+              'shown': 'weeks $weeks',
+            });
+          },
+        ),
+      );
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      final had = weeks;
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['shown'], 'weeks $had');
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text('Week ${had + 1} is skipped.'), findsOneWidget);
     });
 
     testPhone('a first class needs a place and a rate for every size', (
@@ -1433,7 +1460,10 @@ void main() {
       expect(find.text(r'S$50 each, as if Priya came'), findsOneWidget);
 
       await tapText(t, r'S$60 each, the rate for 2');
-      expect(sentBody(app, 'POST', path), {'counts': false});
+      expect(sentBody(app, 'POST', path), {
+        'counts': false,
+        'shown': '2-5000-6000',
+      });
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
     });
@@ -1551,12 +1581,12 @@ void main() {
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
         'rates': [
           {'students': 2, 'hourly_rate_cents': 7000},
-          {'students': 3, 'hourly_rate_cents': 5000},
-          {'students': 4, 'hourly_rate_cents': 5500},
         ],
         'location_name': 'Kallang Tennis Centre',
         'location_detail': 'Court 3',
         'starts_on': '2026-12-27',
+        // Not the place: another phone may have changed it since.
+        'changed': ['rates'],
       });
       expect(find.text('Save and tell students'), findsNothing);
     });

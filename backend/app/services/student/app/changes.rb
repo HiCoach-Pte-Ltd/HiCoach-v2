@@ -59,7 +59,7 @@ module Student
         picking = !page.ask_scope? && !page.ask_until?
         days = picking ? page.days : []
         { scope: page.scope, until_on: page.until_on&.iso8601, title: page.title, keep_label: page.keep_label,
-          coach_slug: page.lesson.coach_profile.slug,
+          coach_slug: page.lesson.coach_profile.slug, shown: page.shown,
           scope_choices: page.ask_scope? ? page.scope_choices.map { |scope, label, hint| { scope: scope, label: label, hint: hint } } : [],
           until_hint: (page.until_hint if page.ask_until?), until_label: (page.until_label if page.ask_until?),
           until_choices: page.ask_until? ? page.until_choices.map { |value, label| { value: value, label: label } } : [],

@@ -183,6 +183,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
   display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4) var(--space-5);
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
+.web-sign-in[aria-busy] { opacity: 0.5; pointer-events: none; }
 .web-sign-in > * { width: 100%; max-width: 360px; }
 .web-sign-in > .web-box-title { text-align: center; }
 .web-sign-in .web-hint { margin-bottom: var(--space-2); font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
@@ -205,6 +206,14 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 /* Zoomed to 200% on a small phone "Continue" is as wide as the button: the room goes to the word. */
 @media (max-width: 239px) { .web-google-face { gap: var(--space-2); padding-inline: 0; } }
 .web-google-real { position: absolute; top: 50%; left: 50%; width: 400px; height: 44px; opacity: 0; transform: translate(-50%, -50%) scaleY(1.5); }
+/* Inside another app, such as Instagram (web/shared/_inside_app_script): what needs the phone's own browser goes, and
+   how to get there takes its place. */
+.web-outside, .web-inside-only { display: none; }
+.web-inside-app .web-outside { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-inside-app .web-inside-only { display: block; }
+.web-inside-app .web-own-browser { display: none; }
+.web-outside p, .web-outside .web-button { margin: 0; }
+.web-outside [hidden] { display: none; }
 .web-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--grey); font-size: 14px; line-height: 20px; }
 .web-or::before, .web-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .web-email > summary {

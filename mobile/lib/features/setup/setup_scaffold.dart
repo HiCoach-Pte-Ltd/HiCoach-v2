@@ -7,7 +7,9 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/waiting.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
@@ -105,7 +107,7 @@ class SetupLoading extends StatelessWidget {
     if (error == null) {
       return Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space40),
-        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+        child: const Center(child: HcWaiting()),
       );
     }
     return Padding(
@@ -113,9 +115,12 @@ class SetupLoading extends StatelessWidget {
       child: Column(
         spacing: HiCoachShape.space16,
         children: [
-          Text(
-            "Couldn't load this page.",
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          HcTold(
+            child: Text(
+              "Couldn't load this page.",
+              textAlign: TextAlign.center,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
         ],

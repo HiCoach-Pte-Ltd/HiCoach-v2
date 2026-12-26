@@ -7,4 +7,9 @@ module Shown
   def self.check!(sent, now, message)
     raise Requests::Refused.new(CODE, message) unless sent.nil? || sent == now
   end
+
+  # The card the screen named ("Paying with Visa ending 4242"), as it named it. Having no card is the service's own refusal.
+  def self.check_card!(sent, card)
+    check!(sent, card.label, Copy.card_changed(card)) if card
+  end
 end

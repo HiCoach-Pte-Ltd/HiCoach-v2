@@ -39,8 +39,13 @@ class BrowserTest < ActionDispatch::SystemTestCase
         place.append(button);
       });
     JS
+    # Apple's sign-in, whose second window is closed at once.
+    APPLE = <<~JS.freeze
+      window.AppleID = { auth: { init: function () {}, signIn: function () { window.open("/robots.txt"); return Promise.reject(); } } };
+    JS
     SCRIPTS = { "https://static.airwallex.com/components/sdk/v1/index.js" => [ "/stand-in/airwallex.js", AIRWALLEX ],
-                "https://accounts.google.com/gsi/client" => [ "/stand-in/google.js", GOOGLE ] }.freeze
+                "https://accounts.google.com/gsi/client" => [ "/stand-in/google.js", GOOGLE ],
+                "https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" => [ "/stand-in/apple.js", APPLE ] }.freeze
 
     attr_reader :sent
     attr_accessor :hold, :lose, :google_blocked

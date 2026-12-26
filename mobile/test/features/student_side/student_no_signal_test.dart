@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
@@ -163,7 +164,13 @@ void main() {
     final app = studentApp(now: _morning.add(const Duration(days: 1)));
     await keep(app);
     await app.pump(t);
-    expect(find.text('Last updated Sat 12 Dec, 8:10 am'), findsOneWidget);
+    final line = find.text('Last updated Sat 12 Dec, 8:10 am');
+    expect(line, findsOneWidget);
+    // Flutter underlines words in yellow that have no page around them.
+    expect(
+      t.renderObject<RenderParagraph>(line).text.style?.decoration,
+      isNot(TextDecoration.underline),
+    );
     expect(find.text('Today'), findsNothing);
     expect(find.text('Sat 12 Dec'), findsWidgets);
   });

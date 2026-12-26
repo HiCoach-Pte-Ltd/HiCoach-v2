@@ -16,7 +16,7 @@ module GroupClasses
     def self.in_ids(group_class) = group_class.places.confirmed.pluck(:learner_id)
 
     # The learners now in line who weren't. Refused as joining the class is, and: class_way,
-    # class_list_closed, class_in_line (all of them are in the class or in line already).
+    # class_list_closed, class_in_line (all of them are in the class or in line already), shown_changed.
     def call
       refuse("class_way") unless GroupClassWait::WAYS.include?(@way)
 
@@ -30,6 +30,8 @@ module GroupClasses
         there = self.class.in_ids(@class) + WaitingList.waits(@class).pluck(:learner_id)
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
+        check_shown("class_wait_changed", :shown)
+        check_shown_card if card_pays?
 
         fresh.each { GroupClassWait.create!(group_class: @class, learner: _1, payer: @user, way: @way) }
       end
@@ -44,6 +46,7 @@ module GroupClasses
 
     private
 
-    def check_card = (refuse("card_needed", "class_wait_card_needed") if @way == "automatic")
+    def check_card = (refuse("card_needed", "class_wait_card_needed") if card_pays?)
+    def card_pays? = @way == "automatic"
   end
 end

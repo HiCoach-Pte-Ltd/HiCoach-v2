@@ -196,7 +196,10 @@ class _Status extends StatelessWidget {
     if (preview.isLoading) {
       body = const SizedBox.square(
         dimension: 20,
-        child: CircularProgressIndicator(strokeWidth: 2),
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          semanticsLabel: 'Loading',
+        ),
       );
     } else if (value != null) {
       body = Column(

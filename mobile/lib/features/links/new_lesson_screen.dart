@@ -505,6 +505,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     return null;
   }
 
+  /// The weeks the form says are left out, sent with it.
+  Map<String, dynamic> get _shown => {'shown': ?_check?.value?.shown};
+
   /// What the form sends, for a lesson link and for a lesson booked as
   /// confirmed alike.
   Map<String, dynamic> _formBody() {
@@ -548,7 +551,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await container
           .read(apiClientProvider)
-          .post('/api/v1/coach/lessons', body: _formBody());
+          .post('/api/v1/coach/lessons', body: {..._formBody(), ..._shown});
       final lessonId = json['lesson_id'];
       final notice = json['notice'];
       if (lessonId is! String || notice is! String) {
@@ -565,6 +568,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
+      if (e.code == shownChanged && stillOpen(this)) _runCheck();
     } on FormatException {
       _failed(messenger, unreadableAnswer);
     } finally {
@@ -600,9 +604,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       if (chatId != null) {
         // The card lands in the chat, which is the screen under this one.
-        await container
-            .read(chatThreadProvider(chatId).notifier)
-            .sendLesson(form);
+        await container.read(chatThreadProvider(chatId).notifier).sendLesson({
+          ...form,
+          ..._shown,
+        });
         container
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
@@ -626,7 +631,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ),
         send: () async => (await api.post(
           '/api/v1/coach/lesson_links',
-          body: form,
+          body: {...form, ..._shown},
         ))['lesson_id'],
       );
       if (lessonId is! String) {
@@ -649,6 +654,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
+      if (e.code == shownChanged && stillOpen(this)) _runCheck();
     } on FormatException {
       _failed(messenger, unreadableAnswer);
     } finally {
@@ -922,7 +928,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             ),
           ),
         if (students.isLoading)
-          const LinearProgressIndicator()
+          const LinearProgressIndicator(semanticsLabel: 'Loading')
         else if (students.hasError)
           Row(
             children: [
@@ -1148,7 +1154,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final c = context.colors;
     final state = _check;
     if (state == null || state.isLoading) {
-      return const LinearProgressIndicator();
+      return const LinearProgressIndicator(semanticsLabel: 'Loading');
     }
     if (state.hasError || check == null) {
       return LinkCheckFailed(error: state.error, onRetry: _runCheck);

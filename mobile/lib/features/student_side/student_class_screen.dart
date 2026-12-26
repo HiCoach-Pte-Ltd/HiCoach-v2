@@ -96,13 +96,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// Joined, or in line: the title says so ("Your place is booked"), so it is
   /// scrolled to and read out. The button pressed is far below it.
   Future<void> _join(String title, ClassJoinStep step) async {
-    final before = ref.read(_provider).value;
+    var before = ref.read(_provider).value;
     await _sheet(
       (_) => _JoinSheet(
         classKey: widget.classKey,
         title: title,
         step: step,
         onFix: (url) => _fixThenJoin(url, step),
+        onReadAgain: (page) => before = page,
       ),
     );
     if (!mounted || _refusal != null) return;
@@ -278,8 +279,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       : () => _change((c) => c.stopWaiting(wait.learnerId)),
                   onOtherWay: switch (wait.otherWay) {
                     final other? when !_busy => () => _change(
-                      (c) =>
-                          c.changeWay(other.apiPath, wait.learnerId, other.way),
+                      (c) => c.changeWay(
+                        other.apiPath,
+                        wait.learnerId,
+                        other.way,
+                        other.shown,
+                      ),
                     ),
                     _ => null,
                   },
@@ -690,8 +695,8 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
   }
 }
 
-/// Joining the class or its waiting list, as hicoach.app's form asks: who
-/// (the login, each of its children, a new child with a birth year), for the
+/// Joining the class or its waiting list, as hicoach.app's form asks: who (the
+/// login, each of its children, a new child with a birth year), for the
 /// waiting list which of its two ways (neither picked to start with), the
 /// lines under it and the API's button. Sent once; joined, it says the API's
 /// notice, if any, and the page shows the class as it now reads. A card to
@@ -699,14 +704,17 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
 /// to the page with hicoach.app's page for it; another refusal the class has
 /// moved on from (full meanwhile) closes it too, and the page reads the class
 /// again. What the person can fix (nobody ticked, a birth year) or try again
-/// (no connection) stays here. While something stops joining for now, the
-/// sheet says so with its button to hicoach.app instead.
+/// (no connection) stays here. So does the sheet when the coach changed the
+/// class since it was read: it says so and shows the class as it is now, with
+/// who was ticked, and one more press joins. While something stops joining for
+/// now, the sheet says so with its button to hicoach.app instead.
 class _JoinSheet extends ConsumerStatefulWidget {
   const _JoinSheet({
     required this.classKey,
     required this.title,
     required this.step,
     required this.onFix,
+    required this.onReadAgain,
   });
 
   final ClassKey classKey;
@@ -718,6 +726,9 @@ class _JoinSheet extends ConsumerStatefulWidget {
   /// Opens the page that lifts what stops joining, once the sheet has closed.
   final void Function(String url) onFix;
 
+  /// The class was read again and nobody has joined it.
+  final void Function(GroupClassPage page) onReadAgain;
+
   @override
   ConsumerState<_JoinSheet> createState() => _JoinSheetState();
 }
@@ -726,6 +737,10 @@ class _JoinSheet extends ConsumerStatefulWidget {
 const _hasPlace = 'Has a place';
 
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
+  late ClassJoinStep _step = widget.step;
+
+  /// The class as it is now, when it had changed since the page was read.
+  GroupClassPage? _changed;
   late bool _myself = widget.step.who.myselfTicked;
 
   /// The person has ticked or unticked "Me". Until then adding a child unticks
@@ -772,16 +787,44 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           (name: name, year: child.year),
     ];
     return {
-      if (widget.step.ways != null) 'way': _way,
+      if (_step.ways != null) 'way': _way,
       'myself': _myself,
       'child_names': [..._children, for (final c in typed) c.name],
       'child_birth_years': [
         for (final _ in _children) null,
         for (final c in typed) c.year,
       ],
-      if (widget.step.oneWeek.isNotEmpty) 'one_week': widget.step.oneWeek,
-      'one_week_class': ?widget.step.oneWeekClass,
+      if (_step.oneWeek.isNotEmpty) 'one_week': _step.oneWeek,
+      'one_week_class': ?_step.oneWeekClass,
+      'shown': ?_step.shown,
+      'shown_card': ?_step.shownCard,
     };
+  }
+
+  /// Whether the sheet goes on with the class as it is now, saying [message]:
+  /// not when it can't be read, or this way of joining isn't there any more.
+  Future<bool> _readAgain(ProviderContainer container, String message) async {
+    final provider = groupClassProvider(widget.classKey);
+    container.invalidate(provider);
+    final GroupClassPage page;
+    try {
+      page = await container.read(provider.future);
+    } on Object {
+      return false;
+    }
+    final step = [
+      page.join,
+      page.wait,
+    ].where((s) => s?.apiPath == _step.apiPath).firstOrNull;
+    if (!mounted || step == null || step.blocked != null) return false;
+    widget.onReadAgain(page);
+    setState(() {
+      _sending = false;
+      _refusal = message;
+      _changed = page;
+      _step = step;
+    });
+    return true;
   }
 
   Future<void> _send() async {
@@ -800,7 +843,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       final answer = await keepUntilDone(
         context,
         provider,
-        () => groupClass.join(widget.step.apiPath, _body),
+        () => groupClass.join(_step.apiPath, _body),
       );
       if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router, page);
@@ -812,6 +855,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
+      }
+      if (e is ApiError && e.code == shownChanged) {
+        if (await _readAgain(container, e.message)) return;
+        if (saidOnceClosed(this, messenger, e.message) || !mounted) return;
       }
       final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
       // With a page to fix it, the class is read again on the way back.
@@ -836,7 +883,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final step = widget.step;
+    final step = _step;
     final blocked = step.blocked;
     return SafeArea(
       // Large text can make it taller than the phone.
@@ -886,6 +933,17 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               ),
             ] else ...[
               if (_refusal case final refusal?) StudentRefusal(refusal),
+              if (_changed case final now?) ...[
+                HcList(
+                  children: [for (final row in now.rows) StudentFact(row)],
+                ),
+                HcList(
+                  children: [
+                    for (final note in now.notes)
+                      StudentNote.lines(label: note.label, lines: note.lines),
+                  ],
+                ),
+              ],
               FilledButton(
                 onPressed: _sending ? null : _send,
                 child: _sending
@@ -902,7 +960,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   /// The login, its children to tick, each new child's name and year, and
   /// "Add a child" while the form takes another.
   List<Widget> _who(HiCoachColors c) {
-    final who = widget.step.who;
+    final who = _step.who;
     final newChild = who.newChild;
     final hint = HiCoachText.label.copyWith(color: c.ink2);
     // [placed]: has a place already, so ticked, fixed and not sent.

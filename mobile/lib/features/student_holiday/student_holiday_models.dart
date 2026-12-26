@@ -79,6 +79,7 @@ class StudentHolidayReview {
     required this.toldLine,
     required this.button,
     this.seen = const {},
+    this.shown,
   });
 
   final String title;
@@ -98,6 +99,10 @@ class StudentHolidayReview {
   /// The dates the holiday had when this was worked out, to send back: changed
   /// by somebody since, nothing is done. Empty for a new holiday.
   final Map<String, String> seen;
+
+  /// What this review says, to send back: when it would do something else by
+  /// now, nothing is done (`shown_changed`).
+  final String? shown;
 
   factory StudentHolidayReview.fromJson(Map<String, dynamic> j) {
     final waive = jsonOptMap(j, 'waive');
@@ -123,6 +128,7 @@ class StudentHolidayReview {
         for (final day in ['seen_starts_on', 'seen_ends_on'])
           if (j.containsKey(day)) day: jsonString(j, day),
       },
+      shown: j['shown'] as String?,
     );
   }
 }

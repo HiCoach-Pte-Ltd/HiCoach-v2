@@ -6,6 +6,7 @@
   "card_line": null,
   "steps": ["Pick a time", "Book"],
   "shown_cents": 8000,
+  "shown": "hours24-part",
   "title": "Wed 16 Dec, 7:00 am",
   "line": "1 h of tennis with Daniel, S$80",
   "weekly": {
