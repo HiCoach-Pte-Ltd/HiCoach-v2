@@ -1461,6 +1461,25 @@ void main() {
       expect(app.requestsTo('GET', _path), hasLength(2));
     });
 
+    testPhone('a refusal, then the sheet closed: a screen reader is not told '
+        'the title as if someone had joined', (t) async {
+      await _open(
+        t,
+        _app(
+          reply: answering(joinPath, () => errorReply(422, 'child_birth_year')),
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, send);
+      t.takeAnnouncements();
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect([
+        for (final said in t.takeAnnouncements()) said.message,
+      ], isNot(contains('Your place is booked')));
+    });
+
     testPhone('with no connection it can be sent again from the sheet', (
       t,
     ) async {
