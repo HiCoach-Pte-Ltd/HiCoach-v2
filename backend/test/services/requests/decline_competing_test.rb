@@ -48,6 +48,29 @@ module Requests
       assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
     end
 
+    def class_at(starts_at, **more)
+      GroupClass.create!({ coach_profile: coach, sport: sports(:tennis), starts_at: starts_at, ends_at: starts_at + 1.hour, title: "Clinic", location_name: "Kallang Tennis Centre",
+                           capacity: 4, min_students: 1, cancellation_window_hours: 24, rates: [ { "students" => 1, "hourly_rate_cents" => 6000 } ] }.merge(more))
+    end
+
+    test "a one-off class nobody has joined closes when its time is taken, and the coach is told once" do
+      empty, joined, next_hour = class_at(t("2026-12-20 15:00")), class_at(t("2026-12-20 15:30")), class_at(t("2026-12-20 16:30"))
+      asking = class_at(t("2026-12-20 15:00"))
+      joined.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+      asking.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "paying")
+      2.times { assert_empty decline_at(t("2026-12-20 15:30"), t("2026-12-20 16:30")) }
+      assert_equal %w[taken open open open], [ empty, joined, next_hour, asking ].map { _1.reload.status }
+      told = Notification.where(kind: "class_taken").sole
+      assert_equal [ coach.user, empty.id ], [ told.user, told.data["group_class_id"] ]
+    end
+
+    test "a weekly lesson's later week closes an empty class too" do
+      series = recurring_series(:sarah_koh_wednesdays)
+      empty = class_at(t("2027-03-03 19:30"))
+      DeclineCompeting.for_series(coach, series, except: series, now: now)
+      assert_equal "taken", empty.reload.status
+    end
+
     test "a waiting reschedule request whose new time overlaps is declined; its lesson stays" do
       assert_equal [ "Alex Tan" ], decline_at(t("2026-12-13 07:30"), t("2026-12-13 08:30"))
       request = reschedule_requests(:alex_moves_sunday).reload

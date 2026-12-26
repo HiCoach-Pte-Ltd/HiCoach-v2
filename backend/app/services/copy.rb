@@ -13,6 +13,8 @@ module Copy
   REFUSALS = {
     "invalid_date" => "That date isn't one of the weekly lesson's weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    # invalid_reason, for a link accepted since the coach asked to take it back
+    "link_accepted" => "This lesson was accepted, so it's booked now and nothing is cancelled. To cancel it, choose Cancel again and say why.",
     # invalid_reason, for Weather
     "weather_all_later" => "Weather cancels one lesson, not all future lessons. Pick another reason, or cancel this lesson only.",
     "weather_too_early" => "A lesson can be cancelled for weather from 2 hours before it starts.",
@@ -89,6 +91,7 @@ module Copy
     "file_type" => "Pick a JPG or PNG photo, or a PDF.",
     "file_size" => "A file can be up to 10 MB.",
     "file_count" => "You can add up to 5 files.",
+    "file_tries" => "You've tried 10 times, the most in a day. Try again tomorrow, or email the file to hello@hicoach.app.", # sent as file_count
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates
@@ -141,6 +144,8 @@ module Copy
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
     "class_reason" => "That isn't a reason a class can be cancelled for.",
+    # invalid_reason, for a class somebody joined since the coach asked to cancel it empty
+    "class_joined" => "Somebody has joined by now, so nothing is cancelled. To cancel, choose Cancel class again and say why.",
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
@@ -150,6 +155,7 @@ module Copy
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
+    "new_time_late" => "The new time can no longer be cancelled free, so nothing is moved yet. Check it and press again.",
     "class_changed" => "Something about this class has changed, so no place is booked yet. Check it and press again.",
     "class_wait_changed" => "Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again.",
     "class_way_changed" => "Something about this class has changed, so your choice for the waiting list isn't changed yet. Check it and press again.",

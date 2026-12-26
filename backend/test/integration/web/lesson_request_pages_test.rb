@@ -48,6 +48,31 @@ class WebLessonRequestPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Daniel is away on Sun 3 Jan only after he asked: the lesson would be on Sundays from 13 Dec.
+  test "a weekly change that leaves out another week than the page said changes nothing, names it, and is accepted on the next press" do
+    at_sample_time do
+      request = daniel_proposes(t("2026-12-13 09:00"), scope: "all_later")
+      sign_in_as_lisa
+      get page
+      shown = css_select("input[name=shown]").sole["value"]
+      week = "No lesson in the week of Sat 2 Jan: Daniel isn&#39;t free at the new time."
+      assert_not_includes response.body, week
+      coach.coach_holidays.create!(starts_on: "2027-01-03", ends_on: "2027-01-03")
+
+      post "#{page}/requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00", shown: shown }
+      follow_redirect!
+      assert_includes response.body, "The weeks of this weekly lesson have changed, so nothing is done yet. Check them and press again."
+      assert_includes response.body, week
+      assert_equal [ t("2026-12-12 11:00"), "waiting", 0 ],
+                   [ today.reload.starts_at, request.reload.status, request.reschedule_request_weeks.where(usual_starts_at: t("2027-01-02 11:00")).count ]
+
+      post "#{page}/requests/#{request.id}/accept",
+           params: { starts_at: "2026-12-13T09:00:00+08:00", shown: css_select("input[name=shown]").sole["value"] }
+      assert_equal [ t("2026-12-13 09:00"), "accepted" ], [ today.reload.starts_at, request.reload.status ]
+      assert_equal "skip", request.reschedule_request_weeks.find_by!(usual_starts_at: t("2027-01-02 11:00")).choice
+    end
+  end
+
   test "declining leaves the lesson where it is" do
     at_sample_time do
       request = daniel_proposes(t("2026-12-13 09:00"))

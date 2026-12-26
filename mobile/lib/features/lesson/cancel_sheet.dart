@@ -192,7 +192,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-    container.invalidate(lessonDetailsProvider(_id));
+    container
+      ..invalidate(lessonDetailsProvider(_id))
+      ..invalidate(scheduleProvider)
+      ..invalidate(homeControllerProvider);
     if (mounted) closeLessonSheet<LessonDetails>(context);
   }
 

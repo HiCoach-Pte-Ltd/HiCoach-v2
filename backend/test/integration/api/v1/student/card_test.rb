@@ -534,7 +534,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal before, money
       assert_equal [ 8000 ], fake.captured.map(&:last)
-      assert_nil body.fetch("notice"), "nothing was paid this time"
+      assert_equal [ nil, nil ], [ body.fetch("notice"), body.fetch("not_paid") ], "nothing was paid this time"
     end
   end
 
@@ -548,6 +548,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       finish(headers, intent)
       assert_response :ok
       assert_equal [ "Visa ending 4242", "Pay S$80 now", nil ], [ body.dig("card", "label"), body.dig("owed", "pay_button"), body.fetch("notice") ]
+      assert_equal "That payment didn't go through. Try a different card.", body["not_paid"]
       assert_nil owed.reload.paid_at
     end
   end

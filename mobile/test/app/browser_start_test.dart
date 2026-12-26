@@ -33,4 +33,20 @@ void main() {
       lessThan(page.indexOf('src="flutter_bootstrap.js"')),
     );
   });
+
+  test('the big file is asked for at once, and Greek and Russian names keep their font', () {
+    expect(
+      page,
+      contains('<link rel="preload" href="main.dart.js" as="script">'),
+    );
+    expect(
+      page,
+      contains('href="assets/FontManifest.json" as="fetch" crossorigin'),
+    );
+    // With a font of that name in the app, Flutter doesn't fetch Roboto in a browser.
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      isNot(contains('family: Roboto')),
+    );
+  });
 }

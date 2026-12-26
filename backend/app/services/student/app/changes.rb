@@ -25,7 +25,7 @@ module Student
         return unless card
 
         { id: card.request.id, title: card.title, lines: card.lines, decline_label: card.decline_label,
-          choices: card.choices.map { { starts_at: _1.starts_at, free: _1.free, label: _1.free ? card.accept_label(_1) : card.gone_line(_1) } } }
+          choices: card.choices.map { { starts_at: _1.starts_at, shown: _1.shown, free: _1.free, label: _1.free ? card.accept_label(_1) : card.gone_line(_1) } } }
       end
 
       # The login's (or the other parent's) own request to move the lesson; or nil.

@@ -562,6 +562,10 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       message = Emails::Urgent.message(note)
       assert_equal "You didn't get the place in the class on Wed 16 Dec", message.subject
       assert_includes message.lines.first, "There's no card on your account that can be charged, so you didn't get it."
+      # The email can wait for the mail server until the class has begun, or whoever missed it has joined.
+      assert_equal [ false, true ], [ group_class.starts_at - 1.minute, group_class.starts_at ].map { |time| Emails::Urgent.settled?(note, time) }
+      group_class.places.create!(learner: wait_of(:lisa).learner, payer: users(:lisa), status: "confirmed")
+      assert Emails::Urgent.settled?(note, group_class.starts_at - 1.minute)
     end
   end
 

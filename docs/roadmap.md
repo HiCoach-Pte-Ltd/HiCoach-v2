@@ -510,6 +510,9 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   168. M275 (money): a student's bank wants to approve the payment at booking and the student leaves that page. Does the coach still get the request? Recommended: yes, as today. The spec says both, so one sentence there goes after the answer.
   169. Text 16 (legal): the terms don't say yet that an amount a bank takes back comes off the coach's wallet, though the spec says that coaches agree to it there. Joshua reads the words on his page first.
   170. M276 (money): check a saved card again at each booking? Recommended: no, as today. The spec says that it is checked then, so that sentence changes after the answer.
+  171. P63 (privacy): finished background jobs are kept 1 day, and `docs/data-retention.md` says 7. Recommended: the document says 1 day.
+  172. Q97: on the night, stop the old app at 11 pm instead of 1 am? Recommended: yes, 11 pm to 5 am. The announcement and `docs/deploy/cutover.md` change after the answer.
+  173. Q98: who opens the old app again if whoever runs it can't be reached that night? Recommended: a second person with the access, or that person beside Joshua. Without one of the two, don't begin.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

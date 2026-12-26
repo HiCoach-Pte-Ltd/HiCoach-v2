@@ -87,11 +87,15 @@ class DisagreementFilesTest < ActiveSupport::TestCase
     write("coach", upload("coach"))
   end
 
-  test "at most ten upload links waiting at once, for each person" do
+  test "at most ten upload links in a day, for each person, and the refusal says so" do
     10.times { start("student") }
-    assert_equal("file_count", refusal { start("student") })
+    refused = assert_raises(Requests::Refused) { start("student") }
+    assert_equal [ "file_count", "You've tried 10 times, the most in a day. Try again tomorrow, or email the file to hello@hicoach.app." ],
+                 [ refused.code, refused.message ]
     start("coach")
     assert_equal 11, DisagreementFile.count
+    DisagreementFile.update_all(created_at: t(AFTER) - 1.day - 1.minute)
+    start("student")
   end
 
   test "only JPG, PNG and PDF, up to 10 MB" do

@@ -682,7 +682,13 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       Children.add(users(:marcus), name: "Max", birth_year: 2018, now: t("2026-12-18 09:00"))
       parent = GroupClasses::Page.new(weeks.second, User.find(users(:marcus).id), now: t("2026-12-18 09:00"))
       assert_not parent.myself_ticked?, "with children nobody starts ticked"
-      assert_includes lost.intro, "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks."
+      # Also when the card wasn't what stopped it: the student never cancelled.
+      GroupClassPlace::LOST.each do |reason|
+        place_of(weeks.second, :marcus).update!(cancelled_reason: reason)
+        page = GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:00"))
+        assert_includes page.intro, "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks.", reason
+      end
+      place_of(weeks.second, :marcus).update!(cancelled_reason: "card")
       run_job(t("2026-12-25 09:00"))
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))

@@ -24,6 +24,7 @@ import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/waiting.dart';
+import '../rain/rain.dart';
 import 'student_card.dart';
 import 'student_page_controller.dart';
 import 'student_page_models.dart';
@@ -127,6 +128,8 @@ class StudentScreen extends ConsumerWidget {
           child: card,
         ),
       ],
+      if (page.comingUp.any((lesson) => lesson.rain != null))
+        const RainCredit(),
       const SizedBox(height: HiCoachShape.space12),
       const HcSectionLabel('History'),
       const SizedBox(height: HiCoachShape.space8),

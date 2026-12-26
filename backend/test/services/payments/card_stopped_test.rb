@@ -57,6 +57,18 @@ class PaymentsCardStoppedTest < ActiveSupport::TestCase
     end
   end
 
+  test "an email that left late says the lesson's time by now, and none goes once the time to add a card has passed" do
+    card = give_card(lisa)
+    booked = lesson("2026-12-14")
+    stop(card)
+    booked.update!(starts_at: t("2026-12-22 09:00"), ends_at: t("2026-12-22 10:00"))
+    travel_to t("2026-12-13 09:01")
+    assert_not Emails::Urgent.settled?(told.sole)
+    assert_includes Emails::Urgent.message(told.sole).lines.last, "Add a new one by Mon 21 Dec, 9:00 am, or Chloe's lesson with Daniel on Tue 22 Dec, 9:00 am"
+    travel_to t("2026-12-21 09:00")
+    assert Emails::Urgent.settled?(told.sole)
+  end
+
   test "someone moved from the old app reads this one at once, and the daily reminder starts the next morning" do
     V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id)
     card = give_card(lisa)
