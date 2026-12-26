@@ -95,12 +95,12 @@ module StudentHolidays
     def empty? = items.empty? && bookings.empty? && places.empty?
 
     # What setting it does, to compare and never to show (Shown): each lesson, week, booking and place in the dates,
-    # when it is, and what it costs.
+    # when it is, and what it costs or gives back.
     def shown = Digest::SHA256.hexdigest(facts.to_json)
 
     def facts
       [ items.map { [ _1.lesson&.id || _1.series.id, _1.starts_at.to_i, *(::Lessons::CancelByStudent.cost([ _1.lesson ], now: @now) if _1.lesson) ] },
-        bookings.map { [ _1.id, _1.starts_at.to_i ] },
+        bookings.map { [ _1.id, _1.starts_at.to_i, Requests::TakeBack.shown(_1) ] },
         places.map { [ _1.id, _1.group_class.starts_at.to_i, GroupClasses::LateCancel.cost_cents(_1, now: @now) ] } ]
     end
 
