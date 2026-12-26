@@ -1,0 +1,21 @@
+<%# In the head (layouts/web). A link tapped in Instagram, Facebook, TikTok, Telegram, LINE or WeChat opens in that app's own
+    small browser. Google refuses its sign-in there, Apple's needs a second window that may never open, and a link to a new
+    tab can do nothing. So the page is marked (web.css: .web-own-browser goes, .web-outside shows, web/shared/_outside), and
+    links open in the same page.
+    What such a browser can't do shows only once a button was pressed, so it is known by what it calls itself: iOS leaves
+    "Safari/" out and Android says "; wv)", and the rest are names. HiCoach on an iPhone's Home Screen leaves "Safari/"
+    out too, and is no such app.
+    shortcut: an app that hides what it is isn't known, until somebody names one. There Apple's button says why it did nothing. %>
+<script>
+  (function () {
+    var name = navigator.userAgent;
+    var inside = /Instagram|FBAN|FBAV|FB_IAB|BytedanceWebview|musical_ly|TikTok|Telegram|\bLine\/|MicroMessenger|; wv\)/.test(name) ||
+      ((/iPhone|iPad|iPod/.test(name) || (/Macintosh/.test(name) && navigator.maxTouchPoints > 1)) && !/Safari\//.test(name));
+    if (navigator.standalone || !inside) return;
+    document.documentElement.classList.add("web-inside-app");
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest && event.target.closest('a[target="_blank"]');
+      if (link) link.removeAttribute("target");
+    }, true);
+  })();
+</script>
