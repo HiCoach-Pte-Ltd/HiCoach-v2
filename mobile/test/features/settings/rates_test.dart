@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -415,6 +417,36 @@ void main() {
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(saveEnabled(t), isFalse);
+  });
+
+  testPhone('while a rate is checked no other can be typed over it: Save is '
+      'for the rate in the box', (t) async {
+    final gate = Completer<void>();
+    final app = ratesApp();
+    final reply = app.adapter.reply;
+    app.adapter.reply = (o) => o.path.endsWith('/price_change')
+        ? gate.future.then((_) => reply(o))
+        : reply(o);
+    await openRates(t, app);
+    await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
+    await t.pumpAndSettle();
+    await t.enterText(rateBox(), '90');
+    await t.tap(find.text('Continue'));
+    await t.pump(const Duration(seconds: 1));
+    if (t.widget<TextField>(rateBox()).enabled ?? true) {
+      await t.enterText(rateBox(), '95');
+    }
+    // The suggested rate would do the same.
+    await t.tap(find.text('Use S\$85'), warnIfMissed: false);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Save new rate'), findsOneWidget);
+    expect(t.widget<TextField>(rateBox()).controller!.text, '90');
+    // It can be changed again, and is asked about anew.
+    await t.enterText(rateBox(), '95');
+    await t.pumpAndSettle();
+    expect(find.text('Save new rate'), findsNothing);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testPhone('a list that has changed since is shown again with what the API '
