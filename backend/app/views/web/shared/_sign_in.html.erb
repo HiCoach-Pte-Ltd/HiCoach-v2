@@ -115,10 +115,20 @@
     // One at a time. The last refusal stays until the answer: taking it away moves the page up, and a second
     // tap on Sign in then lands on "Forgot password?".
     var sending = false;
+    // Dimmed meanwhile: Google's and Apple's own windows are gone by then, and nothing else on the page says it was pressed.
+    function wait(on) {
+      sending = on;
+      var box = document.querySelector(".web-sign-in");
+      if (on) box.setAttribute("aria-busy", "true"); else box.removeAttribute("aria-busy");
+      document.getElementById("web-sending").textContent = on ? "One moment" : "";
+    }
+    // Back from the page that takes a code, as the browser kept this one.
+    window.addEventListener("pageshow", function (event) { if (event.persisted) wait(false); });
     function send(path, body) {
       if (sending) return;
-      sending = true;
+      wait(true);
       fetch(path, { method: "POST", credentials: "same-origin",
+                    signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
                     headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Accept": "application/json" },
                     body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
@@ -128,7 +138,7 @@
           if (j.asks) history.scrollRestoration = "manual";
           if (j.ok || j.reload) { window.location.reload(); return; }
           if (j.code_needed) { document.getElementById("sign-in-code").submit(); return; }
-          sending = false;
+          wait(false);
           if (j.adult_needed) {
             first = { path: path, body: body };
             error.hidden = true;
@@ -148,7 +158,11 @@
             emailForm.elements.password.focus();
           }
         })
-        .catch(function () { sending = false; error.textContent = "That sign-in didn't work. Try again."; error.hidden = false; });
+        .catch(function (e) {
+          wait(false);
+          error.textContent = e.name === "TimeoutError" ? "No answer yet. Check your connection, then try again." : "That sign-in didn't work. Try again.";
+          error.hidden = false;
+        });
     }
     emailForm.addEventListener("submit", function (event) {
       if (!waiting || emailForm.elements.email.value.trim().toLowerCase() !== waiting.email) return;

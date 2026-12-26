@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/whole_text.dart';
@@ -16,11 +17,19 @@ import 'group_class_models.dart';
 /// nobody is in them, so no reason is asked for), and the why picked for that
 /// reason, if any.
 class ClassCancelAnswer {
-  const ClassCancelAnswer({required this.scope, this.reason, this.detail});
+  const ClassCancelAnswer({
+    required this.scope,
+    this.reason,
+    this.detail,
+    this.shown,
+  });
 
   final String scope;
   final String? reason;
   final String? detail;
+
+  /// What the reason came with, to send back.
+  final String? shown;
 }
 
 /// Cancelling a class, in up to two steps. First "Cancel which classes?" for a
@@ -33,19 +42,24 @@ class ClassCancelAnswer {
 /// "Cancel this class?" and a weekly choice answers straight away. The
 /// choices, reasons and lines come from the API. Answers what was chosen, or
 /// null when the coach keeps the class (or taps outside, or drags the sheet
-/// down).
+/// down). [again], with [changed], is what was chosen when nothing was
+/// cancelled because what it does had changed: the sheet opens on it and says so.
 Future<ClassCancelAnswer?> showCancelClassSheet(
   BuildContext context,
-  GroupClassDetails details,
-) => showLessonSheet<ClassCancelAnswer>(
+  GroupClassDetails details, {
+  ClassCancelAnswer? again,
+  String? changed,
+}) => showLessonSheet<ClassCancelAnswer>(
   context,
-  (_) => _CancelClassSheet(details: details),
+  (_) => _CancelClassSheet(details: details, again: again, changed: changed),
 );
 
 class _CancelClassSheet extends StatefulWidget {
-  const _CancelClassSheet({required this.details});
+  const _CancelClassSheet({required this.details, this.again, this.changed});
 
   final GroupClassDetails details;
+  final ClassCancelAnswer? again;
+  final String? changed;
 
   @override
   State<_CancelClassSheet> createState() => _CancelClassSheetState();
@@ -63,19 +77,26 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   late CancelReason? _reason = _startingReason(_choice);
 
   /// The why picked for [_reason], or null.
-  String? _detail;
+  late String? _detail = widget.again?.detail;
 
   CancelChoice? _startingChoice() {
+    for (final choice in _choices) {
+      if (choice.scope == widget.again?.scope && choice.reasons.isNotEmpty) {
+        return choice;
+      }
+    }
     if (_weekly || _choices.isEmpty) return null;
     final only = _choices.first;
     return only.reasons.isEmpty ? null : only;
   }
 
-  /// The coach's own reason when it is offered, as the lesson sheet starts.
+  /// The reason chosen before, or the coach's own when it is offered, as the
+  /// lesson sheet starts.
   CancelReason? _startingReason(CancelChoice? choice) {
     if (choice == null || choice.reasons.isEmpty) return null;
+    final wanted = widget.again?.reason ?? 'other';
     return choice.reasons.firstWhere(
-      (r) => r.reason == 'other',
+      (r) => r.reason == wanted,
       orElse: () => choice.reasons.last,
     );
   }
@@ -98,6 +119,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
       scope: _choice!.scope,
       reason: _reason!.reason,
       detail: _detail,
+      shown: _reason!.shown,
     );
     Navigator.of(context).pop(answer);
   }
@@ -212,6 +234,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
             caption: 'Your students and HiCoach see this.',
             onChanged: (why) => setState(() => _detail = why),
           ),
+        if (widget.changed case final changed?) HcRefusal(changed),
         if (happens.isNotEmpty) _WhatHappens(lines: happens),
       ],
       foot: [

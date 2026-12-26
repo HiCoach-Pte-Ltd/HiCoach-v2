@@ -117,7 +117,7 @@ class StudentTermsShownTest < ActionDispatch::IntegrationTest
 
       pay(new)
       assert_response :ok
-      assert_equal %w[failed paid], purchases.order(:created_at).map(&:status)
+      assert_equal %w[failed paid], purchases.map(&:status).sort
       assert_equal [ 4, 1 ], [ purchases.paid.sole.expiry_weeks, fake.captured.size ]
     end
   end

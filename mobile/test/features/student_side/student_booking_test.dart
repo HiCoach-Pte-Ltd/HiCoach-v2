@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
@@ -16,6 +17,7 @@ import 'package:hi_coach/features/student_side/booking_steps.dart';
 import 'package:hi_coach/features/student_side/calendar_offer_card.dart';
 import 'package:hi_coach/features/student_side/card_form.dart';
 import 'package:hi_coach/features/student_side/coach_video_screen.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -808,6 +810,23 @@ void main() {
       }
       // The note and the promo code, neither set.
       expect(find.text('Add'), findsNWidgets(2));
+    });
+
+    testPhone('on a keyboard, Next goes to the heading, and Tab on from it', (
+      t,
+    ) async {
+      await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      Focus.of(t.element(find.text('Next'))).requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      bool within(Finder f) => Focus.of(t.element(f)).hasPrimaryFocus;
+      expect(within(find.words('Wed 16 Dec, 7:00 am')), isTrue);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(within(find.byIcon(Symbols.chevron_left_rounded)), isFalse);
+      expect(within(find.words('Wed 16 Dec, 7:00 am')), isFalse);
     });
 
     for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (390.0, 2.0)]) {

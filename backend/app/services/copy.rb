@@ -46,6 +46,9 @@ module Copy
     # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
     "already_cancelled" => "This lesson is already cancelled.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
+    # shown_changed (Shown), for the coach's cancel sheets and "Skip weeks"
+    "cancel_changed" => "What happens when you cancel has changed, so nothing is cancelled yet. Check it and press again.",
+    "skip_changed" => "Something about these weeks has changed, so nothing is skipped yet. Check them and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
@@ -88,6 +91,8 @@ module Copy
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
     "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
+    # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
+    "holiday_does_other" => "What this changes for your lessons is different now, so nothing is done yet. Check it and press again.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",

@@ -55,7 +55,8 @@ module StudentHolidays
     # for one that couldn't be read).
     # seen: [first day, last day] as the question showed them ("2026-12-19"): when somebody changed the dates since,
     # nothing is done (holiday_changed). Without it (an older app) nothing is compared.
-    def initialize(holiday, by:, now:, dates: nil, waive: false, seen: nil)
+    # shown: #shown as the review gave it, compared the same way.
+    def initialize(holiday, by:, now:, dates: nil, waive: false, seen: nil, shown: nil)
       @holiday = holiday
       @learner = holiday.learner
       @coach = holiday.coach_profile
@@ -63,6 +64,7 @@ module StudentHolidays
       @now = now
       @new_dates = dates
       @waive = by_coach? && waive
+      @shown = shown
       @seen = Array(seen).map(&:to_s).compact_blank
     end
 
@@ -89,6 +91,15 @@ module StudentHolidays
       self
     end
 
+    # What it does, to compare and never to show (Shown): what comes back, what stays and why, and what the days added
+    # cancel and cost. Read it after preview.
+    def shown
+      Digest::SHA256.hexdigest([ @back.map { [ _1.week.id, _1.starts_at.to_i ] },
+                                 @staying.map { [ _1.lesson&.id || _1.week.id, _1.starts_at.to_i, _1.why ] },
+                                 class_weeks.map { [ _1.group_class.id, _1.group_class.starts_at.to_i, _1.why ] },
+                                 places_to_rejoin.map(&:id), added_plans.map(&:facts) ].to_json)
+    end
+
     # Does it.
     def call
       ActiveRecord::Base.transaction do
@@ -98,6 +109,8 @@ module StudentHolidays
         validate!
         refuse_other_dates
         sort_out
+        # The same dates again (a second press after a lost answer) do nothing.
+        Shown.check!(@shown, shown, Copy.refusal("holiday_does_other")) unless after == was
         # Read before anything changes: what the days added cancel, and who is told.
         added_plans.each { _1.coaches && _1.resumes }
         told = coaches

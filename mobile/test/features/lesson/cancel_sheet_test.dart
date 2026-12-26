@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 import 'lesson_support.dart';
 
 const priyaId = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
@@ -71,6 +72,10 @@ ResponseBody previewByReason(RequestOptions o) {
   final reason = o.queryParameters['reason'];
   body['reason'] = reason;
   body['note_needed'] = false;
+  if (o.queryParameters['scope'] == 'all_later') {
+    body['starts_at'] = '2026-12-12T11:00:00+08:00';
+    body['shown'] = '1797044400-9-0-0-0-0-1';
+  }
   if (reason == 'weather') {
     body['outcome'] = [
       'Priya is charged S\$80 and gets 1 h of credit back with you.',
@@ -234,9 +239,61 @@ void main() {
           .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
           .single
           .data,
-      {'reason': 'student_asked', 'scope': 'this_lesson', 'detail': 'unwell'},
+      {
+        'reason': 'student_asked',
+        'scope': 'this_lesson',
+        'detail': 'unwell',
+        'shown': '1797120000-1-0-0-0-0-1',
+      },
     );
   });
+
+  testPhone(
+    'what it does changed: the sheet stays, says so, and one more press '
+    'cancels',
+    (t) async {
+      var changed = false;
+      final app = await openCancelSheet(
+        t,
+        previewReply: (_) => jsonReply(200, {
+          'reason': 'other',
+          'scope': 'this_lesson',
+          'starts_at': changed
+              ? '2026-12-17T15:00:00+08:00'
+              : '2026-12-13T08:00:00+08:00',
+          'lessons_count': 1,
+          'note_needed': false,
+          'outcome': [changed ? 'The new outcome.' : 'The old outcome.'],
+          'shown': changed ? 'new' : 'old',
+        }),
+        cancelReply: (o) {
+          if (changed) return cancelledReply(o);
+          changed = true;
+          return errorReply(409, 'shown_changed');
+        },
+      );
+      expect(find.text('The old outcome.'), findsOneWidget);
+      await t.tap(find.text('Cancel lesson'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text('The new outcome.'), findsOneWidget);
+      expect(find.words('Priya Lim · Thu 17 Dec, 3:00 pm'), findsOneWidget);
+      await t.ensureVisible(find.text('Cancel lesson'));
+      await t.tap(find.text('Cancel lesson'));
+      await t.pumpAndSettle();
+      expect(find.text('Why are you cancelling?'), findsNothing);
+      expect(
+        [
+          for (final r in app.requestsTo(
+            'POST',
+            '/api/v1/coach/lessons/$priyaId/cancellation',
+          ))
+            (r.data as Map)['shown'],
+        ],
+        ['old', 'new'],
+      );
+    },
+  );
 
   testPhone('weather has no why', (t) async {
     await openCancelSheet(t);
@@ -347,6 +404,7 @@ void main() {
       'reason': 'other',
       'scope': 'this_lesson',
       'detail': 'unwell',
+      'shown': '1797120000-1-0-0-0-0-1',
     });
     expect(find.text('Why are you cancelling?'), findsNothing);
     expect(find.text('Cancelled'), findsWidgets);
@@ -447,7 +505,12 @@ void main() {
           .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')
           .single
           .data,
-      {'reason': 'other', 'scope': 'all_later', 'detail': 'unwell'},
+      {
+        'reason': 'other',
+        'scope': 'all_later',
+        'detail': 'unwell',
+        'shown': '1797044400-9-0-0-0-0-1',
+      },
     );
   });
 

@@ -1,4 +1,10 @@
 namespace :admin do
+  desc "Say who is on the admin panel's staff list"
+  task staff: :environment do
+    emails = StaffMember.active.order(:email).pluck(:email)
+    puts emails.any? ? "On the staff list now: #{emails.join(", ")}" : "Nobody is on the staff list yet."
+  end
+
   # The first person on the admin panel's staff list, once per environment (Joshua, 8 Dec 2026); after
   # that, staff add each other in the panel. bin/rails admin:add_staff EMAIL=joshua@hicoach.app
   desc "Put a @hicoach.app email on the admin panel's staff list"

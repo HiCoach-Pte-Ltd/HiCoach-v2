@@ -419,6 +419,27 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "while Google's sign-in waits the box is dimmed and sends nothing more, and no answer is said after a while" do
+    with_google do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      page.execute_script("var usual = AbortSignal.timeout; AbortSignal.timeout = function () { return usual.call(AbortSignal, 1500); };")
+      between.hold = "POST /auth/google"
+      press_place("#google-sign-in")
+      assert_selector ".web-sign-in[aria-busy]"
+      assert_equal "One moment", find("#web-sending", visible: :all).text(:all)
+      page.execute_script("hicoachGoogle({ credential: 'x' })")
+      assert_selector "#sign-in-error", text: "No answer yet. Check your connection, then try again."
+      assert_no_selector ".web-sign-in[aria-busy]"
+      assert_equal 1, times_sent("POST /auth/google")
+
+      between.hold = nil
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Enter its password once"
+      assert_no_selector ".web-sign-in[aria-busy]"
+    end
+  end
+
   test "Google can't be reached: its button goes, the page says why, and the email row still signs in" do
     between.google_blocked = true
     with_google do
