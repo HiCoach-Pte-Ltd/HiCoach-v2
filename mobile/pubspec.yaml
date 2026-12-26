@@ -111,8 +111,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/Sora-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Sora-ExtraBold.ttf
-          weight: 800
     - family: PlusJakartaSans
       fonts:
         - asset: assets/fonts/PlusJakartaSans-Regular.ttf
@@ -121,6 +119,11 @@ flutter:
           weight: 500
         - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
+    # In a browser Flutter fetches Roboto from Google before the first screen,
+    # unless the app has a font of that name. Nothing here is written in it.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

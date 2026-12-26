@@ -33,4 +33,20 @@ void main() {
       lessThan(page.indexOf('src="flutter_bootstrap.js"')),
     );
   });
+
+  test('nothing comes from Google that no word is written in, and the big file is asked for at once', () {
+    // Flutter fetches Roboto from Google unless the app has a font of that name.
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains('- family: Roboto'),
+    );
+    expect(
+      page,
+      contains('<link rel="preload" href="main.dart.js" as="script">'),
+    );
+    expect(
+      page,
+      contains('href="assets/FontManifest.json" as="fetch" crossorigin'),
+    );
+  });
 }
