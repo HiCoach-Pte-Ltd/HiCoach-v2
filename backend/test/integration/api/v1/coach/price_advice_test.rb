@@ -30,6 +30,10 @@ class CoachPriceAdviceApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "receive_line" => "For a 1-hour lesson you receive S$56.84 after HiCoach's S$3.16 fee (3.6% + S$1).",
                    "advice_line" => nil, "suggested_cents" => nil, "use_label" => nil }, body)
 
+    # A price above the lesson's own can't be saved, so nothing is said of it.
+    advice(rate_cents: 8001, lesson: lesson.id)
+    assert_equal "invalid_rate", body.dig("error", "code")
+
     # The fee went up after it was booked: the lesson keeps its own.
     Fee.create!(percent_hundredths: 500, flat_cents: 200, package_flat_cents: 100, package_hour_cents: 75, starts_at: t("2026-12-14 00:00"))
     travel_to t("2026-12-14 09:00")

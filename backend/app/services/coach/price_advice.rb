@@ -16,6 +16,7 @@ module Coach
     # whatever the lesson's length. per_student: the rate is each student's in a group class.
     def self.rate(rate_cents, per_student: false, lesson: nil)
       range = CoachSport.rate_range
+      range = range.min..lesson.rate_cents if lesson
       raise ::Requests::Refused.new("invalid_rate", Copy.refusal("invalid_rate")) unless rate_cents.is_a?(Integer) && range.cover?(rate_cents)
 
       fee = lesson ? lesson.fee : Fees.now
