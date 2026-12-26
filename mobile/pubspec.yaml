@@ -119,11 +119,8 @@ flutter:
           weight: 500
         - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
-    # In a browser Flutter fetches Roboto from Google before the first screen,
-    # unless the app has a font of that name. Nothing here is written in it.
-    - family: Roboto
-      fonts:
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+    # No family named Roboto here: a browser then doesn't fetch the real one, and
+    # Greek and Russian names, which our fonts lack, lose it (accents misplaced).
 
   # To add assets to your application, add an assets section, like this:
   # assets:

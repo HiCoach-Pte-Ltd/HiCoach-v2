@@ -34,12 +34,7 @@ void main() {
     );
   });
 
-  test('nothing comes from Google that no word is written in, and the big file is asked for at once', () {
-    // Flutter fetches Roboto from Google unless the app has a font of that name.
-    expect(
-      File('pubspec.yaml').readAsStringSync(),
-      contains('- family: Roboto'),
-    );
+  test('the big file is asked for at once, and Greek and Russian names keep their font', () {
     expect(
       page,
       contains('<link rel="preload" href="main.dart.js" as="script">'),
@@ -47,6 +42,11 @@ void main() {
     expect(
       page,
       contains('href="assets/FontManifest.json" as="fetch" crossorigin'),
+    );
+    // With a font of that name in the app, Flutter doesn't fetch Roboto in a browser.
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      isNot(contains('family: Roboto')),
     );
   });
 }
