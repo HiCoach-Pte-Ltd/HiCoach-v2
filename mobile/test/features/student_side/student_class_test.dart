@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
@@ -738,7 +739,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("Cancel Chloe's place in this class?"), findsOneWidget);
+    final answer = slow(app);
     await t.tap(_yes);
+    await t.pump();
+    expect(find.textContaining('Could not reach HiCoach'), findsNothing);
+    answer();
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/leave'), hasLength(2));
     expect(find.text(_cancelled), findsOneWidget);
@@ -763,6 +768,127 @@ void main() {
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', _homePath), hasLength(2));
+  });
+
+  testPhone('a refused leave of the line, sent again or pulled down, is not '
+      'said any more', (t) async {
+    var refuse = true;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.path != '$_path/stop_waiting'
+            ? null
+            : refuse
+            ? errorReply(422, 'class_not_in_line')
+            : jsonReply(200, {'notice': _leftLine, 'group_class': _class()}),
+      ),
+    );
+    final said = find.text('test message for class_not_in_line');
+    final leave = find.text('Take Ethan off the waiting list');
+    await _tap(t, leave);
+    expect(said, findsOneWidget);
+    // The class may have changed meanwhile, so it is read again.
+    expect(app.requestsTo('GET', _path), hasLength(2));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 400));
+    await t.pumpAndSettle();
+    expect(said, findsNothing);
+
+    await _tap(t, leave);
+    expect(said, findsOneWidget);
+    refuse = false;
+    await _tap(t, leave);
+    expect(find.text(_leftLine), findsOneWidget);
+    expect(said, findsNothing);
+  });
+
+  testPhone('while a place in line changes, its other buttons wait', (t) async {
+    final app = await _open(t, _app());
+    final answer = slow(app);
+    await t.tap(
+      find.text('Change to "Tell me when there\'s a place" for Ethan'),
+    );
+    await t.pump();
+    for (final label in [
+      'Take Ethan off the waiting list',
+      'Add to the class',
+    ]) {
+      expect(
+        t
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, label))
+            .onPressed,
+        isNull,
+        reason: label,
+      );
+    }
+    answer();
+    await t.pumpAndSettle();
+  });
+
+  for (final (what, action, press) in [
+    (
+      'a place in line',
+      'stop_waiting',
+      (WidgetTester t) => _tap(t, find.text('Take Ethan off the waiting list')),
+    ),
+    (
+      'a place',
+      'leave',
+      (WidgetTester t) async {
+        await _askToCancel(t);
+        await _tap(t, _yes);
+      },
+    ),
+  ]) {
+    testPhone('giving up $what in a class that is gone says so and goes to '
+        'Lessons', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              o.path == '$_path/$action' ? errorReply(404, 'not_found') : null,
+        ),
+      );
+      await press(t);
+      expect(app.requestsTo('POST', '$_path/$action'), hasLength(1));
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(_at(app), Routes.studentLessons);
+    });
+  }
+
+  testPhone('Lessons and past lessons are read again after a change', (
+    t,
+  ) async {
+    const historyPath = '$_lessonsPath/history';
+    final app = _app(
+      reply: (o) => switch (o.path) {
+        historyPath => jsonReply(200, _example('history')),
+        '$_path/stop_waiting' => jsonReply(200, {
+          'notice': _leftLine,
+          'group_class': _class({'waits': <Object>[]}),
+        }),
+        _ => null,
+      },
+    );
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    for (final route in [
+      Routes.studentLessons,
+      Routes.studentHistory,
+      Routes.studentClass(_id),
+    ]) {
+      unawaited(router.push(route));
+      await t.pumpAndSettle();
+    }
+    int reads(String path) => app.requestsTo('GET', path).length;
+    final (lessons, history) = (reads(_lessonsPath), reads(historyPath));
+    await _tap(t, find.text('Take Ethan off the waiting list'));
+    router.pop();
+    await t.pumpAndSettle();
+    expect(reads(historyPath), history + 1);
+    router.pop();
+    await t.pumpAndSettle();
+    expect(reads(_lessonsPath), lessons + 1);
   });
 
   group('Joining', () {
@@ -968,6 +1094,46 @@ void main() {
       app.container.read(routerProvider).pop();
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', _homePath), hasLength(2));
+    });
+
+    testPhone('two new children keep their own years, and taking one tick '
+        'off leaves the other', (t) async {
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'children': [
+                {'name': 'Chloe', 'in': false},
+                {'name': 'Ethan', 'in': false},
+              ],
+              'most_children': 6,
+            }),
+          }),
+        }),
+      );
+      final app = await _open(t, _app(reply: page));
+      await openSheet(t);
+      await _tap(t, inSheet(find.text('Chloe')));
+      await _tap(t, inSheet(find.text('Ethan')));
+      await _tap(t, inSheet(find.text('Chloe')));
+      for (final (i, (name, year)) in [
+        ('Mia', '2025'),
+        ('Leo', '2024'),
+      ].indexed) {
+        await _tap(t, inSheet(find.text('Add a child')));
+        await t.enterText(inSheet(find.byType(TextField)).at(i), name);
+        await _tap(t, inSheet(find.text('Choose a year')));
+        await t.tap(find.text(year).last);
+        await t.pumpAndSettle();
+      }
+      await _tap(t, send);
+      expect(_sent(app, 'join'), {
+        'myself': false,
+        'child_names': ['Ethan', 'Mia', 'Leo'],
+        'child_birth_years': [null, 2025, 2024],
+        'one_week_class': _id,
+        'shown': '5f0c',
+      });
     });
 
     testPhone('a child who has a place is ticked, says so, can not be changed '
@@ -1236,6 +1402,51 @@ void main() {
         );
       });
 
+      testPhone('when a card is needed by then, the sheet closes and the page '
+          'says so', (t) async {
+        await press(
+          t,
+          dearer(
+            step({
+              'shown': 'now',
+              'blocked': {
+                'line': 'Classes are paid by card.',
+                'button': 'Add a card to join',
+                'web_url': cardUrl,
+              },
+            }),
+          ),
+        );
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.words(changed), findsOneWidget);
+      });
+
+      testPhone('the sheet closed while the class is read again: the page says '
+          'so', (t) async {
+        late final TestApp app;
+        late final void Function() read;
+        app = _app(
+          reply: answering(joinPath, () {
+            read = slow(app);
+            return errorReply(409, 'shown_changed');
+          }),
+        );
+        await _open(t, app);
+        await openSheet(t);
+        await t.tap(send);
+        for (var i = 0; i < 5; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(app.requestsTo('GET', _path), hasLength(2));
+        await t.tapAt(const Offset(195, 20));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        read();
+        await t.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('test message for shown_changed'), findsOneWidget);
+      });
+
       testPhone("when it can't be joined any more, the sheet closes and the "
           'page says so', (t) async {
         await press(t, dearer(null));
@@ -1292,12 +1503,17 @@ void main() {
         ),
       );
       await openSheet(t);
+      await _tap(t, inSheet(find.text('Add a child')));
       app.adapter.hold = gate.future;
       await t.tap(send);
       await t.pump();
       await t.tap(send, warnIfMissed: false);
       await t.pump();
       expect(t.widget<FilledButton>(send).onPressed, isNull);
+      expect(
+        t.widget<TextField>(inSheet(find.byType(TextField))).enabled,
+        isFalse,
+      );
       expect(inSheet(find.byType(CircularProgressIndicator)), findsOneWidget);
       expect(
         t
@@ -1437,6 +1653,9 @@ void main() {
       await _tap(t, send);
       final said = find.text('test message for class_full');
       expect(said.hitTestable(), findsOneWidget);
+      // Asked again, it isn't said behind the sheet.
+      await openSheet(t);
+      expect(said, findsNothing);
     });
 
     testPhone('a refusal of what was ticked or typed stays in the sheet, '
@@ -1585,6 +1804,64 @@ void main() {
       expect(app.requestsTo('POST', joinPath), isEmpty);
       await _tap(t, send);
       expect(app.requestsTo('POST', joinPath), hasLength(1));
+    });
+
+    testPhone('a card saved for a class that is full by then says so', (
+      t,
+    ) async {
+      var saved = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => _page(
+            _class({
+              'join': saved
+                  ? null
+                  : step({
+                      'blocked': {
+                        'line': 'Classes are paid by card.',
+                        'button': 'Add a card to join',
+                        'web_url': cardUrl,
+                      },
+                    }),
+            }),
+          )(o),
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, sheetButton('Add a card to join'));
+      saved = true;
+      app.container.read(routerProvider).pop(true);
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Your card is saved.'), findsOneWidget);
+    });
+
+    testPhone('joined after leaving, with a payment the bank wants approved: '
+        'that is said', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {'notice': null, 'group_class': _class()}),
+          ),
+        ),
+      );
+      await openSheet(t);
+      await answeredAfter(
+        t,
+        app,
+        send,
+        () => goTo(t, app, Routes.studentAccount),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining('Your bank wants you to approve'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testPhone('a class that is gone says so and goes to Lessons', (t) async {
@@ -1773,6 +2050,34 @@ void main() {
         containsPair('way', 'tell'),
       );
       expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testPhone('the two ways wait while it is being sent', (t) async {
+      final app = await openWaitSheet(t);
+      await _tap(t, inSheet(find.text('Join automatically')));
+      final answer = slow(app);
+      await t.ensureVisible(waitSend);
+      await t.tap(waitSend);
+      await t.pump();
+      final tell = inSheet(find.text("Tell me when there's a place"));
+      await t.tap(tell, warnIfMissed: false);
+      await t.pump();
+      expect(
+        t
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        'automatic',
+      );
+      expect(
+        t
+            .widgetList<RadioListTile<String>>(
+              find.byType(RadioListTile<String>),
+            )
+            .map((way) => way.enabled),
+        everyElement(isFalse),
+      );
+      answer();
+      await t.pumpAndSettle();
     });
 
     testPhone('a screen reader hears the two ways as one choice, each with '
@@ -1971,6 +2276,36 @@ void main() {
     expect(join(FilledButton), findsOneWidget);
   });
 
+  testPhone('refused for want of a card, "Your card" is the one main button', (
+    t,
+  ) async {
+    final open = _page(_class({'approvals': <Object>[]}));
+    await _open(
+      t,
+      _app(
+        reply: (o) => o.path == '$_path/wait_way'
+            ? jsonReply(409, {
+                'error': {
+                  'code': 'card_needed',
+                  'message': 'Add a card before you join.',
+                  'web_url': 'https://hicoach.app/account/card',
+                },
+              })
+            : open(o),
+      ),
+    );
+    await _tap(
+      t,
+      find.text('Change to "Tell me when there\'s a place" for Ethan'),
+    );
+    expect(find.widgetWithText(FilledButton, 'Your card'), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Add to the class'),
+      findsOneWidget,
+    );
+  });
+
   testPhone('"Invite a friend" opens the sheet a link is sent from', (t) async {
     final sharing = FakeSharing();
     await _open(t, _app(sharing: sharing));
@@ -2049,6 +2384,35 @@ void main() {
         }
       });
     }
+
+    testPhone('with reduce motion it is back at its title at once', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await openLink(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', byCode) => jsonReply(200, open()),
+            ('POST', '$byCode/join') => jsonReply(200, {
+              'notice': null,
+              'group_class': _class(),
+            }),
+            _ => null,
+          },
+        ),
+      );
+      t.view.physicalSize = const Size(390, 600);
+      await t.pumpAndSettle();
+      await _tap(t, find.text('Join the class'));
+      final scroll = Scrollable.of(
+        t.element(find.text('Message Daniel', skipOffstage: false)),
+      ).position;
+      final places = <double>{};
+      scroll.addListener(() => places.add(scroll.pixels));
+      await _tap(t, find.text('Join the class').last);
+      expect(places, {0});
+    });
 
     testPhone('it can be joined from there; a place then goes by the class, '
         'not the link', (t) async {

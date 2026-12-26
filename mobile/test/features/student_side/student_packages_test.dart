@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../../support/student_screens.dart';
 import '../../support/word_split.dart';
 import '../home/large_text_test.dart' show testAt;
@@ -67,6 +68,19 @@ Map<String, dynamic> get _usedUp => _with({
   'shown_cents': 95500,
   'shown': 'soon95500',
 });
+
+/// Daniel's 10 hours of tennis, and 5 hours of golf that renew too.
+Map<String, dynamic> get _two {
+  final screen = _screen;
+  final coach = (screen['coaches'] as List).first as Map<String, dynamic>;
+  (coach['packages'] as List).add({
+    ..._package,
+    'id': 'golf',
+    'line': 'Your 5 hours of golf renews automatically.',
+    'api_path': '$_path/golf/auto_renew_off',
+  });
+  return screen;
+}
 
 Map<String, dynamic> get _noCard => _with({
   ..._offPackage,
@@ -383,8 +397,11 @@ void main() {
     t,
   ) async {
     final app = await _onPackages(t, _app(screen: () => _isOff));
+    // Turning it on is the main button; turning it off a quieter one.
+    expect(find.widgetWithText(FilledButton, 'Turn on'), findsOneWidget);
     await _tap(t, _button('Turn on'));
     expect(_sheet, findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Turn off'), findsOneWidget);
     expect(app.requestsTo('POST', _on), hasLength(1));
     expect(
       find.text('Your 10 hours of tennis renews automatically.'),
@@ -414,9 +431,13 @@ void main() {
       'shown_cents': 95500,
       'shown': 'soon95500',
     });
+    // Money was taken, so the bar says it too.
     expect(
-      find.text('Your 10 hours of tennis renews automatically.'),
-      findsWidgets,
+      find.widgetWithText(
+        SnackBar,
+        'Your 10 hours of tennis renews automatically.',
+      ),
+      findsOneWidget,
     );
   });
 
@@ -441,35 +462,45 @@ void main() {
     expect(_button(_pay), findsOneWidget);
   });
 
-  testPhone('the package bought by turning it on is read a little later', (
-    t,
-  ) async {
-    var bought = false;
-    final coach = (_screen['coaches'] as List).first as Map<String, dynamic>;
-    await _onPackages(
-      t,
-      _app(
-        screen: () => bought
-            ? {
-                ..._screen,
-                'coaches': [
-                  {
-                    ...coach,
-                    'credit_lines': ['20 h of tennis credit'],
-                  },
-                ],
-              }
-            : _usedUp,
-      ),
-    );
-    await _tap(t, _button(_pay));
-    await _tap(t, _inSheet(_button(_pay)));
-    bought = true;
-    expect(find.text('20 h of tennis credit'), findsNothing);
-    await t.pump(const Duration(seconds: 5));
-    await t.pumpAndSettle();
-    expect(find.text('20 h of tennis credit'), findsOneWidget);
-  });
+  for (final lost in [false, true]) {
+    testPhone('the package bought by turning it on is read a little later'
+        '${lost ? ', also when the answer was lost' : ''}', (t) async {
+      var bought = false;
+      var on = false;
+      final coach = (_screen['coaches'] as List).first as Map<String, dynamic>;
+      await _onPackages(
+        t,
+        _app(
+          screen: () => bought
+              ? {
+                  ..._screen,
+                  'coaches': [
+                    {
+                      ...coach,
+                      'credit_lines': ['20 h of tennis credit'],
+                    },
+                  ],
+                }
+              : on
+              ? _screen
+              : _usedUp,
+          reply: (o) {
+            if (o.method != 'POST') return null;
+            on = true;
+            return lost ? errorReply(500, 'server_error') : null;
+          },
+        ),
+      );
+      await _tap(t, _button(_pay));
+      await _tap(t, _inSheet(_button(_pay)));
+      expect(_button('Turn off'), findsOneWidget);
+      bought = true;
+      expect(find.text('20 h of tennis credit'), findsNothing);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text('20 h of tennis credit'), findsOneWidget);
+    });
+  }
 
   testPhone('a lost answer to Turn off is read again: it is off, and nothing '
       'is refused', (t) async {
@@ -497,6 +528,157 @@ void main() {
     await _tap(t, _button('Turn off'));
     expect(find.textContaining('Could not reach HiCoach'), findsOneWidget);
     expect(_button('Turn off'), findsOneWidget);
+    // Pressed again with a connection, it is off and nothing says otherwise.
+    down = false;
+    await _tap(t, _button('Turn off'));
+    expect(_button('Turn on'), findsOneWidget);
+    expect(find.textContaining('Could not reach HiCoach'), findsNothing);
+  });
+
+  testPhone('a refusal goes when the page is pulled down', (t) async {
+    await _onPackages(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' ? errorReply(429, 'slow_down') : null,
+      ),
+    );
+    await _tap(t, _button('Turn off'));
+    expect(find.text('test message for slow_down'), findsOneWidget);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 400));
+    await t.pumpAndSettle();
+    expect(find.text('test message for slow_down'), findsNothing);
+  });
+
+  testPhone('of two packages, the one pressed shows the wait and has the '
+      'refusal; the other waits', (t) async {
+    final app = await _onPackages(
+      t,
+      _app(
+        screen: () => _two,
+        reply: (o) => o.method == 'POST' ? errorReply(429, 'slow_down') : null,
+      ),
+    );
+    Finder of(String id, Finder f) =>
+        find.descendant(of: find.byKey(ValueKey('package-$id')), matching: f);
+    final answer = slow(app);
+    await t.tap(of('golf', find.text('Turn off')));
+    await t.pump();
+    final spinner = find.byType(CircularProgressIndicator);
+    expect(of('golf', spinner), findsOneWidget);
+    expect(of(_id, spinner), findsNothing);
+    final other = of(_id, find.byType(OutlinedButton));
+    expect(t.widget<OutlinedButton>(other).onPressed, isNull);
+    await t.tap(other, warnIfMissed: false);
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _off), isEmpty);
+    final said = find.text('test message for slow_down');
+    expect(said, findsOneWidget);
+    expect(of('golf', said), findsOneWidget);
+  });
+
+  testPhone('a screen reader hears which package a button is for, and the '
+      "package's line when it changes", (t) async {
+    final semantics = t.ensureSemantics();
+    await _onPackages(t, _app(screen: () => _two));
+    for (final line in [
+      'Your 10 hours of tennis renews automatically.',
+      'Your 5 hours of golf renews automatically.',
+    ]) {
+      expect(find.bySemanticsLabel('Turn off: $line'), findsOneWidget);
+      expect(
+        t.getSemantics(find.text(line)),
+        isSemantics(label: line, isLiveRegion: true),
+      );
+    }
+    semantics.dispose();
+  });
+
+  testPhone('with no card and payments off, the button does nothing', (
+    t,
+  ) async {
+    await _onPackages(
+      t,
+      _app(
+        screen: () => _with({
+          ..._offPackage,
+          'button': 'Add a card to turn it on',
+          'api_path': null,
+          'web_url': null,
+        }),
+      ),
+    );
+    final button = _button('Add a card to turn it on');
+    expect(t.widget<ButtonStyleButton>(button).onPressed, isNull);
+  });
+
+  testPhone('Home is read again after a switch, also when its answer was '
+      'lost', (t) async {
+    for (final lost in [false, true]) {
+      var off = false;
+      final app = await _onPackages(
+        t,
+        _app(
+          screen: () => off ? _isOff : _screen,
+          reply: (o) {
+            if (o.method != 'POST') return null;
+            off = true;
+            return lost ? errorReply(500, 'server_error') : null;
+          },
+        ),
+      );
+      int reads() => app.requestsTo('GET', '/api/v1/student/home').length;
+      final before = reads();
+      await _tap(t, _button('Turn off'));
+      expect(_button('Turn on'), findsOneWidget);
+      await _tap(t, find.byTooltip('Back'));
+      expect(reads(), before + 1, reason: lost ? 'lost' : 'answered');
+    }
+  });
+
+  group('left before the answer', () {
+    const offLine = "Your 10 hours of tennis doesn't renew automatically.";
+    for (final (name, answer, said) in [
+      (
+        'turned off is told',
+        () => jsonReply(200, {'notice': 'It is off.', 'screen': _isOff}),
+        'It is off.',
+      ),
+      (
+        'refused is told',
+        () => errorReply(409, 'refused'),
+        'test message for refused',
+      ),
+      (
+        'turned off with the answer lost is read again and told',
+        () => errorReply(500, 'server_error'),
+        offLine,
+      ),
+    ]) {
+      testPhone(name, (t) async {
+        var sent = false;
+        final app = await _onPackages(
+          t,
+          _app(
+            screen: () => sent ? _isOff : _screen,
+            reply: (o) {
+              if (o.method != 'POST') return null;
+              sent = true;
+              return answer();
+            },
+          ),
+        );
+        await answeredAfter(
+          t,
+          app,
+          _button('Turn off'),
+          () => goTo(t, app, Routes.studentAccount),
+        );
+        expect(app.requestsTo('POST', _off), hasLength(1));
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+      });
+    }
   });
 
   testPhone('without a card, the button opens "Your card" in the app', (
@@ -553,42 +735,45 @@ void main() {
     _router(app).pop();
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', _path), hasLength(2));
+    expect(find.text('Add a card to turn it on.'), findsNothing);
   });
 
-  testPhone('a package that can\'t renew any more is read again, with the '
-      'refusal at the top', (t) async {
-    var closed = false;
-    final app = await _onPackages(
-      t,
-      _app(
-        screen: () => closed
-            ? {
-                ..._screen,
-                'coaches': <Object>[],
-                'none_line': 'No packages or credit yet',
-              }
-            : _isOff,
-        reply: (o) {
-          if (o.method != 'POST') return null;
-          closed = true;
-          return jsonReply(409, {
-            'error': {
-              'code': 'package_renew_closed',
-              'message': "This package can't renew automatically any more.",
-            },
-          });
-        },
-      ),
-    );
-    await _tap(t, _button('Turn on'));
-    expect(
-      find.text("This package can't renew automatically any more."),
-      findsOneWidget,
-    );
-    expect(find.text('No packages or credit yet'), findsOneWidget);
-    expect(find.text('Open hicoach.app'), findsNothing);
-    expect(app.requestsTo('GET', _path), hasLength(2));
-  });
+  for (final status in [404, 409]) {
+    testPhone('a package that can\'t renew any more is read again, with the '
+        'refusal at the top ($status)', (t) async {
+      var closed = false;
+      final app = await _onPackages(
+        t,
+        _app(
+          screen: () => closed
+              ? {
+                  ..._screen,
+                  'coaches': <Object>[],
+                  'none_line': 'No packages or credit yet',
+                }
+              : _isOff,
+          reply: (o) {
+            if (o.method != 'POST') return null;
+            closed = true;
+            return jsonReply(status, {
+              'error': {
+                'code': 'package_renew_closed',
+                'message': "This package can't renew automatically any more.",
+              },
+            });
+          },
+        ),
+      );
+      await _tap(t, _button('Turn on'));
+      expect(
+        find.text("This package can't renew automatically any more."),
+        findsOneWidget,
+      );
+      expect(find.text('No packages or credit yet'), findsOneWidget);
+      expect(find.text('Open hicoach.app'), findsNothing);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    });
+  }
 
   testWidgets('fits 200% text on a 390px phone, with the sheet', (t) async {
     t.view.physicalSize = const Size(390, 844);
