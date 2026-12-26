@@ -85,6 +85,7 @@ it himself.
 ## Not tried for real yet
 
 Tests cover each of these. Nobody has seen them work outside a test, a stand-in or a browser on the build machine.
+What could go wrong with each company's part, and which row of `docs/deploy/joshua-steps.md` it belongs to, is on one page: `docs/deploy/not-seen-yet.md`.
 
 **On a real phone:** the whole app. Above all:
 
