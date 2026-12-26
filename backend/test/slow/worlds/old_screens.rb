@@ -259,7 +259,7 @@ module OldScreens
   def screen_move(change)
     l = lesson_for(change) or return
     at = free_time(coach_of(l), l.duration_minutes, from: 60.hours, days: 12) or return
-    { who: payer_of(l), about: l, over: free_until(l), read: -> { call(:get, payer_of(l), "student/lessons/#{l.id}/move") }, says: ->(b) { [ b["title"] ] },
+    { who: payer_of(l), about: l, over: free_until(l), read: -> { call(:get, payer_of(l), "student/lessons/#{l.id}/move") }, says: ->(b) { [ on_its_day(l) ] if b["title"] }, # of a weekly lesson it first asks what to move
       press: ->(b) { call(:post, payer_of(l), "student/lessons/#{l.id}/move", { times: [ iso(at) ], scope: "this_lesson" }.merge(shown(b)), note: "OLD") } }
   end
 
