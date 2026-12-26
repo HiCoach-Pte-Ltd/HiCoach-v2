@@ -129,6 +129,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField>
       _error = null;
     });
     final api = ref.read(apiClientProvider);
+    final still = api.samePerson();
     final dio = ref.read(dioProvider);
     final isWeb = ref.read(isWebProvider);
     String? error;
@@ -138,6 +139,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField>
         error = unreadable;
         return;
       }
+      still();
       final ticket = await api.post(
         widget.uploadPath,
         body: {

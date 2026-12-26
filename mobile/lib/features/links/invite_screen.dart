@@ -203,10 +203,12 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final list = ref.read(inviteListProvider.notifier);
     final contacts = ref.read(contactsPickerProvider);
+    final still = ref.read(apiClientProvider).samePerson();
     final first = _noneYet;
     await keepUntilDone(context, inviteListProvider, () async {
       for (final contact in await contacts.pick()) {
         try {
+          still();
           await list.add(contact.name, contact.mobile);
         } on Object catch (e) {
           // Signed out: nothing after this one can be added either.

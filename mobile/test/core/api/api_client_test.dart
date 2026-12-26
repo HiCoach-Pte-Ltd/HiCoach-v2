@@ -105,6 +105,23 @@ void main() {
     });
   }
 
+  test('nothing is sent when the sign-in changes before the token is '
+      'read', () async {
+    var who = 'u1';
+    final adapter = FakeAdapter((_) => json(200, {'ok': true}));
+    final api = client(adapter, InMemoryTokenStore(), signedIn: () => who);
+    for (final ask in [
+      () => api.post('/api/v1/things'),
+      () => api.download('/api/v1/thing'),
+    ]) {
+      who = 'u1';
+      final answer = ask();
+      who = 'u2';
+      await expectLater(answer, throwsA(isA<ApiError>()));
+    }
+    expect(adapter.requests, isEmpty);
+  });
+
   test(
     'get sends the bearer token and the query, returns the JSON map',
     () async {

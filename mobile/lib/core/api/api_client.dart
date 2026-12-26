@@ -103,8 +103,9 @@ class ApiClient {
 
   /// A file, such as the income statement's PDF.
   Future<Uint8List> download(String path, {Map<String, String>? query}) async {
+    final still = samePerson();
     final token = await tokens.read();
-    final asker = signedIn?.call();
+    still();
     try {
       final response = await _dio.request<List<int>>(
         path,
@@ -115,11 +116,11 @@ class ApiClient {
           headers: _headers(token),
         ),
       );
-      _stillFor(asker);
+      still();
       if (_isWifiPage(response)) throw _wifiPage(changes: false);
       return Uint8List.fromList(response.data ?? const []);
     } on DioException catch (e) {
-      _stillFor(asker);
+      still();
       throw _failed(e, token);
     }
   }
@@ -131,8 +132,9 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool asks = false,
   }) async {
+    final still = samePerson();
     final token = await tokens.read();
-    final asker = signedIn?.call();
+    still();
     try {
       final response = await _dio.request<Object?>(
         path,
@@ -144,7 +146,7 @@ class ApiClient {
           headers: _headers(token),
         ),
       );
-      _stillFor(asker);
+      still();
       final data = response.data;
       if (data == null || data == '') return <String, dynamic>{};
       if (data is Map<String, dynamic>) {
@@ -163,15 +165,21 @@ class ApiClient {
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
-      _stillFor(asker);
+      still();
       throw _failed(e, token, changes: method != 'GET' && !asks, asks: asks);
     }
   }
 
-  void _stillFor(String? asker) {
-    if (asker != null && signedIn?.call() != asker) {
-      throw const ApiError('signed_out', 'You are signed out.', 401);
-    }
+  /// A check that throws once somebody else, or nobody, is signed in. Each
+  /// request has its own; one press that sends more than once, or waits before
+  /// it sends, takes it at the press.
+  void Function() samePerson() {
+    final asker = signedIn?.call();
+    return () {
+      if (asker != null && signedIn?.call() != asker) {
+        throw const ApiError('signed_out', 'You are signed out.', 401);
+      }
+    };
   }
 
   /// The sign-in page of a cafe's or a hotel's Wi-Fi, in place of the API,
