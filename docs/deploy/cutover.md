@@ -56,12 +56,14 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 | Whoever stops the old app, awake, with a phone number and with their own list of what to press | You. The list is their answer to "Number 1, to send" (`joshua-steps.md`, S) |
 | Claude's login at Amazon, with an end date after the night, and your sign-in there to switch its key on. Without it nobody can take the last copy | `joshua-steps.md`, H, "The key has an end date" |
 | The two values of the photos' key, if the photos move | `joshua-steps.md`, R |
-| A coach who helps, awake, and your own sign-in from the old app with its card, for the one real card | Step 7 |
+| A coach who knows that you will ask them for a lesson and take it back, and your own sign-in from the old app with its card, for the one real card | Step 7 |
 | Both stores' yes, with the release held | `joshua-steps.md`, O |
 | Claude's word that Amazon's email limit is enough. At 200 a day moved people get no sign-in code | `joshua-steps.md`, V, steps 1 to 3 |
 | The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
 | Paper, for the old app's holds and for anybody who joined | Step 9, and "If it is a no-go", step 3 |
-| The hour at which you call it off: 4 am is recommended | "Going back" |
+| The hours at which you call it off, and an alarm for each | "The hours of the night" |
+| A computer on its charger, signed in to Google, GitHub, both stores, the admin panel, Airwallex and Amazon, and the phone that gets their codes | Sign in to each one the evening before |
+| This page, `live.md`, `releases.md`, and section 5 of `docs/migration/v1-findings.md`, saved on that computer or printed | GitHub. They can be hard to reach once the repository is private |
 | The name of the old app's update setting in Firebase, and its value today, on paper | "The old app asks for the update", under step 9b. Whoever runs v1 has to say (Q76) |
 | **On the night itself:** the block of download addresses for the last copy. It works for one hour, so ask for it when you are ready to paste it. Too late? Ask for a new one: the copy itself is still there | Claude, once the copy is uploaded |
 
@@ -88,19 +90,19 @@ also has to start the job each time.
 | 2. The last copy | Joshua, then Claude | Switch Claude's key at Amazon on (`joshua-steps.md`, H, step 1) and tell Claude the minute. Claude copies that snapshot and locks the file | 13 minutes on 12 Dec, from a snapshot that was there already | Download addresses, and the snapshot's time from Claude | The snapshot is older than step 1 |
 | 3. v2's jobs off | Joshua | The release workflow, jobs `off`, the version typed | Not measured | `api.hicoach.app/up/jobs`: "Jobs are not running." | It says they are running |
 | 4. Load the copy | Joshua | `live load`. Claude's key at Amazon stays on: a second try needs it | 5 min 32 s **G** | "Loaded." and counts | STOPPED |
-| 5. Close v2 | Joshua | Admin panel, **Close HiCoach**, with "Nobody can sign in either" ticked | 1 minute | "HiCoach is closed." | The page isn't there |
-| 5. Empty v2 | Joshua | `live import empty`, then `bash live.sh staff` | 5 to 8 s, and the backup before it (a few minutes on Google) | "v2 is empty." | It refuses. Deal with what it names first: "If it is a no-go", step 3 |
+| 5. Close v2 | Joshua | Admin panel, **Close HiCoach**, with "Nobody can sign in either" ticked | 1 minute | "HiCoach is closed." | The page isn't there. Don't empty: "If something is wrong at a step" |
+| 5. Empty v2 | Joshua | `live import empty`, then `bash live.sh staff` | 5 to 8 s, and the backup before it (a few minutes on Google) | "v2 is empty." Nobody can open the admin panel until `bash live.sh staff` is done | It refuses. Deal with what it names first: "If it is a no-go", step 3 |
 | 6. The import | Joshua | `live import dry`, then `write` | 32 s, then 45 s **G** | The four numbers you noted in step 2. Counts for every table, "written to v2" | "stopped and nothing was written" |
 | 7. The weeks ahead | Joshua | `live import fill-dry`, then `fill` | 26 s, then 28 s **G** | "written to v2" and how many lessons | It stops |
 | 7. The saved cards | Joshua | `live import cards-dry`, then `cards-write` | 1 to 6 s each, asking a stand-in for Airwallex. The real one is slower: allow a minute | "cards in Airwallex's list", and in the same line how many were "written to v2": close to the first number | Never stops the night: go on without them |
-| 7. One real card | Joshua, and a coach who helps | In v2, by hand | 10 minutes | The price is held, not taken | The bank says no |
+| 7. One real card | Joshua, and a coach who helps | In v2, by hand | 10 minutes | The price is held, not taken | The bank says no: "If something is wrong at a step" |
 | 8. The check | Joshua | `live import check` | 24 s **G** | "Every number passes." | "NO-GO", or any line that starts `NO` |
-| 8. The checks by hand | Joshua | Sign-ins, credit, a card | 20 minutes **(a guess)** | Each works | One doesn't |
+| 8. The checks by hand | Joshua | Sign-ins, credit, a card | 20 minutes **(a guess)** | Each works | One doesn't: "If something is wrong at a step" |
 | 9b. Photos and videos | Joshua | First the files added since the first time (`joshua-steps.md`, R, part 2, item 3). Then `live import files-dry`, then `files-write` | 2 to 5 s each for 36 small files | How many were written | Never stops the night: another day is fine |
 | **The last look at the old app** | Whoever runs v1 | The query in "If something is wrong at a step" | A minute **(a guess)** | Every time is before the minute the copy began | One is later |
 | **9. Go or no-go** | **Joshua** | | | | |
-| 9. The old app's holds | Whoever runs v1 | The findings, section 5, step 8. Write each one down first | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | A hold can't be released |
-| 9. v2's jobs on | Joshua | The release workflow, jobs `on`, the version typed | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start by 4 am, or well before the time in the check's last note if that is earlier |
+| 9. The old app's holds | Whoever runs v1 | The findings, section 5, step 8. Write each one down first | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | Never stops the night: "If something is wrong at a step" |
+| 9. v2's jobs on | Joshua | The release workflow, jobs `on`, the version typed | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start by the last hour in "The hours of the night" |
 | 9. The reviewers | Joshua | `bash live.sh reviewers` | 5 s | "The reviewers' sign-ins are ready" | |
 | 9. Open v2 | Joshua | Admin panel, **Close HiCoach**, "Open HiCoach" | 1 minute, once 10 minutes with the jobs on looked right | "HiCoach is open." | A wrong amount, email or cancelled lesson |
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | The clicks, and Apple's privacy answers with them: `joshua-steps.md`, O, item 10 | Anything looks wrong. There is no way back after this |
@@ -112,6 +114,37 @@ also has to start the job each time.
 | The next morning: the old app's timed jobs | Whoever runs v1 | The findings, section 5, step 9. Only once v2 is out in both stores | 10 minutes **(a guess)** | None left for a lesson v2 has | |
 
 **No-go:** "If it is a no-go", below. **How far back can you go, and until when:** "Going back", below.
+
+## The hours of the night
+
+Joshua decides. The hours are Claude's sums for a start at 1 am, **not measured (Recommended: Claude's choice, 26 Dec 2026)**. With no fault the jobs
+are on at about 3:50 am and HiCoach opens at about 4:05 am ("How long each step took"), so a start at 1 am leaves about ten minutes to spare. An earlier start waits for Joshua's answer (Q97). Try them against the clock in the rehearsal. Write them on paper, and set an alarm for each before step 1.
+
+| At this hour | If you aren't here yet, it is a no-go |
+|---|---|
+| **2:00 am** | Step 1 is done: the old app has stopped and its last charge and payout went through. From now on there is no time for a second copy either |
+| **2:30 am** | "Loaded." (step 4). 2 am is better |
+| **3:10 am** | "Every number passes." (step 8). Whoever runs the old app rings Joshua now if they have heard nothing |
+| **3:30 am** | The checks by hand and the last look are right, and you said "Go". Only then start on the old app's holds |
+| **4:00 am** | "Jobs are running." If the check's last note gives a time, take one hour before that time when it is earlier than 4 am. Write down the earlier of the two at step 8. If it is the note's, "Go" must come half an hour before it, not by 3:30 am. If that has passed already, it is a no-go |
+| **4:30 am** | Ten minutes with the jobs on looked right ("Going back"), and "HiCoach is open." |
+
+Later than one of these hours, don't hurry to catch up. Go to "If it is a no-go". Another night costs nothing.
+
+**When Claude doesn't answer.** Wait 15 minutes. Then go on only if the screen shows exactly what "What you should see" says, with no line that you don't
+expect. Otherwise wait, until the hour in the table. Step 2 can't go on without Claude at all.
+
+**Whoever runs the old app** is needed for steps 1 and 2, the last look, the holds, **and for the way back: without them nobody can open the old app again.**
+They stay awake and by the phone until v2 is released. If they don't answer at the last look: no "Go". Keep ringing.
+Who opens the old app if they can't be reached at all is Joshua's to say (Q98). Have that person's number on paper too.
+
+**When you may sleep.**
+
+- **During steps 1 to 8:** if you fall asleep, both apps are closed in the morning, but nothing is lost. If you wake after an hour in the table, it is a no-go, whatever the check said.
+- **Before the holds (step 9):** don't start on them unless you can stay for the next half hour. Between the holds and the jobs neither app holds any money for the lessons to come.
+- **After the jobs are on:** don't lie down before "HiCoach is open." At 8 am HiCoach asks people to add a card, and while it is closed they can't sign in to do it.
+- **After you pressed release in both stores:** sleep. Steps 9c and 10 can wait for the morning. Set an alarm for 7:30 am, before those messages go out, and look at
+  `api.hicoach.app/up/jobs`, the inbox of hello@hicoach.app and **Unpaid** in the admin panel.
 
 ## Before the night
 
@@ -586,15 +619,20 @@ Every time must be before the minute the copy began. **(Tried on the made-up cop
 | What is wrong | How you see it | On or back | Going back loses nothing until |
 |---|---|---|---|
 | The old app won't stop, or its last charge or payout fails | Step 1 | Back: open it again. Nothing has moved | Any time. A payout already sent stays sent, as on any Sunday |
-| The copy fails, or is an old one | `live load` says STOPPED, or the first line of `live import dry` gives a time hours too early | On: take or load it again. Back if it isn't there by 3 am **(a guess: the steps after it need about an hour)** | The old app's holds are released (step 9) |
-| **The old app took a booking after the copy** | The last look, above: a time later than the copy | Before "Go", on: first find how it got in and close that. Then a new copy, `live load`, `live import empty` and everything after it again. Not done by 4 am: back. `live import check` doesn't show a late cancellation even with the new copy loaded, so don't go by it | The old app's holds are released |
+| The copy fails, or is an old one | `live load` says STOPPED, or the first line of `live import dry` gives a time hours too early | On: take or load it again. Back if "Loaded." isn't there by 2:30 am | The old app's holds are released (step 9) |
+| **The old app took a booking after the copy** | The last look, above: a time later than the copy | Before "Go", on: first find how it got in and close that. Then a new copy, `live load`, `live import empty` and everything after it again. After 2 am there is no time for that: back. `live import check` doesn't show a late cancellation even with the new copy loaded, so don't go by it | The old app's holds are released |
 | The same, seen only after "Go" | A student or coach says a lesson is missing | On. Write down who and when, and the coach books it in v2. A package bought that late was paid in Stripe: send Claude the name and the hours | Too late to go back for one booking |
-| The import stops: "stopped and nothing was written" | Step 6. The dry run says it first | Send Claude the lines. Back if it isn't repaired by 4 am | The old app's holds are released |
+| The import stops: "stopped and nothing was written" | Step 6. The dry run says it first | Send Claude the lines. Back if the check hasn't passed by 3:10 am | The old app's holds are released |
 | **The jobs are on too early, before the import** | `live import empty` and `write` refuse: "The jobs are on" | On: switch them `off`, wait 5 minutes, run it again. Nobody was in v2 to hear anything | The old app's holds are released |
 | **The jobs are on too early, after the import** | `live import fill` and `check` refuse with the same words. `cards-write` doesn't | On: switch them `off` at once, then `fill`, `cards-write` and `check`. An hour of it, tried: 1 person was asked for a card that came over in the next step, and every number passed. Tell those people they need do nothing. A lesson about 24 hours away can be cancelled in that hour for want of the card (not tried): tell Claude how long the jobs were on, so that it looks. With the cards already in, prices are held too: release the old app's holds for those lessons, or they are held twice | The first email. After it, "Going back", the row "jobs on, not released" |
-| `hicoach.app` or `api.hicoach.app` stops opening during the night | A phone with Wi-Fi off. Try a second phone first | The commands of steps 4 to 8 go on: they don't use these addresses. **No "Go" until all three open.** Not by 4 am: back | The old app's holds are released |
+| `hicoach.app` or `api.hicoach.app` stops opening during the night | A phone with Wi-Fi off. Try a second phone first | The commands of steps 4 to 8 go on: they don't use these addresses. **No "Go" until all three open.** Not by 3:30 am: back | The old app's holds are released |
 | A command stops, or Cloud Shell closes | "If a step stops halfway", above | On: run it again | The old app's holds are released |
-| v2's jobs don't start | Step 9: `api.hicoach.app/up/jobs` still says "not running" | Press again (`releases.md`). Back if it isn't running by 4 am, or well before the time in the check's last note if that is earlier | A few lessons in the next 24 hours have no hold in the old app: charge those by hand |
+| **Close HiCoach** isn't in the admin panel | Step 5 | Don't empty. Only staff who may approve payouts can use it: sign in with that account. Still not there: send Claude what the page shows. Back if "v2 is empty." isn't there by 2:40 am | The old app's holds are released |
+| **The bank says no to the one real card**, or v2 asks for the card again | Step 7 | First find out if it is only this card: save it again in v2 by hand and send the request once more. If that works, the moved cards are at fault: tell Claude, and no "Go" before you both know why. Not by 3:30 am: back. If that fails too, try another person's card. If no card can be held at all: back, because nobody could pay | The old app's holds are released |
+| **A check by hand fails** | Step 8 | Back if nobody can sign in with an email and password, if no staff account can sign in with Google, or if a credit balance differs from the old app's and Claude can't say why by 3:30 am. If it is one person's sign-in and others get in: write the name down and go on | The old app's holds are released |
+| A hold in the old app can't be released | Step 9 | On. Write it down and go on with the next. The student sees the price held twice until the bank lets the old one go, in about a week **(not checked)**. The old app is off, so it takes nothing. Try that one again in the morning | |
+| The coach who helps, or the person with a moved Google or Apple account, doesn't answer | Steps 7 and 9 | The coach needn't be awake: nobody has to answer the request, and you take it back. Tell them the day before. For the Google or Apple account have two people's numbers. If neither answers, Joshua decides. Recommended: go on, and ask somebody in the morning | |
+| v2's jobs don't start | Step 9: `api.hicoach.app/up/jobs` still says "not running" | Press again (`releases.md`). Back if they aren't running by the last hour in "The hours of the night" | A few lessons in the next 24 hours have no hold in the old app: charge those by hand |
 
 "Back" is always "If it is a no-go", below. Until the old app's holds are released, the only thing in v2 that needs looking after is somebody who
 joined, booked or paid on hicoach.app meanwhile, and `live import empty` names those who paid or joined.
@@ -643,7 +681,8 @@ given that number. The import, the cards and the check then ran again from the s
 
 ## Going back
 
-**Joshua decides, nobody else.** Recommended, and his to confirm: **by 4 am**. If the check hasn't passed by then, it is a no-go. The old
+**Joshua decides, nobody else.** The last hour is **4 am** (Q30), with the jobs running by then. Each step before it has an earlier
+hour: "The hours of the night". The old
 draft announcement says that HiCoach is off until 5 am, and how long it takes to open the old one again has never been measured.
 
 | You are at | Can you go back? | What can't be taken back | How |
@@ -652,6 +691,7 @@ draft announcement says that HiCoach is off until 5 am, and how long it takes to
 | Steps 5 to 8: v2 filled and checked, jobs off | Yes | Nothing, if v2 was closed: no email, no charge | "If it is a no-go" |
 | Step 9, the old app's holds released, v2's jobs still off | Yes | A few lessons in the next 24 hours have no hold in v1 | "If it is a no-go". Then charge those lessons by hand in Stripe, from the list you wrote |
 | Step 9, v2's jobs on, not released | Yes, and sooner is better | The emails that went out, the prices held on moved cards, and later the lessons v2 cancelled | Jobs `off`, wait 5 minutes, then "If it is a no-go". Before emptying, open the people step 7 listed as having no card (Admin, Students) and write down their names: they are the ones who got an email. Write to them. **A lesson v2 has already charged:** emptying names it. Pay it back in Airwallex before the old app opens or anyone charges it in Stripe, or the student pays twice |
+| Step 9, "HiCoach is open.", not released | Yes, but people can book and pay on hicoach.app from that minute. So press release straight after opening | All of the row above, and whatever people booked or paid meanwhile | **Close HiCoach** first, with "Nobody can sign in either". Then the row above. Emptying names each payment and each person who joined, but not who booked with credit or without paying ("If it is a no-go", step 6) |
 | Step 9, released in the stores | **No** (decided 7 Dec 2026) | Bookings and payments exist only in v2 | "When v2 is open and something serious is wrong" |
 
 What had gone out on the made-up data, with the jobs on at 1:45 am:
@@ -661,7 +701,18 @@ What had gone out on the made-up data, with the jobs on at 1:45 am:
 | 5 minutes, and still the same at 5 am | 6, to 6 people | S$190, 2 people | 0 |
 | 9 am | 8, to 6 people | S$334.50, 3 people | 2 |
 
-So wait 10 minutes after "Jobs are running.", look at the admin panel and Airwallex's dashboard, and only then release.
+So wait 10 minutes after "Jobs are running.", look at the admin panel and Airwallex's dashboard, and only then open and release. It looks right when:
+
+- each price held in Airwallex is the price of a lesson in the next 6 days that a moved card pays for, less any part that credit pays, and no lesson is held twice in it.
+  A card its bank says no to, or wants to approve, has no held price: Airwallex shows the try. A few are normal. The lesson stays, and HiCoach asks for another card.
+  Only one that starts later than 48 hours after the import, or that step 7 booked, and whose free cancellation is already over, is cancelled, free. A lesson booked in the
+  old app for those 48 hours is never cancelled for its card: if one is, don't open. If most cards are refused, don't open.
+  If Airwallex shows no held price and no try at all, though moved cards pay for lessons in the next 6 days, don't open;
+- no more lessons are cancelled than the first number in the check's last note, beyond those of refused cards;
+- no more people got "Add your card" than the check's note counts as having no card, beyond those of refused cards. At night it can be none: most wait until 8 am.
+
+Anything else: don't open. Switch the jobs `off` and send Claude what you see. If you and Claude don't know by 4:30 am what it is and that it is safe, go back: the row
+"v2's jobs on, not released" above. Don't go to sleep in between: neither app holds or charges anything then.
 
 **Tried on 23 Dec 2026 on Claude's machine**, v2's side only: the jobs ran for an hour, were switched off, v2 was emptied with the number it
 named, and the night ran again from the import. Every number passed. Opening the old app again was never tried.
@@ -720,8 +771,8 @@ can go wrong that doesn't put itself right:
 | For about 23 hours from the end of a lesson | 1, above. The money is held 6 days before the lesson, and most cards let go after 7 |
 
 Back on even a minute before the class or the lesson starts, HiCoach still cancels it, free (tried). The 23 hours are worked out, not tried. Every shorter stop
-puts itself right. On the night of the move, the jobs must be on by 4 am,
-or well before the time in `live import check`'s last note if that is earlier.
+puts itself right. On the night of the move, the jobs must be on by the last hour
+in "The hours of the night".
 
 If it was longer, write to everybody with a lesson in that time, and afterwards send Claude the dates: it lists the lessons under 2 and 3.
 
@@ -919,10 +970,25 @@ can ask for a custom time, or the coach sends a lesson link.
 
 ## How long each step took
 
-**For Joshua: HiCoach is closed for about 2 hours that night, and the longest step is waiting up to an hour for the old app to take
-the money for its last lesson.** The 2 hours are the times in "The night on one page" added up. They leave out the old app's last
-copy, switching the jobs off and on, and the photos and videos, which nobody has timed on Google. So keep to the 1 am to 5 am in
-the announcement. The longest thing a computer does is loading the copy: 5 min 32 s.
+**For Joshua: with no fault, HiCoach is closed for about 3 hours that night.** From a stop at 1 am it opens at about 4:05 am. The longest step is waiting up to an
+hour for the old app to take the money for its last lesson. Only the copy, the load and the import's commands were ever timed. The rest is a guess, so keep to
+the 1 am to 5 am in the announcement. Whether it starts earlier is Joshua's to say (Q97).
+
+| Step | Minutes | Known from | Done at about |
+|---|---|---|---|
+| 1. The last charges and the payout | up to 60 | not timed | 2:00 am |
+| 2. The snapshot | 10 | not timed | 2:10 am |
+| 2. The last copy | 13 | timed on 12 Dec | 2:23 am |
+| 4. The load. The jobs go off meanwhile (step 3) | 6 | timed on Google, 5 min 32 s | 2:29 am |
+| 5. Close v2, the backup, empty it, the staff list | 7 | a guess: the backup isn't timed on Google | 2:36 am |
+| 6 to 8. `dry`, `write`, `fill-dry`, `fill`, `cards-dry`, `cards-write`, `check` | 20 | the commands took 24 to 45 s each on Google, the two for the cards not timed there. Starting each one and Claude's reading are a guess | 2:56 am |
+| 7. One real card, before the check | 10 | a guess | 3:06 am |
+| 8. The checks by hand | 20 | a guess | 3:26 am |
+| The last look, then the old app's holds | 11 | a guess | 3:37 am |
+| 9. The jobs on | 10 to 15 | not timed on Google | 3:50 am |
+| 9. Watching for 10 minutes, the reviewers, "Open HiCoach" | 13 | the 10 are fixed, the rest a guess | 4:05 am |
+
+The photos and videos (step 9b) aren't in it: they can wait for another day. Nor is the time the stores need.
 
 From the first rehearsal. Each time is from starting the job to its end.
 

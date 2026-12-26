@@ -1158,14 +1158,15 @@ only_you() {
     look "The coaches' photos and videos weren't found here. The night can go on without them, if the announcement says that coaches add them again."
   fi
   look "Whoever stops the old app is awake from the start, and you have their phone number. They tried \"the last look\" once."
-  look "A coach who helps is awake, and you have your own sign-in for the old app, with a card in it."
+  look "You know who opens the old app again if that person can't be reached, and have their phone number."
+  look "A coach knows that you will ask them for a lesson and take it back, and you have your own sign-in for the old app, with a card in it."
   look "The last dress rehearsal ended with \"Every number passes.\""
   look "Airwallex said yes in writing, and one real card was held and let go."
   look "Amazon lets HiCoach send enough emails: ask Claude. At 200 a day most people get no sign-in code."
   look "Everything the old app still had open is settled: docs/deploy/cutover.md, \"Before the night\"."
   look "Claude has the key from \"bash rehearsal.sh live setup\"."
   look "On a phone with Wi-Fi off these open with no warning: hicoach.app/home, api.hicoach.app/up, admin.hicoach.app."
-  look "Paper beside you, with the hour at which you call it off. 4 am is recommended."
+  look "Paper beside you, with the hours at which you call it off: docs/deploy/cutover.md, \"The hours of the night\"."
 }
 
 # ---- once it is released ----------------------------------------------------
