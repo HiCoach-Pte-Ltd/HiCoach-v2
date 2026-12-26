@@ -87,6 +87,22 @@ class EmailsMovedTest < ActiveSupport::TestCase
     end
   end
 
+  # What the block queues while the mail server is down, then what goes once it is back.
+  def a_day_later(at, meanwhile = nil)
+    yield
+    meanwhile&.call
+    travel_to t(at)
+    emails { perform_enqueued_jobs(only: SendEmailJob) }
+  end
+
+  test "email back a day later: nothing about a lesson that is over or off, or a request that was answered" do
+    assert_equal 1, a_day_later("2026-12-13 09:45") { place("Kallang") }.size
+    assert_empty a_day_later("2026-12-14 20:30") { place("Bishan") }
+    travel_to t("2026-12-12 08:45")
+    assert_empty a_day_later("2026-12-13 09:45", -> { lesson.reschedule_requests.sole.update!(status: "withdrawn") }) { ask }
+    assert_empty a_day_later("2026-12-13 09:45", -> { lesson.reload.update_columns(status: "cancelled") }) { place("Kallang") }
+  end
+
   def one_by_one(*steps) = steps.each { |step| step.call && travel(1.minute) }
 
   test "a request taken back and asked again, and a place set twice: only the last of each is emailed" do

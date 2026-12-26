@@ -21,6 +21,7 @@ module GroupClasses
   # Not for a class a student started: its price holds the distance to the place the student asked for.
   class ChangeTerms
     PLACE = %i[location_name place_id location_detail].freeze
+    IS_OFF = "we told you about is off.".freeze
 
     def self.open?(group_class, now:)
       series = group_class.group_class_series
@@ -129,7 +130,7 @@ module GroupClasses
                                  told: payers, lines: lines, called_off: @series.place_line.nil? || nil)
     end
 
-    def off_line(off) = "The change from #{Copy.day(@series.first_class_from(off))} we told you about is off."
+    def off_line(off) = "The change from #{Copy.day(@series.first_class_from(off))} #{IS_OFF}"
 
     def planned
       %i[next_on next_rates next_location_name next_place_id next_location_detail].index_with { @series.public_send(_1) }.compact

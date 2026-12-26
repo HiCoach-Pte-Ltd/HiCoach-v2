@@ -144,6 +144,8 @@ module Emails
       return Moved.message(notifications.first) if Moved::KINDS.include?(notifications.first.kind)
       return Answered.message(notifications.first) if Answered::KINDS.include?(notifications.first.kind)
 
+      # The email can wait a day for the mail server, and somebody joins, or the class is over.
+      notifications = notifications.reject { _1.kind == "class_place_lost" && (!worth_it?(_1) || group_class(_1).ends_at.past?) }
       said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = words_for(notice)) && [ notice, words ] }
       return if said.empty?
 
