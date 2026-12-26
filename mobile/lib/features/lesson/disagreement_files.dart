@@ -285,7 +285,7 @@ class _SentFileLinkState extends ConsumerState<SentFileLink> {
         error = "That file couldn't be opened.";
       }
     } on ApiError catch (e) {
-      error = e.message;
+      if (e.status != 401) error = e.message;
     } on FormatException {
       error = unreadableAnswer;
     }

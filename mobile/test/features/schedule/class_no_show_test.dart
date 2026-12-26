@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/read_aloud.dart';
+import '../../support/slow_answer.dart';
 import '../links/group_class_test.dart' show classApp, classExample, classId;
 import '../students/students_screen_test.dart' show loadAppFonts;
 import 'schedule_support.dart';
@@ -283,6 +284,28 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', '$path/files/file-1'), hasLength(1));
     });
+
+    for (final another in [false, true]) {
+      testPhone('a file that comes once the sign-in has changed is left out '
+          '(${another ? 'another coach' : 'nobody'})', (t) async {
+        final app = classApp(
+          details: settled(disagreement: said(line, [('Lisa wrote', words)])),
+          reply: (o) =>
+              o.path.contains('/files/') ? errorReply(404, 'not_found') : null,
+        );
+        await app.pump(t);
+        app.container.read(routerProvider).go(Routes.groupClass(classId));
+        await t.pumpAndSettle();
+        await answeredAfter(
+          t,
+          app,
+          find.text('Photo 1'),
+          () => changeSignIn(t, app, another: another),
+        );
+        expect(app.requestsTo('GET', '$path/files/file-1'), hasLength(1));
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
 
     testPhone('sent after a class nobody reported, it is under "Reports" with '
         'the form to answer', (t) async {

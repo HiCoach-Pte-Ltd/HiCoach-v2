@@ -112,6 +112,7 @@ class _SignOutEverywhereButtonState
       if (!await askFirst(context, words, danger: true) || !mounted) return;
       await ref.read(sessionControllerProvider.notifier).signOutEverywhere();
     } on ApiError catch (e) {
+      if (e.status == 401) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));

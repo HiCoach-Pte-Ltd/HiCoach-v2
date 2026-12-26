@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/read_aloud.dart';
+import '../../support/slow_answer.dart';
 import '../links/group_class_test.dart' show classExample, classId, lateCancel;
 import 'schedule_support.dart';
 
@@ -101,6 +103,30 @@ void main() {
     expect(find.text('Sending…'), findsNothing);
     expect(find.text(r'S$60 each, the rate for 2'), findsOneWidget);
   });
+
+  for (final another in [false, true]) {
+    testPhone('the answer is left out once the sign-in has changed '
+        '(${another ? 'another coach' : 'nobody'})', (t) async {
+      final app = scheduleApp(
+        requests: requests(),
+        answerReply: (_) => errorReply(409, 'late_cancel_answered'),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.scheduleRequests);
+      await t.pumpAndSettle();
+      await answeredAfter(
+        t,
+        app,
+        find.text(r'S$60 each, the rate for 2'),
+        () => changeSignIn(t, app, another: another),
+      );
+      expect(
+        app.adapter.requests.where((r) => r.path.contains('late_cancels')),
+        hasLength(1),
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
 
   testPhone('refused because it was answered already, it leaves the list', (
     t,
