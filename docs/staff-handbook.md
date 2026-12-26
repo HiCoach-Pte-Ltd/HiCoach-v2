@@ -48,7 +48,7 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 
 1. **Chats, Coaches and Reviews**, when they have a number: somebody reported something. If a child is involved or
    somebody may be in danger, everything else waits ([section 8](#8-someone-reports-a-chat-a-profile-or-a-review)).
-2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
+2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day that isn't over is on top
    ([section 7](#7-the-bank-took-a-payment-back)).
 3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
    you" have none. The number is what is to be sent now, with what somebody held back, and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
@@ -438,7 +438,7 @@ taken the money yet. It has a last day too, and you answer it with the same step
 **A payment from the old app isn't on this page.** Its dispute is in Stripe, and that has a last day too. Does somebody write that they asked their bank for
 money from before the move? Tell Joshua the same day.
 
-**It says "Too late"?** The time to answer is over and the bank decides without HiCoach. Tell Joshua the same day. There is nothing to press.
+**It says "Too late", and "HiCoach didn't answer in time"?** The time to answer is over and the bank decides without HiCoach. Tell Joshua the same day. There is nothing to press.
 The line stays in the number until Airwallex says how it ended.
 
 **What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. The

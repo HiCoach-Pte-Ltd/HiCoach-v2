@@ -14,8 +14,9 @@ module Admin
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
       # An enquiry HiCoach accepted isn't done with until its refund is recorded, so it stands with the open ones.
       waiting = CardDispute.refund_waiting.map(&:id)
+      # One whose day is over stands under those that can still be answered.
       @open = disputes.still_open.or(disputes.where(id: waiting)).order(Arel.sql("card_disputes.status <> 'REQUIRES_RESPONSE', respond_by IS NULL, respond_by, opened_at"))
-                      .sort_by.with_index { |dispute, place| [ dispute.needs_answer? ? 0 : (waiting.include?(dispute.id) ? 1 : 2), place ] }
+                      .sort_by.with_index { |dispute, place| [ dispute.answer_missed? ? 1 : (dispute.needs_answer? ? 0 : (waiting.include?(dispute.id) ? 1 : 2)), place ] }
       over = disputes.over.where.not(id: waiting).order(updated_at: :desc, id: :desc)
       @over_count = over.count(:all)
       @over = params[:over] == "all" ? in_pages(over) : over.limit(OVER_SHOWN)
