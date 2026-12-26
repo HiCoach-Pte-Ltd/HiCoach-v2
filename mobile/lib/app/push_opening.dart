@@ -20,6 +20,7 @@ import '../features/lesson/lesson_controller.dart';
 import '../features/links/group_class_controller.dart' as coach_class;
 import '../features/notices/notices.dart';
 import '../features/packages/package_controller.dart';
+import '../features/payments/id_check_controller.dart';
 import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/settings/coach_reviews.dart';
@@ -110,6 +111,7 @@ void readLessonsAgain(
           studentPageProvider,
           studentsAwayProvider,
           walletProvider,
+          idCheckProvider,
           earningsPageProvider,
           incomeStatementProvider,
           statsPageProvider,

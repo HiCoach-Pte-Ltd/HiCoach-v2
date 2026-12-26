@@ -213,6 +213,25 @@ class SampleWorldTest < ActiveSupport::TestCase
     assert_equal 10, raymond.penalty_points.count, "points still counting are not added again"
   end
 
+  test "one sample coach's first payout waits for the ID, and Daniel's go, until staff take his badge away" do
+    with_payments do
+      now = t("2026-12-14 10:00")
+      2.times { SampleWorld.add_explore_coaches!(now: now) }
+      nadia = CoachProfile.joins(:user).find_by!(users: { email: "nadia.rahim@example.sg" })
+      asked = nadia.withdrawals.sole
+      assert_equal [ 13_600, "requested", Date.new(2026, 12, 20) ], asked.values_at(:amount_cents, :status, :paid_on)
+      assert_equal [ true ], Payouts::List.new(now: t("2026-12-20 10:00")).due.select { _1.withdrawal == asked }.map(&:id_waits)
+
+      daniel = coach_profiles(:daniel)
+      assert Payouts::IdFirst.waits?(daniel)
+      assert SampleWorld.check_daniels_id!(now: now)
+      assert_not Payouts::IdFirst.waits?(daniel)
+      Admin::Verification.new(daniel.reload, by: users(:nina), now: now).take_away!("To see what a coach reads")
+      assert_not SampleWorld.check_daniels_id!(now: now)
+      assert_nil daniel.reload.id_checked_at
+    end
+  end
+
   test "nothing is added in production unless it is the test server" do
     Rails.env.stub(:production?, true) do
       assert_equal 0, SampleWorld.add_explore_coaches!

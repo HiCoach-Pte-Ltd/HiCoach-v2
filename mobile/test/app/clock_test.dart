@@ -109,6 +109,7 @@ void main() {
     Routes.settingsNotifications,
     Routes.settingsNumber,
     Routes.settingsBankAccount,
+    Routes.settingsIdCheck,
     Routes.settingsReviews,
     Routes.settingsPromoCodes,
     Routes.settingsPromoCodeNew,

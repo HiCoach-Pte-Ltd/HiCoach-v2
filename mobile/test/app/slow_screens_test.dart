@@ -34,6 +34,7 @@ void main() {
     Routes.priceChange(id),
     Routes.classRates(id),
     Routes.settingsBankAccount,
+    Routes.settingsIdCheck,
     Routes.settingsCalendar,
     Routes.settingsNotifications,
     Routes.settingsReviews,

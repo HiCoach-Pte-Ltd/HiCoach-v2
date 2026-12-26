@@ -1,7 +1,7 @@
 module Coach
-  # How a coach gets the "Verified Coach" mark (Q83): they write to HiCoach on WhatsApp, and
-  # staff look at the ID and the coaching certificate on a video call (docs/staff-handbook.md, chapter 11). No picture of
-  # an ID is sent or kept. Shown in Settings, and on a package while "Paid upfront" is closed.
+  # How a coach gets the "Verified Coach" mark (Q83): they send a picture of their ID in the app (IdPictures; D132), write to
+  # HiCoach on WhatsApp, and staff look at the coaching certificate on a video call (docs/staff-handbook.md, chapter 11).
+  # Shown in Settings, and on a package while "Paid upfront" is closed.
   module GetChecked
     TITLE = "Get the Verified Coach mark".freeze
 
@@ -10,9 +10,9 @@ module Coach
     def self.for(coach)
       return if coach.verified?
 
-      look_at = coach.id_checked? ? "your coaching certificate" : "your ID and coaching certificate"
+      id = " Send the picture of your ID under Settings, never on WhatsApp." unless coach.id_checked? || IdPictures.waiting?(coach)
       { title: TITLE,
-        line: "Message us on WhatsApp. We look at #{look_at} on a short video call. Please don't send pictures of your ID.",
+        line: "Message us on WhatsApp. We look at your coaching certificate on a short video call.#{id}",
         button: WhatsappNumber::MESSAGE_HICOACH,
         url: "#{WhatsappNumber.hicoach_url}?text=#{ERB::Util.url_encode(message(coach))}" }
     end

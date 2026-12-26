@@ -24,7 +24,8 @@
         <% chats = ChatReport.not_dealt_with.count %>
         <% reviews = ReviewReport.open.distinct.count(:review_id) %>
         <% coaches = ProfileReport.not_dealt_with.count %>
-        <% to_pay = Payouts::List.waiting_count(Time.current) %>
+        <%# With the pictures of IDs to check, which that page lists too. %>
+        <% to_pay = Payouts::List.waiting_count(Time.current) + Coach::IdPictures.waiting_count %>
         <%# With what the old app took to give back by hand. %>
         <% owed = StaffWork.unpaid_count %>
         <% disputed = StaffWork.disputes_count %>
@@ -42,7 +43,7 @@
           <%= bar_link reviews.zero? ? "Reviews" : "Reviews (#{reviews})", admin_reviews_path, on: "reviews" %>
           <%# With reports waiting it opens them (ProfileReportsController), which has a tab for every coach. %>
           <%= bar_link coaches.zero? ? "Coaches" : "Coaches (#{coaches})", coaches.zero? ? admin_coaches_path : admin_profile_reports_path,
-                       on: %w[coaches coach_verifications penalty_points coach_media coach_sports profile_reports] %>
+                       on: %w[coaches coach_verifications id_checks penalty_points coach_media coach_sports profile_reports] %>
           <%= bar_link "Students", admin_students_path, on: "students" %>
           <%= bar_link "Lessons", admin_lessons_path, on: %w[lessons lesson_changes group_classes] %>
           <%= bar_link "Response times", admin_response_times_path, on: "response_times" %>

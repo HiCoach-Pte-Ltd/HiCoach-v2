@@ -39,11 +39,13 @@ module Coach
     def money
       withdraw_on = Wallet.paid_on(@coach, @now) - 1
       available = Wallet.available_cents(@coach, @now)
+      wallet = Wallet.new(@coach, now: @now)
       {
         wallet_cents: available,
         pending_cents: Wallet.pending_earnings(@coach, @now).sum("coach_earnings.amount_cents"),
         can_withdraw: available.positive?,
-        failed_line: Wallet.new(@coach, now: @now).failed_line,
+        # In place of the Withdraw prompt, which names a Sunday.
+        failed_line: wallet.failed_line || wallet.id_line,
         withdraw_by: Time.zone.local(withdraw_on.year, withdraw_on.month, withdraw_on.day, 23, 59).iso8601,
         paid_on: (withdraw_on + 1).iso8601
       }

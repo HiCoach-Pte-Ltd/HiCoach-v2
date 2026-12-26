@@ -9,7 +9,8 @@ module Payouts
   # other try has. No lock is held while Airwallex answers.
   #
   # One Airwallex doesn't have yet, of a coach HiCoach has removed since it was approved, isn't made: it waits
-  # as any payout of theirs does (Coach::RemovedPayout), and part of it may be a student's credit.
+  # as any payout of theirs does (Coach::RemovedPayout), and part of it may be a student's credit. Nor is a first one whose
+  # coach's ID check was taken away since (IdFirst).
   class Send
     # After this a try that never ended, because its server stopped, no longer keeps others off. It is longer than
     # a try can take: at most 4 questions to Airwallex, of 25 seconds each, or 50 for one Ruby asks a second time (a GET).
@@ -43,12 +44,20 @@ module Payouts
     def send_once
       gateway = Payments.gateway
       transfer = gateway.find_payout(@payout.request_id)
-      if transfer.nil? && Coach::RemovedPayout.new(@payout.withdrawal.coach_profile, now: @now).waits_for
-        return Outcome.new(@payout, now: @now).not_sent("HiCoach removed the coach before this was sent")
+      if transfer.nil? && (reason = stopped)
+        return Outcome.new(@payout, now: @now).not_sent(reason)
       end
 
       transfer ||= create(gateway)
       transfer ? Outcome.new(@payout, now: @now).from(transfer) : @payout
+    end
+
+    # Why it may not go any more, or nil.
+    def stopped
+      coach = @payout.withdrawal.coach_profile
+      return "HiCoach removed the coach before this was sent" if Coach::RemovedPayout.new(coach, now: @now).waits_for
+
+      "The coach's ID check was taken away before this was sent" if IdFirst.waits?(coach)
     end
 
     # The Transfer; nil once the payout has been recorded as refused.

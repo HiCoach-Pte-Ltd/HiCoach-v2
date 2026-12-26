@@ -1,0 +1,17 @@
+{
+  "title": "Your ID",
+  "state": "send",
+  "lines": [
+    "We check who you are before your first payout. This helps prevent fraud and money laundering.",
+    "Send a picture of the front and of the back of your NRIC, FIN card or work pass. The date of issue is on the back.",
+    "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card with ICA or MOM.",
+    "HiCoach deletes the pictures after the check."
+  ],
+  "asked_again_line": null,
+  "sides": [
+    { "side": "front", "label": "Front" },
+    { "side": "back", "label": "Back" }
+  ],
+  "max_bytes": 10485760,
+  "button": "Send to HiCoach"
+}

@@ -18,6 +18,7 @@ require_relative "../admin/admin_test_helper"
 #    7 Jan  card, booked on 5 January   75.80 ) the bank takes S$80 of the 6th back, so 71.92 is paid on Sun 10 Jan
 #   12 Jan  1 h from the package        91.51   waits until 14 Jan
 class WithdrawalsOverNewYearTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   include ActiveJob::TestHelper
   include AdminTestHelper
   include WordsMatchMoney

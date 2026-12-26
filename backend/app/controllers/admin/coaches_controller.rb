@@ -37,6 +37,7 @@ module Admin
       @now = Time.current
       @points = @coach.penalty_points.includes(:lesson, :group_class, :added_by, :removed_by).order(given_at: :desc)
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
+      @id_sent_at = @coach.id_pictures.waiting.minimum(:sent_at)
       @all_withdrawals = params[:withdrawals] == "all"
       @wallet = Coach::Wallet.new(@coach, now: @now).call(every_withdrawal: @all_withdrawals)
       @withdrawals_count = @coach.withdrawals.count

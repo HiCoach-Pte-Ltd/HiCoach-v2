@@ -140,6 +140,11 @@ module Push
         [ "Withdrawal not paid", "#{Copy.money(cents)} to your #{@data.fetch('bank_account')} couldn't be paid#{what}", "/wallet" ]
       end
 
+      # Staff asked for new pictures of the coach's ID (Admin::Verification#refuse_id!). Why is on the page, not on a locked phone.
+      def id_picture_needed
+        [ "New picture needed", "Please send a new picture of your ID.#{' Your first payout waits for it.' if @data['payout_waits']}", "/settings/id-check" ]
+      end
+
       # Staff hold a withdrawal back, or let it go (Payouts::Hold). Why is staff's own note.
       def payout_held
         [ "Withdrawal on hold", "Your withdrawal of #{Copy.money(@data.fetch('amount_cents'))} is on hold while HiCoach checks it. " \

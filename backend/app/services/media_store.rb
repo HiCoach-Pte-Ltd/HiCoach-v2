@@ -4,6 +4,9 @@
 # links (the one the backend runs as). Without a bucket, development and tests use MediaStore::Fake
 # and production has no store (uploads answer media_unavailable).
 #
+# The pictures of coaches' IDs (Coach::IdPictures) are in a bucket of their own, ID_BUCKET, which keeps nothing that was
+# deleted (deploy/live/setup.sh). Only the test site, where everybody is made up, puts them with the rest.
+#
 # A store answers:
 #   upload(key, content_type:, max_bytes:, expires_in:) -> { url:, headers: } for one PUT
 #   read_url(key, expires_in:) -> a link that shows the file
@@ -53,14 +56,25 @@ module MediaStore
     @current = build
   end
 
+  # The store for the pictures of IDs. Nil on a live server without ID_BUCKET: they never go to the other bucket there.
+  def self.for_ids
+    bucket = ENV["ID_BUCKET"].presence
+    return @for_ids ||= gcs(bucket) if bucket
+
+    current if !Rails.env.production? || ENV["HICOACH_STAGING"] == "1"
+  end
+
   class << self
     attr_writer :current
   end
 
   def self.build
     bucket = ENV["MEDIA_BUCKET"].presence
-    return Gcs.new(bucket: bucket, signer: ENV.fetch("MEDIA_SIGNER")) if bucket
+    return gcs(bucket) if bucket
 
     Rails.env.production? ? nil : Fake.new
   end
+
+  def self.gcs(bucket) = Gcs.new(bucket: bucket, signer: ENV.fetch("MEDIA_SIGNER"))
+  private_class_method :gcs
 end

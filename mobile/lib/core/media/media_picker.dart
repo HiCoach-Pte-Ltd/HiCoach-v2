@@ -8,6 +8,8 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+import 'picked_file_io.dart'
+    if (dart.library.js_interop) 'picked_file_web.dart';
 import 'video_source_io.dart'
     if (dart.library.js_interop) 'video_source_web.dart';
 
@@ -86,6 +88,11 @@ abstract class MediaPicker {
   /// to read. Null when the coach closed the picker.
   Future<PickedPhoto?> pickEvidencePhoto();
 
+  /// A photo taken now with the camera on the back of the phone, as wide as
+  /// [pickEvidencePhoto]'s. It isn't kept in the gallery. Null when the camera
+  /// was closed. In a computer's browser this picks a file.
+  Future<PickedPhoto?> takePhoto();
+
   /// Null when the coach closed the picker.
   Future<PickedPdf?> pickPdf();
 
@@ -163,7 +170,7 @@ class PluginMediaPicker implements MediaPicker {
     final answer = await _picker.retrieveLostData();
     return switch ((answer.type, answer.file)) {
       (RetrieveType.image, final file?) => (
-        photo: PickedPhoto(await file.readAsBytes()),
+        photo: await _read(file),
         video: null,
       ),
       (RetrieveType.video, final file?) => (
@@ -175,16 +182,27 @@ class PluginMediaPicker implements MediaPicker {
   }
 
   @override
-  Future<PickedPhoto?> pickEvidencePhoto() async {
+  Future<PickedPhoto?> pickEvidencePhoto() => _readable(ImageSource.gallery);
+
+  @override
+  Future<PickedPhoto?> takePhoto() => _readable(ImageSource.camera);
+
+  Future<PickedPhoto?> _readable(ImageSource source) async {
     // Only the width is limited, so a long screenshot of a chat stays
     // readable. Shrinking makes the phone send a JPEG (never HEIC).
     final file = await _picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       maxWidth: 2048,
       imageQuality: 90,
       requestFullMetadata: false,
     );
-    return file == null ? null : PickedPhoto(await file.readAsBytes());
+    return file == null ? null : _read(file);
+  }
+
+  Future<PickedPhoto> _read(XFile file) async {
+    final photo = PickedPhoto(await file.readAsBytes());
+    await forgetPicked(file.path);
+    return photo;
   }
 
   @override

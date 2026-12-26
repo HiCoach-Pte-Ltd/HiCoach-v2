@@ -74,9 +74,10 @@ module Coach
     end
 
     # What closing deletes outside the database for a coach (docs/data-retention.md, "Closed accounts",
-    # point 1): the photo and video in the bucket. A file's key is kept until the bucket has deleted
+    # point 1): the pictures of their ID, unless a first payout waits for them, and the photo and video in the bucket. A file's key is kept until the bucket has deleted
     # the file, so a failure can be tried again. Each file is tried on its own.
     def delete_outside
+      IdPictures.leave(@coach, now: @now)
       %i[photo_key video_key].each do |column|
         key = @coach[column] or next
         Identity::CloseAccount.attempt(@user, file: key) do
@@ -137,7 +138,7 @@ module Coach
     end
 
     # For staff: this closed coach's money that can't be paid out, and why. A payout on hold, a
-    # payout the bank turned away, and money in the wallet with no bank account to ask for it to
+    # payout the bank turned away, a first payout that waits for the ID, and money in the wallet with no bank account to ask for it to
     # (not while students' credit holds the wallet: some of it is theirs).
     def unpaid
       waiting = @coach.withdrawals.unpaid.to_a
@@ -145,10 +146,14 @@ module Coach
       failed = waiting.select { _1.status == "failed" && !_1.held? }.map do
         ForStaff.new(coach: @coach, cents: _1.amount_cents, line: "The bank turned the payout away, and the coach can't sign in to correct the bank account.")
       end
+      asked = waiting.select { _1.status == "requested" && !_1.held? }
+      no_id = (asked.any? && Payouts::IdFirst.waits?(@coach) ? asked : []).map do
+        ForStaff.new(coach: @coach, cents: _1.amount_cents, line: "The first payout waits until you have checked the coach's ID. #{IdPictures.waiting?(@coach) ? 'The pictures are on their page.' : "They can't sign in to send a picture, so write to them."}")
+      end
       no_bank = if owed_back.empty? && available.positive? && Wallet.bank_account_needed?(@coach)
         ForStaff.new(coach: @coach, cents: available, line: "This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one.")
       end
-      [ *held, *failed, no_bank ].compact
+      [ *held, *failed, *no_id, no_bank ].compact
     end
 
     # What closing does to a coach's things, for the screen.
@@ -205,6 +210,12 @@ module Coach
     def wallet_line
       wallet = Wallet.new(@coach, now: @now).call
       lines = [ (available_line if available.positive?), wallet[:on_the_way]&.fetch(:line) ].compact
+      # Nobody can read the Wallet tab after closing.
+      if lines.any? && Payouts::IdFirst.waits?(@coach)
+        lines << if IdPictures.waiting?(@coach) then "HiCoach keeps the pictures of your ID until it has checked them, then deletes them."
+        else "You can't send a picture of your ID after closing, so send it first, under Settings."
+        end
+      end
       return lines.join(" ") if lines.any?
 
       "Your wallet is empty, so nothing is paid out." if wallet[:pending_cents].zero?
@@ -216,6 +227,8 @@ module Coach
 
       account = @coach.bank_accounts.current.first
       to = " to your #{account.line}" if account && Payments.on?
+      return "The #{Copy.money(available)} in your wallet is paid#{to} #{Wallet::ID_FIRST}." if Payouts::IdFirst.waits?(@coach)
+
       on = Wallet.paid_on(@coach, @now)
       "The #{Copy.money(available)} in your wallet is paid#{to} on #{Copy.day(on)}#{", as usual" if on == Wallet.withdraw_on(@now) + 1}."
     end

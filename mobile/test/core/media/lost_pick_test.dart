@@ -47,6 +47,9 @@ class PhonePicker implements MediaPicker {
   Future<PickedVideo?> pickVideo() => _pick();
   @override
   Future<PickedPhoto?> pickEvidencePhoto() => _pick();
+
+  @override
+  Future<PickedPhoto?> takePhoto() => _pick();
   @override
   Future<PickedPdf?> pickPdf() => _pick(pdf);
 

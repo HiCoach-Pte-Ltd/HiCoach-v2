@@ -110,10 +110,11 @@ module SampleWorld
   # Apple id, no phone number. Their addresses end in @example.sg, and Emails.sample? stops any sign-in code
   # or email to them.
   # name, email, hourly rates by sport (cents), tags, what to search Google Maps for to place where their
-  # trips start (nil: no place, so no distance), verified (an ID and a certificate checked), id_checked (the ID alone), penalty points.
+  # trips start (nil: no place, so no distance), verified (an ID and a certificate checked), id_checked (the ID alone), penalty points,
+  # asks (cents): what they earned and asked to be paid while nobody has checked their ID, so Payouts shows one that waits (D132).
   EXPLORE_COACHES = [
     { name: "Nadia Rahim", email: "nadia.rahim@example.sg", rates: { "Tennis" => 7000 }, tags: %w[balls_provided kid_friendly],
-      near: "Tampines" },
+      near: "Tampines", asks: 13_600 },
     { name: "Ethan Goh", email: "ethan.goh@example.sg", rates: { "Tennis" => 9000, "Pickleball" => 6000 },
       tags: %w[kid_friendly group_lessons court_provided], near: "Bishan", verified: true },
     { name: "Siti Aminah", email: "siti.aminah@example.sg", rates: { "Tennis" => 6500 }, tags: %w[balls_provided], near: nil, id_checked: true },
@@ -140,8 +141,25 @@ module SampleWorld
 
       place_explore_coach!(coach, spec[:near], now) if spec[:near] && coach.trips_start_place_id.nil?
       top_up_points!(coach, spec[:points], now) if spec[:points]
+      ask_to_be_paid!(coach, spec[:asks], now) if spec[:asks]
       added
     end
+  end
+
+  def self.ask_to_be_paid!(coach, cents, now)
+    return if coach.withdrawals.exists?
+
+    CoachEarning.create!(coach_profile: coach, amount_cents: cents, source: "package_upfront", earned_at: now)
+    coach.withdrawals.create!(amount_cents: cents, requested_at: now, paid_on: Coach::Wallet.paid_on(coach, now))
+  end
+
+  # Daniel's ID counts as checked, so his payouts can be tried (D132). Once staff have touched his badge it is left as it
+  # is: take it away to see what a coach reads whose first payout waits. Returns whether it changed.
+  def self.check_daniels_id!(now: Time.current)
+    coach = CoachProfile.joins(:user).find_by(users: { email: COACH_EMAIL }) if allowed_here?
+    return false if coach.nil? || coach.id_checked? || coach.verifications.exists?
+
+    coach.update!(id_checked_at: now)
   end
 
   def self.make_explore_coach!(spec, now)
@@ -306,7 +324,7 @@ module SampleWorld
 
     def create_coach
       @coach = CoachProfile.create!(user: @users[:daniel], slug: "daniel-reyes",
-                                    photo_url: PHOTOS.fetch(:daniel))
+                                    photo_url: PHOTOS.fetch(:daniel), id_checked_at: at("2026-12-01 09:00"))
       @tennis = Sport.find_by("lower(name) = ?", "tennis") || Sport.create!(name: "Tennis")
       CoachSport.create!(coach_profile: @coach, sport: @tennis, hourly_rate_cents: HOURLY_RATE_CENTS)
       Package.create!(coach_profile: @coach, sport: @tennis, **PACKAGE)

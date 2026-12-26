@@ -4,6 +4,7 @@ require "test_helper"
 # and earnings", 9 Dec 2026). Daniel asks for his S$1,399.56 on Sat 12 Dec; staff approve the list
 # on Sun 13 Dec, 10 am.
 class PayoutsSendingTest < ActiveSupport::TestCase
+  include IdsChecked
   include ActiveJob::TestHelper
 
   def saturday = t("2026-12-12 08:45")

@@ -69,7 +69,7 @@ module Books
 
   def coach(name, slug)
     user = User.create!(email: "#{slug}@example.sg", name: name, roles: %w[coach])
-    CoachProfile.create!(user: user, slug: slug).tap do |made|
+    CoachProfile.create!(user: user, slug: slug, id_checked_at: Time.current).tap do |made|
       CoachSport.create!(coach_profile: made, sport: @tennis, hourly_rate_cents: 8000)
       (1..7).each { WeeklyAvailability.create!(coach_profile: made, weekday: _1, start_minute: 7 * 60, end_minute: 21 * 60) }
       Coach::SaveBankAccount.new(made, bank: "dbs", account_number: "0012345678", account_name: name, now: Time.current).call

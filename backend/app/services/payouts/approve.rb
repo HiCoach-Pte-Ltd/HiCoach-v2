@@ -74,7 +74,7 @@ module Payouts
 
     # The Payout, or nil when the withdrawal can no longer be sent as approved (a chargeback used it up or made it
     # smaller, someone else approved it, also when that one has failed since, or the coach's bank account is gone, was just changed
-    # (CoachBankAccount#waits?) or is another than the question named).
+    # (CoachBankAccount#waits?) or is another than the question named, or the ID check was taken away from a coach never paid).
     def start(listed, bank_account_id)
       # Read again: the coach may have been removed since the list was made.
       coach = CoachProfile.find(listed.coach_profile_id)
@@ -84,7 +84,7 @@ module Payouts
         next if withdrawal && withdrawal.amount_cents != listed.amount_cents
         next if withdrawal && withdrawal.latest_payout&.id != listed.latest_payout&.id
         next if bank_account_id && account&.id != bank_account_id
-        next if account&.waits?(@now)
+        next if account&.waits?(@now) || IdFirst.waits?(coach)
         next unless withdrawal&.to_send? && !withdrawal.held? && account && Coach::RemovedPayout.new(coach.reload, now: @now).waits_for.nil?
 
         withdrawal.update!(status: "sending")

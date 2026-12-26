@@ -10,12 +10,14 @@
     "amount_cents": 139956,
     "withdraw_by": "2026-12-12T23:59:00+08:00",
     "paid_on": "2026-12-13",
+    "paid_line": "To be paid on Sun 13 Dec.",
     "line": "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec."
   },
   "on_the_way": null,
   "owed_line": null,
   "moved_credit_line": null,
   "notice": "Bank accounts come in a later update: on this test site no money is sent.",
+  "id_check": null,
   "bank_account": null,
   "withdrawals": [
     {

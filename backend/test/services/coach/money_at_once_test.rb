@@ -6,6 +6,7 @@ require "support/own_connections"
 # real, so this test runs outside a transaction and clears up after itself.
 module Coach
   class MoneyAtOnceTest < ActiveSupport::TestCase
+    include IdsChecked
     include OwnConnections
 
     self.use_transactional_tests = false

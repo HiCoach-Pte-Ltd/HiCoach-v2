@@ -172,11 +172,28 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_equal "HiCoach has checked this coach.", Coach::Badge.for(coach).line
     get "/admin/coaches/#{coach.id}"
     assert_select "#badge", /no record that an ID and a coaching certificate were both checked/
-    check(id: "1", note: "Saw passport")
-    assert_equal "Tick \"Coaching certificate\" too. Daniel Reyes's badge needs both.", flash[:alert]
     at_sample_time { check(id: "1", certificate: "1", note: "Saw both") }
     assert_equal [ t("2026-11-01 09:00"), t(NOW) ], coach.reload.values_at(:verified_at, :id_checked_at)
     assert_equal "HiCoach has checked this coach's ID and coaching certificate.", Coach::Badge.for(coach).line
+  end
+
+  test "a coach with the old app's mark keeps it with the ID alone, students read no more than is known, and the certificate can follow" do
+    coach.update!(verified_at: t("2026-11-01 09:00"))
+    at_sample_time { check(id: "1", note: "Saw passport") }
+    assert_equal "Daniel Reyes's ID is checked.", flash[:notice]
+    assert_equal [ t("2026-11-01 09:00"), t(NOW), "id_checked" ], [ *coach.reload.values_at(:verified_at, :id_checked_at), coach.verifications.sole.action ]
+    assert_equal [ "Verified Coach", "HiCoach has checked this coach." ], Coach::Badge.for(coach).then { [ _1.label, _1.line ] }
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#badge", /no record of a\s+coaching certificate/
+    assert_select "#badge input[name=id]", 0
+    check(id: "1", note: "Again")
+    assert_equal "Tick \"Coaching certificate\" too. Daniel Reyes's ID is already checked.", flash[:alert]
+
+    travel_to(t("2026-12-14 09:00")) { check(certificate: "1", note: "Saw STA certificate") }
+    assert_equal "HiCoach has checked this coach's ID and coaching certificate.", Coach::Badge.for(coach.reload).line
+    assert_equal t("2026-11-01 09:00"), coach.verified_at
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#badge input[name=certificate]", 0
   end
 
   test "staff add points up to 5, the coach is hidden; removing one shows them again" do

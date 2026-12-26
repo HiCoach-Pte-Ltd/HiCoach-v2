@@ -11,6 +11,7 @@ module Admin
       @closed = Coach::CloseAccount.for_staff(now: Time.current)
       @closed[:unpaid] += Coach::RemovedPayout.for_staff(now: Time.current)
       @closed_students = Student::CloseAccount.for_staff(now: Time.current)
+      @ids = Coach::IdPictures.waiting
       @approver = StaffMember.approves_payouts?(current_staff)
     end
 

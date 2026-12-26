@@ -16,6 +16,7 @@ require_relative "../admin/admin_test_helper"
 # Money is never worked out here: what Daniel earns comes from Fees and the lesson's own price, and a
 # withdrawal takes exactly that (the spec has no minimum and no fee).
 class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   include ActiveJob::TestHelper
   include AdminTestHelper
 

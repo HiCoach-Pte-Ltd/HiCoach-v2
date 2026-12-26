@@ -87,6 +87,7 @@ module Admin
       if Identity::Access.refused?(user) then mark(coach, reason: reason, by: by, now: now)
       else AccountSwitches.off(user, reason: reason, by: by, now: now) { mark(coach, reason: reason, by: by, now: now) }
       end
+      ::Coach::IdPictures.leave(coach, now: now)
       Packages::PayBack.call(coach, now: now)
     end
 

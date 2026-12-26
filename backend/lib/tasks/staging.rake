@@ -5,7 +5,7 @@ namespace :staging do
   # With ONLY_IF_MISSING=1 it changes nothing when the sample coach is already there (each deploy runs it
   # so), except to give sample lessons whose place was only typed their place on Google Maps, to let the
   # sample parent, lisa.moh@example.sg, sign in with the same password, and to point the sample photos at
-  # files that exist; both ways it adds the four made-up coaches for Find a coach when they are missing.
+  # files that exist, and to count Daniel's ID as checked, so his payouts can be tried; both ways it adds the four made-up coaches for Find a coach when they are missing.
   #   HICOACH_STAGING=1 SAMPLE_COACH_PASSWORD=... bin/rails staging:sample_week
   desc "Staging only: load the sample week for daniel@example.sg"
   task sample_week: :environment do
@@ -16,6 +16,7 @@ namespace :staging do
       SampleWorld.let_lisa_sign_in!(ENV["SAMPLE_COACH_PASSWORD"])
       linked = SampleWorld.link_places!
       mended = SampleWorld.mend_photos!
+      SampleWorld.check_daniels_id!
       coaches = SampleWorld.add_explore_coaches!
       puts "The sample week is already loaded; #{linked} of its places were put on the map, #{mended} photos mended, " \
            "#{coaches} sample coaches for Find a coach added."

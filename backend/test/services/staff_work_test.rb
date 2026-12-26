@@ -35,6 +35,16 @@ class StaffWorkTest < ActiveSupport::TestCase
     assert_no_emails { morning }
   end
 
+  test "the coaches whose ID waits are counted each morning, once each, until staff have looked" do
+    %w[front back].each { |side| IdPicture.create!(coach_profile: coach_profiles(:mei), side: side, key: "ids/#{side}", content_type: "image/jpeg", sent_at: Time.current) }
+    assert_no_emails { soon }
+    assert_emails(1) { morning }
+    assert_includes words, "1 coach's ID waits to be checked. Open the list: #{WebAddress.base}/admin/payouts"
+    assert_not_includes last.to_s, "Mei"
+    IdPicture.update_all(delete_at: Time.current)
+    assert_no_emails { morning }
+  end
+
   test "a morning's list that waited for the mail server until the next day isn't sent: that day has its own" do
     disagreement(:priya_done, "We stopped early")
     StaffWorkJob.perform_now

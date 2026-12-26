@@ -42,6 +42,18 @@
   </section>
 <% end %>
 
+<% if @ids.any? %>
+  <section class="admin-note" id="ids" aria-labelledby="ids-title">
+    <h2 class="admin-subtitle" id="ids-title">IDs to check</h2>
+    <p>These coaches sent a picture of their ID. A first payout waits until you have checked it.</p>
+    <ul class="admin-list">
+      <% CoachProfile.includes(:user).where(id: @ids.keys).sort_by { @ids[_1.id] }.each do |coach| %>
+        <li><%= link_to coach.user.name, admin_coach_id_check_path(coach) %>: sent <%= sg_time(@ids[coach.id]) %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
 <% sent_twice = @list.sent_twice.to_a %>
 <% if sent_twice.any? %>
   <section class="admin-note" id="sent-twice" aria-labelledby="sent-twice-title">
@@ -128,7 +140,7 @@
               <% elsif row.ready? %>
                 Ready
               <% end %>
-              <% if row.waits_for %><% if withdrawal.status == "failed" && last %><br><% end %><%= row.waits_for %><% end %>
+              <% if row.waits_for || row.id_waits %><% if withdrawal.status == "failed" && last %><br><% end %><%= render "waits", row: row %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
@@ -226,7 +238,7 @@
             <td><%= Copy.money(withdrawal.amount_cents) %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
             <td><%= Copy.day(withdrawal.pay_on(row.bank_account)) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %>
-              <% if row.waits_for %><br><%= row.waits_for %><% end %></td>
+              <% if row.waits_for || row.id_waits %><br><%= render "waits", row: row %><% end %></td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>

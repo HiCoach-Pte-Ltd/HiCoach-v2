@@ -7,6 +7,7 @@ require_relative "admin_test_helper"
 # a page that is out of date is in each page's own tests. Sun 13 Dec 2026, 10 am: Daniel has S$1,399.56 to be paid out, and
 # Lisa owes S$80 for a lesson.
 class AdminPageScriptsTest < BrowserTest
+  include IdsChecked
   setup do
     Coach::Withdraw.new(daniel, now: t("2026-12-12 08:45")).call
     travel_to t("2026-12-13 10:00")

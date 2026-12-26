@@ -26,6 +26,7 @@ module StaffWork
     to_ask = Weather::AskTheCoach.to_ask(now).count
     due, refunds = CardRefund.waiting_for_staff.partition(&:due_after_bank?).map(&:size)
     payouts, unpaid = to_approve(now), unpaid_count
+    ids = Coach::IdPictures.waiting_count
     lines = [
       ([ disputes_said(disputes), :admin_disputes_path ] if disputes.any?),
       ([ said(to_record, "refund of a bank's enquiry waits to be recorded", "refunds of banks' enquiries wait to be recorded"), :admin_disputes_path ] if to_record.positive?),
@@ -34,14 +35,15 @@ module StaffWork
       ([ said(refunds, "card refund didn't go through", "card refunds didn't go through"), :admin_disagreements_path ] if refunds.positive?),
       ([ said(to_ask, "student asked to cancel a class for the weather, and the coach never answered: ask the coach",
               "students asked to cancel a class for the weather, and the coach never answered: ask the coach"), :admin_disagreements_path ] if to_ask.positive?),
+      ([ said(ids, "coach's ID waits to be checked", "coaches' IDs wait to be checked"), :admin_payouts_path ] if ids.positive?),
       ([ said(payouts, "payout waits to be approved", "payouts wait to be approved"), :admin_payouts_path ] if payouts.positive?),
       ([ said(unpaid, "case is on Unpaid", "cases are on Unpaid"), :admin_unpaid_lessons_path ] if unpaid.positive?)
     ].compact
     send_email("HiCoach: work is waiting", lines, day: now.to_date) if lines.any?
   end
 
-  # Without those to a bank account that was just changed: nobody can approve one before its Sunday.
-  def self.to_approve(now) = Payouts::List.new(now: now).due.count { !_1.bank_account&.waits?(now) }
+  # Without those to a bank account that was just changed, or that wait for the coach's ID: nobody can approve one before.
+  def self.to_approve(now) = Payouts::List.new(now: now).due.count { !_1.bank_account&.waits?(now) && !_1.id_waits }
 
   # The numbers beside "Disputes", "Disagreements" and "Unpaid" in the menu. Each counts what its page asks staff to do, and
   # so does the morning's email.
