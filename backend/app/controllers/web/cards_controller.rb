@@ -21,7 +21,7 @@ module Web
     before_action -> { ask_for_number("/account/card") }, only: :show
     before_action -> { head :forbidden unless current_user }, only: %i[setup create pay]
     # What was picked on a booking page, or who on a class's, whose card was declined is there again after the card is changed.
-    before_action -> { [ :book_kept, :who_sent ].each { flash.keep(_1) } }, only: %i[show create pay]
+    before_action -> { [ :book_kept, :who_sent ].each { flash.keep(_1) } }
 
     # GET /account/card?return_to=/l/CODE
     def show
@@ -34,12 +34,12 @@ module Web
       @opens_form = @return_to.to_s.start_with?("/l/", "/g/", "/p/") && !@page.usable? && @page.owed.none? && flash[:card_error].blank?
     end
 
-    # POST /account/card/setup: what Airwallex's card form needs to start; or saved, when a card added before was
+    # POST /account/card/setup {return_to}: what Airwallex's card form needs to start; or saved, when a card added before was
     # found and no form is needed. next: this page, when something is owed that the card can now pay.
     def setup
       if Student::CardPage.find_lost(current_user, now: Time.current)
         flash[:card_paid] = Student::CardPage::SAVED
-        return render json: { saved: true, next: (card_page_path if UnpaidCharge.owing_by?(current_user)) }
+        return render json: { saved: true, next: (this_page if UnpaidCharge.owing_by?(current_user)) }
       end
 
       render json: Payments::StartCard.new(current_user).call
