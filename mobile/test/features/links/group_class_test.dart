@@ -1867,6 +1867,39 @@ void main() {
       ]);
     });
 
+    testPhone('new words refused as the class is cancelled: the page behind '
+        'says so too', (t) async {
+      var refused = false;
+      await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method == 'PATCH') {
+              refused = true;
+              return errorReply(409, 'class_over');
+            }
+            return refused && o.path == '$classesPath/$classId'
+                ? jsonReply(
+                    200,
+                    cancelledAnswer('')
+                      ..['group_class']['edit_choices'] = <Object>[],
+                  )
+                : null;
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Edit title and description');
+      await typeIn(t, 'What the class covers', 'Volleys.');
+      await tapText(t, 'Save');
+      expect(find.text('test message for class_over'), findsOneWidget);
+      await tapText(t, 'Go back');
+      await tapText(t, 'Leave');
+      expect(find.text(youCancelled), findsOneWidget);
+      expect(find.text('Cancel class'), findsNothing);
+      expect(find.text('Edit title and description'), findsNothing);
+    });
+
     testPhone('a one-off class has no other price or place', (t) async {
       await open(t, classApp(), Routes.groupClass(classId));
       expect(find.text('0 of 4 joined'), findsOneWidget);
