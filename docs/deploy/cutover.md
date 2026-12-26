@@ -178,6 +178,17 @@ First compare "rows in the list" with the number of rows Airwallex says it sent,
 looks right in every other way. Then "ready" should be close to that number. If it isn't, send Claude what it printed. The
 people who aren't ready are asked for a new card, so the sooner this runs, the sooner they can be told.
 
+**In the weeks before: look at each coach's ID.** A coach's first payout in HiCoach waits until staff have checked their ID
+(Joshua, 26 Dec 2026, D132). So staff have a short video call with every coach who moves over,
+also one the old app called verified: nothing shows that anybody saw their ID. What to look at is in `docs/staff-handbook.md`,
+section 11. Nobody sends a picture of an ID.
+
+- There is no coach's page to tick before the import, and the night empties v2. Until then staff keep a plain list: the coach's name, the
+  date and who looked. **Never an ID's number or a picture.** The list never goes into the repository or a chat.
+- After the import, staff tick "ID" on each coach's page: "The morning after", point 9.
+- A coach nobody has reached by the night moves over all the same. Only their first payout waits: they can press Withdraw, and it goes
+  with the next approval after the tick.
+
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
 and `v1:check` fails while v1 still owes a refund.
 
@@ -796,6 +807,8 @@ The emptying took away everything that was typed into the live server before the
 6. Write to the coaches whose weekly lessons still wait for their answer: they have a week from the move ("The first rehearsal", below).
 7. Whoever runs v1 deletes the old app's timed jobs, once v2 is out in both stores (the last row of "The night on one page").
 8. If the message that HiCoach is open has gone out: back to one server, the second line in `live.md`, "When a crowd comes: the opening". Forgotten, it costs about US$26 a month.
+9. **The coaches' IDs**, from staff's list ("Before the night", above): open each coach's page in the admin panel, go to Badge, tick "ID" and
+   save. Finish before the first Sunday, when payouts are approved. Who isn't on the list gets a call first. Then throw the list away.
 
 ## The first two days
 
