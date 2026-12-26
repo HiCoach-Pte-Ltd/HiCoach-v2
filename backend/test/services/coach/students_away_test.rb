@@ -123,6 +123,8 @@ module Coach
       missed("2026-12-17 19:00")
       assert_equal "1 lesson, 1 student. #{note}", away[:summary][:note]
 
+      StudentHoliday.last.update!(ends_on: "2026-12-17")
+      assert_equal "1 lesson, 1 student. #{note}", away[:summary][:note], "on the holiday's last day"
       place.update!(cancelled_at: now - 2.hours)
       assert_equal "1 lesson, 1 student", away[:summary][:note], "given up before the holiday was set"
       place.update!(cancelled_at: now)
@@ -137,6 +139,24 @@ module Coach
       assert_equal [ "You're on holiday.", nil ], week(page, "2026-12-21")[:detail].values_at(:note, :take_off)
       assert_equal "holiday", day(page, "2026-12-28")[:tone]
       assert_equal [ "none", "You're on holiday for 1 of these days." ], [ week(page, "2026-12-28")[:tone], week(page, "2026-12-28")[:detail][:note] ]
+    end
+
+    test "the edges: a holiday's last day, the coach's day off at the end of a week, and this week on its Sunday" do
+      holiday(:marcus, "2026-12-15", "2026-12-17")
+      missed("2026-12-17 17:00")
+      assert_equal "15 to 17 Dec", week(away, "2026-12-14")[:detail][:students].first[:dates]
+      assert_equal [ false, true ], day(away, "2026-12-12").values_at(:past, :today)
+
+      sunday = StudentsAway.new(coach, now: t("2026-12-20 08:45")).call
+      assert_equal [ "2026-12-14", "2026-12-14" ], [ sunday[:quietest][:starts_on], sunday[:selected] ]
+      Cancellation.delete_all
+      assert_equal "2026-12-14", StudentsAway.new(coach, now: t("2026-12-20 08:45")).call[:selected]
+
+      # Off on Sun 20 and Mon 28 Dec: neither week can be taken off whole.
+      %w[2026-12-20 2026-12-28].each { CoachHoliday.create!(coach_profile: coach, starts_on: _1, ends_on: _1) }
+      page = away
+      assert_equal [ nil, { label: "Take time off", from: "2026-12-21", to: "2026-12-27" }, nil ],
+                   %w[2026-12-14 2026-12-21 2026-12-28].map { week(page, _1)[:detail][:take_off] }
     end
 
     test "this month and the 12 after it can be asked for" do
