@@ -540,7 +540,6 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
           body: {'ticket': ticket, 'session': session},
         );
     form.picked = PickedPlace.fromJson(json, ticket: ticket, session: session);
-    _placeChanged();
     return ticket;
   }
 
