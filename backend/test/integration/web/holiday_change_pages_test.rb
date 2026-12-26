@@ -245,4 +245,16 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       assert_equal "That holiday isn't on your list any more.", flash[:notice]
     end
   end
+
+  test "new dates that are refused at the last press, as another holiday was set meanwhile, are still in the row" do
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-20", ends_on: "2027-01-15" }
+      sent = css_select("form.web-sheet input[type=hidden]").reject { _1["name"] == "authenticity_token" }.map { [ _1["name"], _1["value"] ] }
+      StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: Date.new(2027, 1, 14), ends_on: Date.new(2027, 1, 14))
+      post "#{PATH}/#{holiday.id}/change", params: URI.encode_www_form(sent)
+      follow_redirect!
+      assert_select "#holiday-#{holiday.id}-error", "Chloe already has a holiday in those dates."
+      assert_equal %w[2026-12-20 2027-01-15], %w[starts ends].map { css_select("#holiday-#{holiday.id}-#{_1}").sole["value"] }
+    end
+  end
 end

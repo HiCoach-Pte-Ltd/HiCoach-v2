@@ -2,7 +2,7 @@ module Student
   # The page that reports weather on a group class for one of the family's places in it,
   # hicoach.app/home/classes/<place id>/weather: a lesson's page (WeatherPage), about the whole class.
   class ClassWeatherPage < WeatherPage
-    def self.done_notice(place) = super(place.group_class)
+    def self.done_notice(place, phone: true) = super(place.group_class, phone: phone)
 
     def self.check_open!(place, now:)
       return if Weather::StudentReport.open?(place, now: now)
