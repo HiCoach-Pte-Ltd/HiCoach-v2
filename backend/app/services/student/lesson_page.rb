@@ -754,9 +754,9 @@ module Student
 
       whose = whose_card
       if payment.taken_early_at
-        back = Payments::TakenEarly.minutes_paid(payment, @lesson, now: @now)
-        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the #{asked_for} isn't booked, it comes back as " \
-               "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
+        back = Payments::TakenEarly.back_clause(@lesson, now: @now, taken: payment, for_payer: whose == "your", money: "it",
+                                                credit_for: " for booked or new lessons with #{coach_first_name}")
+        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the #{asked_for} isn't booked, #{back}."
       end
 
       line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the #{asked_for} isn't booked."
