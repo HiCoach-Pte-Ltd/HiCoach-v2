@@ -302,7 +302,7 @@ class StudentTermsShownTest < ActionDispatch::IntegrationTest
         daniel.update!(surcharge_when_no_trip: false)
         book(details, **place, place_shown: new["shown"], note: "another", times: [ free_starts.last ])
         assert_response :ok
-        assert_equal [ true, false ], booked.order(:created_at).map(&:surcharge_when_no_trip)
+        assert_equal [ true, false ], booked.order(:starts_at).map(&:surcharge_when_no_trip)
       end
     end
   end
