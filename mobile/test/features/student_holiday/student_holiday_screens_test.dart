@@ -362,36 +362,6 @@ void main() {
     expect(find.text('Set holiday'), findsNothing);
   });
 
-  testPhone('a holiday Daniel set can be removed', (t) async {
-    await t.runAsync(loadAppFonts);
-    final app = await openWho(t, studentHolidayApp(holidays: [setHoliday]));
-    expect(find.text('Holidays you set for students'), findsOneWidget);
-    await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
-    await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
-    await t.pumpAndSettle();
-    expect(find.text('Change dates'), findsOneWidget);
-    // Taller than the phone, the sheet scrolls.
-    await smallPhoneLargeText(t);
-    await t.ensureVisible(find.text('Remove holiday'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Remove holiday'));
-    await t.pumpAndSettle();
-
-    expect(find.text("Remove Chloe's holiday?"), findsOneWidget);
-    expect(find.text('Back on.'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
-    await t.pumpAndSettle();
-    expect(
-      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1').single.data,
-      {
-        'seen_starts_on': '2026-12-19',
-        'seen_ends_on': '2027-01-09',
-        'shown': 'as removed',
-      },
-    );
-    expect(find.text('Holiday removed'), findsOneWidget);
-  });
-
   testPhone("a slow answer about Chloe's holiday isn't shown for Ben's", (
     t,
   ) async {
@@ -442,6 +412,36 @@ void main() {
     bens.complete();
     await t.pumpAndSettle();
     expect(find.text("Remove Ben's holiday?"), findsOneWidget);
+  });
+
+  testPhone('a holiday Daniel set can be removed', (t) async {
+    await t.runAsync(loadAppFonts);
+    final app = await openWho(t, studentHolidayApp(holidays: [setHoliday]));
+    expect(find.text('Holidays you set for students'), findsOneWidget);
+    await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.pumpAndSettle();
+    expect(find.text('Change dates'), findsOneWidget);
+    // Taller than the phone, the sheet scrolls.
+    await smallPhoneLargeText(t);
+    await t.ensureVisible(find.text('Remove holiday'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove holiday'));
+    await t.pumpAndSettle();
+
+    expect(find.text("Remove Chloe's holiday?"), findsOneWidget);
+    expect(find.text('Back on.'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1').single.data,
+      {
+        'seen_starts_on': '2026-12-19',
+        'seen_ends_on': '2027-01-09',
+        'shown': 'as removed',
+      },
+    );
+    expect(find.text('Holiday removed'), findsOneWidget);
   });
 
   testPhone('set with the answer lost: the review stays, and pressing again '
