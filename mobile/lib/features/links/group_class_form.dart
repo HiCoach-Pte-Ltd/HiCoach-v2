@@ -45,15 +45,22 @@ import 'who_can_find.dart';
 /// form again within a day. Only those words, which are for students to read:
 /// never the place, the rates or anybody's name.
 class GroupClassForm extends ConsumerStatefulWidget {
-  const GroupClassForm({super.key, this.sportId, this.sportChoice});
+  const GroupClassForm({
+    super.key,
+    this.sportId,
+    this.sportChoice,
+    required this.onSending,
+  });
 
   /// The sport the class is for, from a coach of several. Null with one
   /// sport: the API then needs no telling.
   final String? sportId;
 
-  /// Where the coach picks [sportId], off while the class is being [sending];
-  /// null with one sport.
-  final Widget? Function({required bool sending})? sportChoice;
+  /// Where the coach picks [sportId]; null with one sport.
+  final Widget? sportChoice;
+
+  /// The class is on its way, or its answer came.
+  final ValueChanged<bool> onSending;
 
   @override
   ConsumerState<GroupClassForm> createState() => _GroupClassFormState();
@@ -347,7 +354,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
       _error = missing;
     });
     if (missing != null) return;
-    setState(() => _sending = true);
+    _setSending(true);
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
     try {
@@ -408,8 +415,13 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
       setState(() => _error = refusalMessage(e));
       if (e is ApiError && e.code == shownChanged) _runCheck();
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) _setSending(false);
     }
+  }
+
+  void _setSending(bool on) {
+    setState(() => _sending = on);
+    widget.onSending(on);
   }
 
   @override
@@ -426,7 +438,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
                 'What you wrote about the class is still here, further down. '
                 'Choose the time, place, class size and rates again.',
           ),
-        ?widget.sportChoice?.call(sending: _sending),
+        ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',

@@ -164,6 +164,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   AsyncValue<LinkCheck>? _check;
   int _checkSeq = 0;
   bool _sending = false;
+
+  /// The group class is being sent, which can be from behind this form.
+  bool _classSending = false;
   String? _error;
 
   /// "Lesson" (both false), "Group class" or "Package".
@@ -749,6 +752,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 child: GroupClassForm(
                   sportId: _sportId,
                   sportChoice: _sportChoice,
+                  onSending: (on) => setState(() => _classSending = on),
                 ),
               ),
           ],
@@ -761,14 +765,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// asked about.
   ConfirmOffer? get _offer => _chosen == null ? null : _check?.value?.confirm;
 
-  /// Which sport it is for, on both forms. Nothing for a coach of one.
-  Widget? _sportChoice({required bool sending}) => _sportId == null
+  /// Which sport it is for, on both forms: off while either is being sent.
+  /// Nothing for a coach of one.
+  Widget? get _sportChoice => _sportId == null
       ? null
       : LinkDropdown<String>(
           label: 'Sport',
           value: _sportId!,
           items: {for (final s in _sports) s.sportId: s.name},
-          onChanged: sending ? null : _pickSport,
+          onChanged: _sending || _classSending ? null : _pickSport,
         );
 
   Widget _lessonForm(BuildContext context) {
@@ -780,7 +785,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        ?_sportChoice(sending: _sending),
+        ?_sportChoice,
         LinkSection(title: 'Student', children: [_studentPicker(context)]),
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(

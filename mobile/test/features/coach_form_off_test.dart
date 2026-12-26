@@ -161,4 +161,44 @@ void main() {
       expect(_canPick(t), before);
     });
   }
+
+  // One sport for both forms, and each can be looked at while the other is
+  // sent.
+  for (final (name, other) in [
+    ('a lesson', 'Group class'),
+    ('a class', 'Lesson'),
+  ]) {
+    testPhone('while $name is sent its sport stays, on $other too', (t) async {
+      final (open, button, path, _) = forms[name]!;
+      final app = await open(t);
+      final reply = app.adapter.reply;
+      final answer = Completer<ResponseBody>();
+      app.adapter.reply = (o) => o.method == 'POST' && o.path.endsWith('/$path')
+          ? answer.future
+          : reply(o);
+      bool sportIsOn() =>
+          t
+              .widget<DropdownButton<String>>(
+                find.byType(DropdownButton<String>),
+              )
+              .onChanged !=
+          null;
+      await t.ensureVisible(button);
+      await t.pumpAndSettle();
+      await t.tap(button);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(app.requestsTo('POST', '/api/v1/coach/$path'), hasLength(1));
+      await t.scrollUntilVisible(
+        find.text(other),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(find.text(other));
+      await t.pumpAndSettle();
+      expect(sportIsOn(), isFalse);
+      answer.complete(errorReply(422, 'no'));
+      await t.pumpAndSettle();
+      expect(sportIsOn(), isTrue);
+    });
+  }
 }
