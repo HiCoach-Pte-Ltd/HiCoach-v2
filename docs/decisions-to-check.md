@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M275, P61, P62, Text 16, Q86, Q94, Q95, Q96, D69 and D110 to D130 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M276, P61, P62, Text 16, Q86, Q94, Q95, Q96, D69 and D110 to D130 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 65 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 66 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -118,6 +118,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M114 (true words) | A lesson that is on while the move runs, and no card came over. Is it all right that HiCoach asks for the money afterwards? | Yes, all right |
 | M274 | A coach says after the move that the old app still owes them money. Who looks, and how are they paid? | You look in Stripe, and pay by bank transfer |
 | M275 | A student's bank wants to approve the payment at booking, and the student leaves that page. Does the coach still get the request? | Yes, as today |
+| M276 | Shall HiCoach check a saved card again at each booking? | No, as today. Only the sentence in the spec changes |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
@@ -1164,6 +1165,9 @@ Still open, and on the page where you tap:
   never does, the lesson is cancelled 24 hours before it starts, or soon after he accepts when it is nearer than that. Nothing is charged. A lesson link from a coach already works the other way: without the approval nothing is booked.
   The spec says both. A sentence marked as decided says that the booking is not made, and a later one, Claude's choice, says what happens today.
   Recommended: as today. Sarah doesn't lose the time because of one step, and is asked again. Other way: the request goes to Daniel only once her bank has approved. Then he never keeps a time for a lesson that may fall away, but a student who misses the step has booked nothing. Not built.
+- **M276. A saved card that no longer works.** Sarah's bank closed her card in November. In December she books a lesson with Daniel for two weeks later. The spec says, marked as decided, that the card is checked at booking, so that a bad card is caught straight away. In truth it is checked only when it is
+  saved. HiCoach finds out when it holds the money, 6 days before the lesson: the lesson is then cancelled, nothing is charged, and both are told. A lesson nearer than 6 days is held at booking, so there it is found at once.
+  Recommended: as today, and the spec says so. Other way: check the card at every booking. Then a closed card is found at once, but a bank may ask for its approval each time, and each check may cost S$0.50 (Airwallex hasn't settled that). Not built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -4004,6 +4008,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S732. Pressed twice on a slow signal** (#2140). In "Your booking page", Done on the keyboard could add the same student twice, and in a chat "My booking page" could be sent twice. Now each happens once.
 - **S733. Lessons paid for in the old app** (#2153). When the old app gave the money back, or still has to, the coach and the student read "Handled in the old app", not that nothing was charged. A lesson paid there and taught here says that it "adds nothing to your wallet".
 - **S734. A coach's link opened inside Instagram** (#2156), Facebook, TikTok, Telegram, LINE or WeChat. Google and Apple can't sign anybody in there. In place of their buttons the page now says how to open it in Safari or Chrome, with "Copy link". Email and password still work there. Not tried in any of these apps on a phone: `docs/deploy/not-seen-yet.md` has 3 minutes for that.
+- **S737. On paper** (#2161). Home and Lessons no longer cut a lesson in two between pages, and leave the buttons out. The evidence page for a bank no longer prints two sentences meant for staff.
 
 ### Seen on 24 Dec, and left for now
 
