@@ -8,7 +8,7 @@ import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../students/students_screen_test.dart' show loadAppFonts;
 import '../holiday/holiday_support.dart';
-import '../lesson/lesson_support.dart' show pumpLesson;
+import '../lesson/lesson_support.dart' show holdPages, pumpLesson;
 import '../../support/small_large.dart';
 
 // A coach's holiday for one student (spec, "A coach's holiday for one
@@ -250,6 +250,7 @@ void main() {
     t,
   ) async {
     final app = await openWho(t, studentHolidayApp());
+    final readAgain = await holdPages(t, app);
     expect(find.text('Who is away?'), findsOneWidget);
     expect(find.text('Booked by Lisa Moh'), findsOneWidget);
 
@@ -294,6 +295,8 @@ void main() {
       'waive': true,
       'shown': 'as set',
     });
+    // The cancelled lessons leave them.
+    expect(readAgain(), containsAll(['home', 'schedule']));
     expect(find.text('Holiday set'), findsOneWidget);
     expect(
       find.text(
@@ -388,6 +391,115 @@ void main() {
       },
     );
     expect(find.text('Holiday removed'), findsOneWidget);
+  });
+
+  testPhone('new dates for a holiday: the review says what comes back and what '
+      'to join again, and the waiver and the dates seen are sent', (t) async {
+    const rejoin =
+        "Chloe's place in Beginners' clinic on Wed 6 Jan is not given back. "
+        'Lisa can join again.';
+    const warning = 'This holiday is 3 weeks long. Is that right?';
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        holidays: [setHoliday],
+        other: (o) => switch (o.path) {
+          '/api/v1/coach/student_holidays/H1/change_preview' => jsonReply(200, {
+            ...removePreview(),
+            'title': "New dates for Chloe's holiday?",
+            'lines': preview()['lines'],
+            'waive': preview()['waive'],
+            'warning': warning,
+            'rejoin_lines': [rejoin],
+            'seen_starts_on': '2026-12-19',
+            'seen_ends_on': '2027-01-09',
+            'shown': 'as changed',
+            'button': 'Save new dates',
+          }),
+          '/api/v1/coach/student_holidays/H1' when o.method == 'PATCH' =>
+            jsonReply(200, {'notice': 'Saved. Lisa has been told.'}),
+          _ => null,
+        },
+      ),
+    );
+    await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Change dates'));
+    await t.pumpAndSettle();
+    await pickDays(t, 'Sat 19 Dec', 'Sun 20 Dec');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    for (final words in [
+      'Sat 19 Dec – Sat 9 Jan.',
+      warning,
+      rejoin,
+      'Lisa is still charged and gets each lesson back as credit with you.',
+    ]) {
+      expect(find.text(words), findsOneWidget, reason: words);
+    }
+    await t.tap(find.text('Waive the late charges'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new dates'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/student_holidays/H1').single.data,
+      {
+        'starts_on': '2026-12-19',
+        'ends_on': '2026-12-20',
+        'waive': true,
+        'seen_starts_on': '2026-12-19',
+        'seen_ends_on': '2027-01-09',
+        'shown': 'as changed',
+      },
+    );
+    expect(find.text('Saved. Lisa has been told.'), findsOneWidget);
+  });
+
+  testPhone('refused because it would do something else by now: the review '
+      'says what, and the next press sends that', (t) async {
+    const charged = 'Cancelled. Lisa is charged.';
+    var changed = false;
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        previewReply: (_) => jsonReply(200, {
+          ...preview(),
+          if (changed) ...{
+            'shown': 'as it is now',
+            'lines': [
+              {
+                'title': 'Sun 20 Dec, 9:00 am',
+                'detail': charged,
+                'charged': true,
+              },
+            ],
+          },
+        }),
+        other: (o) {
+          if (o.method != 'POST' || changed) return null;
+          changed = true;
+          return errorReply(409, 'shown_changed');
+        },
+      ),
+    );
+    await t.tap(find.text('Chloe'));
+    await t.pumpAndSettle();
+    await pickDays(t, 'Sat 19 Dec', 'Sun 20 Dec');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for shown_changed'), findsOneWidget);
+    expect(find.text(charged), findsOneWidget);
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    final sent = app.requestsTo('POST', '/api/v1/coach/student_holidays');
+    expect((sent.last.data as Map)['shown'], 'as it is now');
+    expect(find.text('Holiday set'), findsOneWidget);
   });
 
   testPhone('set with the answer lost: the review stays, and pressing again '

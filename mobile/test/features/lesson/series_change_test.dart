@@ -527,10 +527,12 @@ void main() {
         t,
         skipReply: (_) => jsonReply(201, {'date': '2026-12-19', 'line': done}),
       );
+      final readAgain = await holdPages(t, app);
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pumpAndSettle();
+      expect(readAgain(), ['home', 'schedule', 'requests']);
       expect(app.requestsTo('POST', path).single.data, {
         'dates': ['2026-12-19'],
         'shown': ['1797649200-0'],
