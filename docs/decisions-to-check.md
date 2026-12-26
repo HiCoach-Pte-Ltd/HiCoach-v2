@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M278, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D132 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D132 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -78,7 +78,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 70 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 71 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -126,6 +126,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M276 | Shall HiCoach check a saved card again at each booking? | No, as today. Only the sentence in the spec changes |
 | M277 | A student cancels free and approves at the bank only afterwards, and the bank takes the money. What becomes of it? | Credit with that coach, and a notice in the app at once |
 | M278 | A package bought by hand waits for the bank, and meanwhile the card is declined for a lesson that is over. Do the new hours pay for that lesson? | No, as today: the student pays by card |
+| M279 | A lesson from the old app starts within 48 hours of the move, its money was held, and the bank then lets go of it. May the coach still call the lesson off? | Yes, as today: the coach decides |
 | D132 | Does a coach's first payout wait until your staff have checked their ID? | Yes, on the short video call of Q83 |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
@@ -1183,6 +1184,9 @@ Still open, and on the page where you tap:
   Nothing changes before your answer.
 - **M278. A package that arrives while a lesson is unpaid.** Priya buys 2 hours for S$190, and her bank still has to approve it. Meanwhile her card is declined for a lesson of S$80 that is over. Then the bank approves the package. Today she keeps both hours and owes the S$80 by card.
   Recommended: as today. Other way: one of the 2 hours pays for the lesson, as when a package renews by itself. It is rare: somebody who already owes can't start buying a package. No change before your answer.
+- **M279. Two of your rules meet in the first 48 hours after the move.** Sarah's lesson with Daniel came from the old app and starts the morning after the move. HiCoach holds her S$80, and then the bank lets go of it and no new hold works.
+  On 11 Dec you decided that in such a case the coach chooses: teach it, or call it off. On 21 Dec and with M116 you decided that a lesson from the old app in the first 48 hours isn't cancelled for its card. The spec doesn't say which of the two wins. Today the coach is asked. If Daniel calls it off, nothing is charged. If he says nothing, the lesson goes ahead.
+  Recommended: as today. Daniel shouldn't have to teach a lesson that may not be paid. Other way: it always goes ahead, he isn't asked, and the S$80 is taken when it ends, or owed if the card says no. It is rare, and only in those two days. No change before your answer.
 - **D132. The ID check and a coach's first payout.** Today your staff look at a coach's ID only for the Verified Coach mark (Q83), and approve a first payout like any other. Airwallex looks at how payouts are checked.
   Recommended: the first payout waits for the same short video call. **Payouts** says that it waits, and the coach reads what to do. Nobody sends or stores a picture of an ID. It would hold for coaches from the old app too, so the calls would start in the weeks before the night. Other way: as today. Nothing is built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
