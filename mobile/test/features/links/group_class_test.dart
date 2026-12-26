@@ -9,6 +9,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/label_and_value.dart';
 import 'package:hi_coach/features/links/group_class_models.dart';
+import 'package:hi_coach/features/links/link_form_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/button_look.dart';
@@ -47,6 +48,26 @@ Map<String, dynamic> classExample({String? status}) {
   if (status != null) {
     (j['group_class'] as Map<String, dynamic>)['status'] = status;
   }
+  return j;
+}
+
+/// A weekly class whose price and place can change: Court 3 at Kallang, from
+/// 27 Dec at the earliest. [planned] is a change made before.
+Map<String, dynamic> changeableClass({
+  Map<String, dynamic> planned = const {},
+}) {
+  final j = weeklyExample();
+  final group = j['group_class'] as Map<String, dynamic>;
+  group['change_terms'] = {
+    'rates': group['rates'],
+    'location_name': 'Kallang Tennis Centre',
+    'place_id': null,
+    'location_detail': 'Court 3',
+    'earliest_on': '2026-12-27',
+    'starts_on': null,
+    'line': null,
+    ...planned,
+  };
   return j;
 }
 
@@ -187,12 +208,14 @@ ResponseBody? twoSportClasses(RequestOptions o) {
 /// The signed-in coach's app, answering the group class calls from [reply]
 /// first, then as a coach whose last class was [defaults].
 TestApp classApp({
-  ResponseBody? Function(RequestOptions)? reply,
+  FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic> defaults = lastClass,
   Map<String, dynamic>? details,
   List<Override> overrides = const [],
+  DateTime? now,
 }) => linksApp(
   overrides: overrides,
+  now: now,
   reply: (o) {
     final own = reply?.call(o);
     if (own != null) return own;
@@ -224,6 +247,20 @@ Future<TestApp> openClassForm(WidgetTester t, TestApp app) async {
 Future<void> pick(WidgetTester t, String key, String choice) async {
   final box = find.descendant(
     of: find.byKey(ValueKey(key)),
+    matching: find.byType(DropdownButtonFormField<int>),
+  );
+  await t.ensureVisible(box);
+  await t.pumpAndSettle();
+  await t.tap(box);
+  await t.pumpAndSettle();
+  await t.tap(find.text(choice).last);
+  await t.pumpAndSettle();
+}
+
+/// Picks [choice] in the When row's dropdown called [label].
+Future<void> pickWhen(WidgetTester t, String label, String choice) async {
+  final box = find.descendant(
+    of: find.widgetWithText(LinkDropdown<int>, label),
     matching: find.byType(DropdownButtonFormField<int>),
   );
   await t.ensureVisible(box);
@@ -413,6 +450,93 @@ void main() {
       expect(find.text('Share the link'), findsOneWidget);
     });
 
+    testPhone('the time picked is checked and sent, and a late next free time '
+        "doesn't move it", (t) async {
+      final free = Completer<String>();
+      final app = await openClassForm(
+        t,
+        classApp(
+          reply: (o) => o.path.endsWith('/next_free')
+              ? free.future.then((at) => jsonReply(200, {'starts_at': at}))
+              : null,
+        ),
+      );
+      const picked = '2026-12-13T09:30:00+08:00';
+      await pickWhen(t, 'Length', '1 h 30 min');
+      await pickWhen(t, 'Start', '9:30 am');
+      free.complete('2026-12-14T17:00:00+08:00');
+      await t.pumpAndSettle();
+      expect(find.text('9:30 to 11:00 am'), findsOneWidget);
+      expect(app.requestsTo('GET', '$classesPath/check').last.queryParameters, {
+        'starts_at': picked,
+        'duration_minutes': '90',
+      });
+
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await typeIn(t, 'Court or meeting point (optional)', 'Court 3');
+      // The class takes its place on every page that lists it.
+      final readAgain = await holdPages(t, app);
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect(
+        (body['starts_at'], body['duration_minutes'], body['location_detail']),
+        (picked, 90, 'Court 3'),
+      );
+      expect(readAgain(), ['home', 'schedule', 'requests']);
+      // Schedule itself, not only the one day looked at for a class made twice.
+      expect(
+        app
+            .requestsTo('GET', '/api/v1/coach/schedule')
+            .where((r) => r.queryParameters.isEmpty),
+        hasLength(greaterThan(1)),
+      );
+    });
+
+    testPhone('before 8 am the class starts from tomorrow in Singapore', (
+      t,
+    ) async {
+      // 4 am on Sat 12 Dec in Singapore, still Friday in London.
+      await openClassForm(t, classApp(now: DateTime.utc(2026, 12, 11, 20)));
+      expect(find.text('Sun 13 Dec'), findsOneWidget);
+    });
+
+    testPhone('a class made smaller than the fewest it runs with needs only as '
+        'many as it takes', (t) async {
+      final app = await openClassForm(t, classApp());
+      await pick(t, 'least-4-2', '3');
+      await pick(t, 'most-4', '2');
+      expect(t.takeException(), isNull);
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      final body = sentBody(app, 'POST', classesPath);
+      expect((body['capacity'], body['min_students']), (2, 2));
+      expect(body['rates'], [
+        {'students': 2, 'hourly_rate_cents': 6000},
+      ]);
+    });
+
+    testPhone('an end date before a later first class goes', (t) async {
+      final app = await openClassForm(t, classApp());
+      await tapText(t, 'Repeats');
+      await tapText(t, 'No end date');
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      expect(find.text('Sun 7 Mar 2027'), findsOneWidget);
+
+      await tapText(t, 'Sun 13 Dec');
+      for (var month = 0; month < 3; month++) {
+        await t.tap(find.byTooltip('Next month'));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.text('10'));
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      expect(find.text('No end date'), findsOneWidget);
+      final asked = app.requestsTo('GET', '$classesPath/check').last;
+      expect(asked.queryParameters['starts_at'], startsWith('2027-03-10'));
+      expect(asked.queryParameters.containsKey('ends_on'), isFalse);
+    });
+
     testPhone('a coach of one sport is not asked which', (t) async {
       final app = await openClassForm(t, classApp());
       expect(find.text('Sport'), findsNothing);
@@ -560,6 +684,33 @@ void main() {
         expect(find.textContaining(broughtBack), findsNothing);
       });
     }
+
+    testPhone('two taps on Create class link make one class, whose words are '
+        'not kept as unfinished', (t) async {
+      final app = await openClassForm(t, classApp());
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await typeIn(t, 'Title', "Beginners' clinic");
+      final create = find.text('Create class link');
+      await t.ensureVisible(create);
+      await t.pumpAndSettle();
+      final button = t.getCenter(create);
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.tapAt(button);
+      await t.pump();
+      expect(find.text('Creating…'), findsOneWidget);
+      await t.tapAt(button);
+      await t.pump();
+      hide(t);
+      await t.pump();
+      // It may be made: kept, it could be made again.
+      expect(await app.classWords.read(), isNull);
+      show(t);
+      app.adapter.hold = null;
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', classesPath), hasLength(1));
+    });
 
     testPhone('signing out deletes what was written about a class', (t) async {
       final app = classApp();
@@ -804,7 +955,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining("that week's class is cancelled"),
+        find.textContaining(
+          "that week's class is cancelled and nobody is charged.",
+        ),
         findsOneWidget,
       );
       expect(lastCheck(), {
@@ -1025,6 +1178,24 @@ void main() {
       expect(find.text('Ethan, 7 this year'), findsOneWidget);
       expect(find.text('Lisa Moh pays'), findsNWidgets(2));
     });
+
+    testPhone(
+      "says whose paid month covers the class, and who paid a child's",
+      (t) async {
+        final details = weeklyExample();
+        (details['group_class'] as Map<String, dynamic>)['students'] = [
+          {'learner_name': 'Priya', 'payer_name': null, 'pays_monthly': true},
+          {
+            'learner_name': 'Chloe',
+            'payer_name': 'Lisa Moh',
+            'pays_monthly': true,
+          },
+        ];
+        await open(t, classApp(details: details), Routes.groupClass(classId));
+        expect(find.text('Pays monthly'), findsOneWidget);
+        expect(find.text('Lisa Moh pays monthly'), findsOneWidget);
+      },
+    );
 
     testPhone('says beside a name that the place is not paid yet', (t) async {
       final details = classExample();
@@ -1564,16 +1735,7 @@ void main() {
     });
 
     testPhone('a weekly class gets another price from a date', (t) async {
-      final weekly = weeklyExample();
-      (weekly['group_class'] as Map<String, dynamic>)['change_terms'] = {
-        'rates': (weekly['group_class'] as Map<String, dynamic>)['rates'],
-        'location_name': 'Kallang Tennis Centre',
-        'place_id': null,
-        'location_detail': 'Court 3',
-        'earliest_on': '2026-12-27',
-        'starts_on': null,
-        'line': null,
-      };
+      final weekly = changeableClass();
       final app = await open(
         t,
         classApp(
@@ -1612,6 +1774,99 @@ void main() {
       expect(find.text('Save and tell students'), findsNothing);
     });
 
+    testPhone('another place from another day says that both changed', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        classApp(
+          details: changeableClass(),
+          reply: (o) =>
+              o.method == 'PATCH' ? jsonReply(200, changeableClass()) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Change price or place');
+      await typeIn(t, 'Place', 'Yio Chu Kang courts');
+      await tapText(t, 'Sun 27 Dec');
+      await t.tap(find.text('30'));
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      final save = find.text('Save and tell students');
+      await t.ensureVisible(save);
+      await t.pumpAndSettle();
+      final button = t.getCenter(save);
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.tapAt(button);
+      await t.pump();
+      await t.tapAt(button);
+      await t.pump();
+      app.adapter.hold = null;
+      answer.complete();
+      await t.pumpAndSettle();
+      // Two taps, sent once.
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
+        'rates': <Object>[],
+        'location_name': 'Yio Chu Kang courts',
+        'location_detail': 'Court 3',
+        'starts_on': '2026-12-30',
+        'changed': ['place', 'starts_on'],
+      });
+    });
+
+    testPhone('a change planned before is said, and its day kept', (t) async {
+      const line = r'From Sun 10 Jan, 2 students pay S$70 an hour.';
+      final app = await open(
+        t,
+        classApp(
+          details: changeableClass(
+            planned: {'starts_on': '2027-01-10', 'line': line},
+          ),
+          reply: (o) => o.method == 'PATCH' ? errorReply(409, 'planned') : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Change price or place');
+      expect(find.text(line), findsOneWidget);
+      await typeIn(t, '3 students', '65');
+      await tapText(t, 'Save and tell students');
+      final body = sentBody(app, 'PATCH', '$classesPath/$classId/terms');
+      expect(body['starts_on'], '2027-01-10');
+      // Refused: said on the sheet, and the class behind it is read again.
+      expect(find.text('test message for planned'), findsOneWidget);
+      expect(find.text('Save and tell students'), findsOneWidget);
+      expect(app.requestsTo('GET', '$classesPath/$classId'), hasLength(2));
+    });
+
+    testPhone('after a lost answer the next Save sends the whole change', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        classApp(
+          details: changeableClass(),
+          reply: (o) => o.method == 'PATCH' ? noAnswer(o) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Change price or place');
+      await typeIn(t, '2 students', '70');
+      await tapText(t, 'Save and tell students');
+      // Back to the old rate: the first press may have saved the new one.
+      await typeIn(t, '2 students', '60');
+      await tapText(t, 'Save and tell students');
+      final body =
+          app.requestsTo('PATCH', '$classesPath/$classId/terms').last.data
+              as Map;
+      expect(body.containsKey('changed'), isFalse);
+      expect(body['rates'], [
+        {'students': 2, 'hourly_rate_cents': 6000},
+        {'students': 3, 'hourly_rate_cents': 5000},
+        {'students': 4, 'hourly_rate_cents': 5500},
+      ]);
+    });
+
     testPhone('a one-off class has no other price or place', (t) async {
       await open(t, classApp(), Routes.groupClass(classId));
       expect(find.text('0 of 4 joined'), findsOneWidget);
@@ -1642,9 +1897,11 @@ void main() {
         ),
         Routes.groupClass(classId),
       );
+      final readAgain = await holdPages(t, app);
       await tapText(t, 'Anyone');
       expect(sentBody(app, 'PATCH', '$classesPath/$classId'), {'listed': true});
       expect(find.text('The class is on your booking page.'), findsOneWidget);
+      expect(readAgain(), ['home', 'schedule', 'requests']);
       expect(find.textContaining('Nobody sees who is in it.'), findsOneWidget);
     });
 
@@ -1765,6 +2022,7 @@ void main() {
       final details = classExample();
       (details['group_class'] as Map<String, dynamic>)['can_report_weather'] =
           true;
+      var fail = true;
       final reported = classExample();
       (reported['group_class'] as Map<String, dynamic>)['weather_line'] =
           stoppedLine;
@@ -1773,6 +2031,7 @@ void main() {
         classApp(
           details: details,
           reply: (o) => switch (o.path.split('/').last) {
+            'weather_options' when fail => errorReply(500, 'server_error'),
             'weather_options' => jsonReply(
               200,
               readExample('coach_group_class_weather_options')
@@ -1786,6 +2045,10 @@ void main() {
       );
       await tapText(t, 'Weather stop');
       expect(find.text('When did weather stop play?'), findsOneWidget);
+      // The times didn't load the first time.
+      expect(find.text('8:20 am'), findsNothing);
+      fail = false;
+      await tapText(t, 'Try again');
       expect(
         find.text('Time played rounds up to the next 15 minutes.'),
         findsOneWidget,
@@ -1796,6 +2059,10 @@ void main() {
       expect(sentBody(app, 'POST', '$classesPath/$classId/weather_report'), {
         'stopped_at': '2026-12-16T08:20:00+08:00',
       });
+      expect(
+        find.text('Weather reported. The students are told.'),
+        findsOneWidget,
+      );
       expect(find.text(stoppedLine), findsOneWidget);
       expect(find.text('Weather stop'), findsNothing);
     });
