@@ -5,6 +5,7 @@
 # (docs/deploy/releases.md, "Release at a quiet hour").
 #
 # A step outside a transaction (disable_ddl_transaction!) is left alone: half of it may be done, so it can't simply run again.
+# For the same reason a step never does anything outside the database (a job, an email, a file, Airwallex): that would be done twice.
 module PatientMigrations
   WAIT = "3s"
   PAUSE = 5 # seconds

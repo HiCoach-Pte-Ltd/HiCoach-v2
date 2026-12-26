@@ -465,10 +465,40 @@ class LiveSetupTest < ActiveSupport::TestCase
 
   test "a red release that stopped the jobs says so, and how to start them" do
     step = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].find { _1["name"] == "Say that the jobs are off, when the run is red" }
-    assert_equal "(failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'", step["if"]
+    assert_equal "(failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1' && env.JOBS_BACK != '1'", step["if"]
     _, _, summary = workflow(step["name"])
     assert_match(/THE JOBS ARE OFF.*with the jobs `on`.*within 20 hours.*Don't press GitHub's Re-run/, summary)
     assert_match(%r{old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs}, summary)
+  end
+
+  # Otherwise nothing is charged and nobody is reminded until somebody reads the red run.
+  test "when the database can't be prepared, the old jobs start again with the version they ran" do
+    again = "The old jobs start again, when the database step stopped"
+    steps = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"]
+    # Right after the database and before the new web server: later, a newer server may have written what the old jobs don't know.
+    assert_equal [ "Prepare the database", again, "The web server" ], steps.pluck("name").each_cons(3).find { _1[1] == again }
+    assert_equal "failure() && steps.prepare.outcome == 'failure' && env.JOBS_WERE_ON == '1'", steps.find { _1["name"] == again }["if"]
+    assert_equal "prepare", steps.find { _1["name"] == "Prepare the database" }["id"]
+
+    settings = { SETTINGS: "x", SECRETS: "x" }
+    write("jobs-on", "")
+    write("pages", "https://api.hicoach.app/up/jobs 200")
+    said, well, = workflow("The old jobs stop")
+    assert well, said
+    said, well, = workflow("Prepare the database", **settings, VERSION: "a" * 40, FAIL_ALL: "run jobs deploy")
+    assert_not well, said
+    said, well, summary = workflow(again, **settings)
+    assert well, said
+    assert_match(/nothing was released.*its jobs are on again/, summary)
+    assert_equal "JOBS_BACK=1\n", kept("GITHUB_ENV")
+    assert_match(/worker-pools deploy hicoach-live-jobs .*--image backend:the-old-one /, calls)
+
+    # They don't answer, or Google refuses: the run must still say that the jobs are off.
+    write("pages", "https://api.hicoach.app/up/jobs 503")
+    assert_not workflow(again, **settings, "BASH_FUNC_sleep%%": "() { :; }")[1]
+    assert_empty kept("GITHUB_ENV")
+    assert_not workflow(again, **settings, FAIL_ALL: "worker-pools deploy")[1]
+    assert_empty kept("GITHUB_ENV")
   end
 
   # A merge at 2 am must not change the code between the check and the go.
