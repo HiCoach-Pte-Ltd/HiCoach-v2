@@ -156,4 +156,52 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     end
     assert_nil lessons(:marcus_today).student_weather_report
   end
+
+  test "with a phone that gets notices, the page says she is told" do
+    give_phone(users(:lisa))
+    as_lisa("2026-12-12 11:25") do
+      post "#{lesson_path}/weather", params: { stopped_at: "2026-12-12T11:20:00+08:00" }
+      follow_redirect!
+      assert_select ".web-notice", "Daniel has your weather report. You'll be told when Daniel answers."
+    end
+  end
+
+  test "a free lesson: no credit is promised, before the start or beside the times" do
+    lesson.update!(rate_cents: 0, reserved_credit_minutes: 0)
+    as_lisa("2026-12-12 10:00") do
+      get "#{lesson_path}/weather"
+      assert_select ".web-lines p", "If Daniel agrees, the lesson is cancelled for the weather. Nothing is charged."
+    end
+    as_lisa("2026-12-12 11:25") do
+      get "#{lesson_path}/weather"
+      assert_select ".web-lines p", "This lesson is free, so no credit comes back."
+      assert_select ".web-time", 6
+      assert_select ".web-time-note", 0
+    end
+  end
+
+  test "a promo code that pays all of it: nothing is charged, and the credit for the time not played still comes back" do
+    lesson.update!(reserved_credit_minutes: 0, promo_code: PromoCode.create!(code: "FREE4", percent_off: 100))
+    as_lisa("2026-12-12 11:25") { get "#{lesson_path}/weather" }
+    assert_select ".web-lines p", "Nothing is charged, and the time not played comes back as credit for booked or new lessons with Daniel."
+  end
+
+  test "a coach who counts the whole lesson: the page says that nothing comes back" do
+    lesson.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    as_lisa("2026-12-12 11:25") do
+      get "#{lesson_path}/weather"
+      assert_select ".web-lines p", "Daniel counts the whole lesson as played when weather stops it, so no credit comes back."
+    end
+  end
+
+  test "a time has to be picked before the report goes, and none sent says so" do
+    as_lisa("2026-12-12 11:25") do
+      get "#{lesson_path}/weather"
+      assert_select "input[name=stopped_at][required]"
+      post "#{lesson_path}/weather"
+      follow_redirect!
+      assert_select ".web-error", "Weather can't be reported at that time. Pick one of the times shown."
+    end
+    assert_nil lesson.student_weather_report
+  end
 end

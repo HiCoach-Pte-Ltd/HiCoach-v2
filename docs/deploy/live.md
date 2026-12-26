@@ -381,6 +381,7 @@ move money or ask about it; the last column says which. An unexpected error in a
 | `clear_place_positions` | 3:47 am | Map positions go after 30 days |  |
 | `clear_failed_jobs` | 3:49 am | Old failed work is cleared from the list |  |
 | `clear_disagreement_files` | 3:53 am | Files sent with a disagreement go after 2 years |  |
+| `clear_id_pictures` | 3:43 am | Pictures of IDs that staff have checked, that nobody waits for, or that were never sent, if one is left over |  |
 | `trip_start_positions` | 3:59 am | Where a listed coach starts from is looked up again |  |
 | `staff_work` | 8:39 am | The morning email to staff: how much waits |  |
 | `stuck_money` | 9:13 am | Looks for money that has stopped moving |  |
@@ -666,6 +667,7 @@ Nothing from here on needs doing. It is for Claude, and for when you wonder why.
 | Backups | Daily, kept 14 days, and a way back to any second of the last 7 days | | Under 10 (a guess: it grows with the data) |
 | Front door | A Google load balancer with two fixed addresses and one certificate | 4 rules. Google asks the same for 1 to 5, and nothing for an address that a rule uses (its price pages, read 24 Dec 2026) | 18, plus about 2 US cents for each GB |
 | Files | Cloud Storage bucket `hicoach-live-media`: photos, videos, chat files | | 2 US cents for each GB kept, 12 for each GB looked at |
+| IDs | Cloud Storage bucket `hicoach-live-ids`: the pictures of coaches' IDs, until staff have checked them | | Next to nothing |
 | Keys | Secret Manager | 15 to 20 | About 1 |
 | Watching | Uptime checks, alerts and logs | 6 alerts | Under 2 |
 | Email | Amazon SES, already set up for the test site | | Not checked |
@@ -813,6 +815,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 | `AIRWALLEX_LIVE` | `1` |
 | `AIRWALLEX_APPLE_PAY`, `AIRWALLEX_GOOGLE_PAY`, `AIRWALLEX_PAYNOW` | `0` until each is set up in the real account (step 6), then `1`: `LIVE_APPLE_PAY`, `LIVE_GOOGLE_PAY`, `LIVE_PAYNOW` |
 | `MEDIA_BUCKET`, `MEDIA_SIGNER` | `hicoach-live-media`, and the server's own account |
+| `ID_BUCKET` | `hicoach-live-ids`: the pictures of coaches' IDs, which Google doesn't keep for a while after they are deleted. Not the same as `MEDIA_BUCKET` |
 | `FCM_PROJECT` | The test site's: the phone apps are built with it |
 | `GOOGLE_CLIENT_IDS`, `GOOGLE_WEB_CLIENT_ID` | The test site's own: the phone apps sign in with that web client, so a new one would be refused |
 | `APPLE_CLIENT_IDS`, `APPLE_WEB_CLIENT_ID` | The test site's: `com.app.hiCoach` and the Services ID; the Services ID |

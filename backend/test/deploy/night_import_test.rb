@@ -87,7 +87,22 @@ class NightImportTest < ActiveSupport::TestCase
     assert_includes calls, "MONEY_ROWS=42|PEOPLE=1|SETTLED=int_a,int_b"
     assert_operator calls.index("sql backups create"), :<, calls.index("run jobs execute")
     _, _, calls = run_it("live import empty")
-    assert_match(/MONEY_ROWS=0\|PEOPLE=0\|SETTLED= /, calls)
+    assert_match(/MONEY_ROWS=0\|PEOPLE=0\|SETTLED=\|/, calls)
+  end
+
+  test "only emptying reaches the pictures of IDs, to delete them and not to open them" do
+    ids = /buckets add-iam-policy-binding gs:\/\/hicoach-live-ids --member=serviceAccount:hicoach-live-import@\S+ --role=(\S+)/
+    _, _, calls = run_it("live import empty")
+    assert_equal [ [ "roles/storage.legacyBucketWriter" ] ], calls.scan(ids)
+    assert_match(/jobs deploy .*\|ID_BUCKET=hicoach-live-ids\|MEDIA_SIGNER=hicoach-live-run@/, calls)
+    assert_includes ROOT.join("deploy/live/setup.sh").read, "\nID_BUCKET=hicoach-live-ids\n"
+
+    (PASTES.reject { _1.include?(" empty") }).each { |line| assert_not_includes run_it(line).last, "hicoach-live-ids", line }
+
+    # A live server from before the pictures has no such bucket, and is emptied as before.
+    _, well, calls = run_it("live import empty", QUIETLY: "storage buckets describe")
+    assert well
+    assert_match(/SETTLED= /, calls)
   end
 
   test "a step waits while another is still running at Google, before anything is asked, made or changed" do

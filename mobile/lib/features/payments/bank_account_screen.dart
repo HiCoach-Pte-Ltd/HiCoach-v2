@@ -169,16 +169,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           ? FilledButton(
               key: const ValueKey('bank-account-save'),
               onPressed: _busy ? null : () => _save(page),
-              child: _busy
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: c.ink,
-                      ),
-                    )
-                  : const Text('Save'),
+              child: Text(_busy ? 'Saving…' : 'Save'),
             )
           : null,
       children: [
@@ -211,39 +202,46 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           const SizedBox(height: 6),
           BoxErrorSaid(
             _bankError,
-            child: DropdownButtonFormField<String>(
-              key: const ValueKey('bank-account-bank'),
-              initialValue: _bank,
-              isExpanded: true,
-              // Rows in the list grow with large text; the box shows one
-              // line, smaller if need be ("Choose your" was all of it).
-              itemHeight: null,
-              hint: const HcWholeText('Choose your bank', style: TextStyle()),
-              selectedItemBuilder: (context) => [
-                for (final bank in page.banks)
-                  HcWholeText(
-                    bank.name,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+            // Flutter's dropdown doesn't say when it is off.
+            child: Semantics(
+              enabled: !_busy,
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('bank-account-bank'),
+                initialValue: _bank,
+                isExpanded: true,
+                iconDisabledColor: c.grey,
+                // Rows in the list grow with large text; the box shows one
+                // line, smaller if need be ("Choose your" was all of it).
+                itemHeight: null,
+                hint: const HcWholeText('Choose your bank', style: TextStyle()),
+                selectedItemBuilder: (context) => [
+                  for (final bank in page.banks)
+                    HcWholeText(
+                      bank.name,
+                      style: HiCoachText.bodyText.copyWith(
+                        color: _busy ? c.grey : c.ink,
+                      ),
+                    ),
+                ],
+                decoration: InputDecoration(
+                  errorText: _bankError,
+                  errorMaxLines: 10,
+                  errorStyle: HiCoachText.caption.copyWith(
+                    color: c.danger,
+                    fontWeight: FontWeight.w600,
                   ),
-              ],
-              decoration: InputDecoration(
-                errorText: _bankError,
-                errorMaxLines: 10,
-                errorStyle: HiCoachText.caption.copyWith(
-                  color: c.danger,
-                  fontWeight: FontWeight.w600,
                 ),
+                items: [
+                  for (final bank in page.banks)
+                    DropdownMenuItem(value: bank.code, child: Text(bank.name)),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (code) => setState(() {
+                        _bank = code;
+                        _bankError = null;
+                      }),
               ),
-              items: [
-                for (final bank in page.banks)
-                  DropdownMenuItem(value: bank.code, child: Text(bank.name)),
-              ],
-              onChanged: _busy
-                  ? null
-                  : (code) => setState(() {
-                      _bank = code;
-                      _bankError = null;
-                    }),
             ),
           ),
           const SizedBox(height: HiCoachShape.space16),

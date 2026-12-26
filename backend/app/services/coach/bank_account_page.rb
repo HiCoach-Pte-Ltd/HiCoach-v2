@@ -20,7 +20,8 @@ module Coach
       {
         bank_account: self.class.account(@coach),
         # Read before one takes the place of another.
-        replace_line: "Your next payouts go to the new account. The first one can go there on #{Copy.day(CoachBankAccount.pays_from(@now))}.",
+        replace_line: "Your next payouts go to the new account. The first one can go there on #{Copy.day(CoachBankAccount.pays_from(@now))}" \
+                      "#{", #{Wallet::ID_FIRST}" if Payouts::IdFirst.waits?(@coach)}.",
         can_save: Payments.on?,
         kept_line: KEPT_LINE,
         banks: Payouts::Banks::ALL.map { { code: _1.code, name: _1.name, digits: _1.digits, digits_line: _1.digits_line } }

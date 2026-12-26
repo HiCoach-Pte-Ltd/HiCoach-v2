@@ -61,7 +61,7 @@ module Push
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
                     package_dispute_returned package_dispute_lost fee_change fee_change_cancelled
                     calendar_quiet lesson_not_paid_yet lesson_paid_later payout_held payout_released student_refund_failed
-                    bank_account_changed].freeze
+                    bank_account_changed id_picture_needed].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored

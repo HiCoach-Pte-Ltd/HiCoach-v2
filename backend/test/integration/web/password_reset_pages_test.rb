@@ -79,13 +79,26 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     ask(LISA)
     finish(emailed_code, password: "seven77")
     follow_redirect!
-    assert_select "p.web-error[role=alert]", "Use a password of 8 characters or more."
+    assert_select "#password-error[role=alert]", "Use a password of 8 characters or more."
 
     finish(emailed_code == "11111111" ? "22222222" : "11111111")
     assert_redirected_to "/auth/reset?return_to=%2Fhome"
     follow_redirect!
     assert_select "p.web-error[role=alert]", "That code is not right or has run out. Type the one from the newest email, or ask for a new one."
     refute signed_in_as_lisa?
+  end
+
+  test "a password too long is said beside its box, and the code typed stays and works" do
+    ask(LISA)
+    code = emailed_code
+    finish(code, password: "网球" * 13) # 26 characters, which the box lets through, and 78 bytes
+    follow_redirect!
+    assert_select "#password-error[role=alert]", "That password is too long. Use a shorter one."
+    assert_select "input[name=password][aria-invalid=true][aria-describedby~=password-error]:not([value])"
+    assert_select "p.web-error", 0
+
+    finish(css_select("input[name=code]").sole["value"])
+    assert signed_in_as_lisa?
   end
 
   test "Send a new code is a button that asks again for the same email" do
@@ -203,5 +216,25 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     use_cookie_from_before(User.create!(email: "social@example.sg", name: "Social Only", google_uid: "g-9"))
     get "/home"
     assert_includes response.body, "Signed in as Social Only"
+  end
+
+  test "the page she came from is kept through every step, a refusal and a new code, to the end" do
+    lesson = "/home/lessons/#{lessons(:chloe_today).id}"
+    send_form = lambda do |button, **typed|
+      form = css_select("main form").find { _1.at_css("button").text.squish == button }
+      hidden = form.css("input[type=hidden]").reject { _1["name"] == "authenticity_token" }.to_h { [ _1["name"].to_sym, _1["value"] ] }
+      perform_enqueued_jobs { post form["action"], params: { **hidden, **typed } }
+    end
+    get "/auth/forgot", params: { return_to: lesson }
+    assert_select "header.web-head a[href='#{lesson}']", "Back"
+    send_form.("Email me a code", email: LISA)
+    follow_redirect!
+    assert_select "header.web-head a[href=?]", "/auth/forgot?return_to=#{CGI.escape(lesson)}", text: "Use another email"
+    send_form.("Send a new code")
+    follow_redirect!
+    send_form.("Set password and sign in", code: emailed_code, password: "short")
+    follow_redirect!
+    send_form.("Set password and sign in", code: emailed_code, password: "new-horse-battery")
+    assert_redirected_to lesson
   end
 end

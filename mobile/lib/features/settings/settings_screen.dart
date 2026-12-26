@@ -54,6 +54,7 @@ class SettingsScreen extends ConsumerWidget {
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
     final checked = ref.watch(settingsProvider).value?.getChecked;
+    final idCheck = ref.watch(settingsProvider).value?.idCheck;
     final about = ref.watch(settingsProvider).value?.about;
     return HcInnerPage(
       band: HcPageBand(
@@ -173,6 +174,14 @@ class SettingsScreen extends ConsumerWidget {
               sub: ratingLine,
               onTap: () => context.push(Routes.settingsReviews),
             ),
+            if (idCheck != null)
+              HcListRow(
+                key: const ValueKey('settings-id-check'),
+                icon: Symbols.id_card_rounded,
+                title: idCheck.title,
+                sub: idCheck.line,
+                onTap: () => context.push(Routes.settingsIdCheck),
+              ),
             if (checked != null)
               HcListRow(
                 key: const ValueKey('settings-get-checked'),

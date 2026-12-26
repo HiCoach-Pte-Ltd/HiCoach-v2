@@ -202,9 +202,9 @@ class Explore::SearchTest < ActiveSupport::TestCase
       ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { search; Explore::Sports.call(now: NOW) }
       found
     end
-    2.times { make_coach("Coach #{_1}") }
+    2.times { make_coach("Coach #{_1}", verified: true) }
     few = queries.call
-    4.times { make_coach("Coach #{_1 + 2}") }
+    4.times { make_coach("Coach #{_1 + 2}", verified: true) }
     assert_equal few, queries.call
   end
 

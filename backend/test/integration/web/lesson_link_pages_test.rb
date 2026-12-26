@@ -140,6 +140,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
+        assert_select ".web-pay-card a[href*='/account/card']", "Change"
         assert_includes response.body, "S$80 is held on your card when you accept."
         assert_includes response.body, "It is charged when the lesson ends. This test site only takes test cards."
         assert_not_includes response.body, "Add a card to accept"
@@ -285,6 +286,34 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       assert_equal %w[held released], @link.lesson.card_payments.pluck(:status).sort
       assert_equal 1, fake.held.size
     end
+  end
+
+  test "what was typed on the link is still there once the bank has approved the payment" do
+    give_card(users(:lisa))
+    params = ActionController::Parameters.new(
+      student: { new: true, for_child: true }, starts_at: "2026-12-16T10:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
+    typed = { learner_name: "Benjamin Moh", birth_year: "2016", location_name: "Condo court, East Coast", location_detail: "Court 3" }
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in_lisa
+        post "#{path}/confirm", params: typed
+        follow_redirect!
+        assert_includes response.body, "Your bank wants you to approve this payment."
+        pay_path = "/account/pay/#{@link.first_lesson.id}"
+        post "#{pay_path}/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        fake.approve(intent)
+        post pay_path, params: { intent_id: intent }, as: :json
+        get path
+      end
+    end
+    assert_select "form[action='#{path}/confirm'] button", "Accept"
+    boxes = typed.keys.to_h { |name| [ name, css_select("#link-confirm [name=#{name}]").sole.then { _1.name == "select" ? _1.at_css("option[selected]")&.[]("value").to_s : _1["value"].to_s } ] }
+    assert_equal typed, boxes
   end
 
   test "when Airwallex can't be reached nothing is confirmed" do
@@ -469,8 +498,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "signed in to another account, nobody reads whose lesson it is or where; signed out and as Lisa they do" do
-    @link.first_lesson.update!(surcharge_cents: 3000, surcharge_km: 5)
-    private_words = /Chloe|East Coast|maps|trips start/
+    @link.first_lesson.update!(surcharge_cents: 3000, surcharge_km: 5, coach_note_for_student: "Wear the knee brace")
+    private_words = /Chloe|East Coast|maps|trips start|knee brace/
     at_sample_time do
       get path
       assert_match(/Chloe&#39;s serve.*Condo court, East Coast/m, response.body)
@@ -490,6 +519,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       get path
       assert_select ".web-fact", text: /For\s*Chloe/
       assert_select ".web-fact", text: /Condo court, East Coast/
+      assert_includes response.body, "Wear the knee brace"
       post "#{path}/confirm"
       assert_equal "confirmed", @link.first_lesson.reload.status
     end
@@ -583,6 +613,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to path
     end
     assert_equal Copy.refusal("account_stopped"), flash[:confirm_error]
+    at_sample_time { follow_redirect! }
+    assert_equal 1, css_select("[role=alert]").size, "said once, beside Message HiCoach"
     assert_equal "waiting_for_student", @link.lesson.reload.status
   end
 
@@ -609,6 +641,46 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       assert_select "#link-ask ~ p", text: away
       assert_select "button.web-button", text: "Accept"
     end
+  end
+
+  test "a refused Accept comes back with the child's name, the birth year, the place and the court as they were typed" do
+    params = ActionController::Parameters.new(
+      student: { new: true, for_child: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
+    typed = { learner_name: "Benjamin Moh", birth_year: "2016", location_name: "Condo court, East Coast", location_detail: "Court 3" }
+    boxes = -> { typed.keys.to_h { |name| [ name, css_select("#link-confirm [name=#{name}]").sole.then { _1.name == "select" ? _1.at_css("option[selected]")&.[]("value").to_s : _1["value"].to_s } ] } }
+    at_sample_time do
+      sign_in_lisa
+      [ [ :birth_year, Copy.child_birth_year("Benjamin Moh") ], [ :location_name, nil ] ].each do |missing, why|
+        post "#{path}/confirm", params: typed.merge(missing => "")
+        follow_redirect!
+        why ? assert_select(".web-error[role=alert]", why) : assert_select(".web-error[role=alert]")
+        assert_equal typed.merge(missing => ""), boxes.call
+      end
+      post "#{path}/confirm", params: typed
+    end
+    assert_equal [ "confirmed", "Benjamin Moh", "Condo court, East Coast", "Court 3" ],
+                 @link.first_lesson.reload.then { [ _1.status, _1.learner.name, _1.location_name, _1.location_detail ] }
+  end
+
+  test "what follows from declining changed since the question was read: it is asked again with why, and Decline after Accept says that the link has closed" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/decline", params: { shown: "8000" }
+      assert_redirected_to "#{path}/decline"
+      follow_redirect!
+      assert_select ".web-error[role=alert]", Copy.refusal("decline_money_changed")
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+
+      post "#{path}/confirm"
+      post "#{path}/decline", params: { shown: "0" }
+      follow_redirect!
+    end
+    assert_select ".web-error[role=alert]", Copy.refusal("link_closed")
+    assert_select "h1", text: "Your lesson is booked"
+    assert_equal "confirmed", @link.lesson.reload.status
   end
 
   test "Decline asks once, then the page reads as declined with Message Daniel, and Daniel is told" do
@@ -734,6 +806,41 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-16 09:30")
     get path
     assert_select "a.web-button[href='/home/lessons/#{second.id}']", "See the lesson"
+  end
+
+  test "a weekly link whose time a weekly class of Daniel's has later says until when it runs and why, before and after accepting" do
+    params = { starts_at: "2027-03-10T08:00:00+08:00", duration_minutes: 90, repeats: true, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    weekly_link
+    why = "It stops there because Daniel's weekly class Beginners' clinic has this time from Wed 10 Mar."
+    at_sample_time do
+      sign_in_lisa
+      get path
+      assert_select ".web-facts", text: /from Wed 16 Dec to Wed 3 Mar, 12 lessons/
+      assert_select "main p", text: why, count: 1
+
+      post "#{path}/confirm"
+      get path
+      assert_select "h1", text: "Your weekly lesson is booked"
+      assert_select "main p", text: why, count: 1
+    end
+  end
+
+  test "accepting makes the account a parent's for a child's lesson, and a student's for somebody's own" do
+    own = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+                                           place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student")
+    links = [ @link, LessonLinks::Create.new(coach, own, now: t("2026-12-12 08:45")).call ]
+    at_sample_time do
+      sign_in_lisa
+      roles = links.map do |link|
+        users(:lisa).update!(roles: [])
+        post "/l/#{link.display_code}/confirm", params: { learner_name: "Lisa Moh" }
+        assert_equal "confirmed", link.first_lesson.reload.status
+        users(:lisa).reload.roles
+      end
+      assert_equal [ [ "parent" ], [ "student" ] ], roles
+    end
   end
 
   test "a weekly link says nothing of a skipped week of another weekly lesson" do

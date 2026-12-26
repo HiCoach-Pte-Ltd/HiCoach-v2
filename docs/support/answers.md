@@ -218,6 +218,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 > Money from a lesson is in your wallet as Pending, and you can withdraw it 48 hours after the lesson ends. Open Wallet and tap Withdraw by Saturday 11:59 pm, and it is paid on Sunday. The first time, add your bank account, which must be in Singapore. We only pay out what you ask for, so please don't forget to tap Withdraw.
 
 - **They tap:** Wallet, Withdraw. The bank account is also in Settings, Bank account.
+- **Their first payout?** Add: "Before your first payout we check your ID. Please send a picture of it in the app, under Settings, Send a picture of your ID. Please don't send it here." Not when "Badge" on their page says that the ID is checked.
 - **You look first:** "Earnings" on their page on **Coaches**: Available, Pending, Withdrawals. Then [section 1](../staff-handbook.md#1-a-coach-says-they-werent-paid).
 
 ### 26. Why did I earn less than my price, or nothing?
@@ -274,7 +275,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 32. Can you verify me?
 
-> Yes. We look at your ID and your coaching certificate on a short video call, so please have both ready. Please don't send us pictures of your ID. Which days and times suit you? Once we've seen both, your page shows "Verified Coach".
+> Yes. Please send a picture of your ID in the app, under Settings, Send a picture of your ID, and not here. We look at your coaching certificate on a short video call. Which days and times suit you? Once we've checked both, your page shows "Verified Coach".
 
 - **They tap:** Settings, Get the Verified Coach mark. It opens WhatsApp with the first message written.
 - **You look first:** "Badge" on their page on **Coaches**. If it says "ID checked", you only need to see the certificate. Then [section 11](../staff-handbook.md#11-a-coach-wants-to-be-verified).

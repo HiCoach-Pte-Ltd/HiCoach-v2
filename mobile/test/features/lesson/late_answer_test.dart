@@ -242,25 +242,30 @@ void main() {
       'price_note': 'Lisa sees the price before accepting.',
     };
 
-    /// New lesson over Home, filled in for Chloe; [answer] answers the post.
-    Future<TestApp> filled(WidgetTester t, String path) async {
-      final app = await open(
-        t,
-        linksApp(
-          reply: (o) {
-            if (o.method == 'POST' && o.path == path) {
-              return jsonReply(201, {'lesson_id': lessonId, 'notice': notice});
-            }
-            if (!o.path.endsWith('/check')) return null;
-            final asked = o.queryParameters.containsKey('student[payer_id]');
-            return jsonReply(200, {
-              ...checkJson(),
-              'confirm': asked ? offer : null,
-            });
-          },
-        ),
-        Routes.lessonLink,
+    /// New lesson over [under], filled in for Chloe.
+    Future<TestApp> filled(
+      WidgetTester t,
+      String path, {
+      String under = Routes.home,
+    }) async {
+      final app = linksApp(
+        reply: (o) {
+          if (o.method == 'POST' && o.path == path) {
+            return jsonReply(201, {'lesson_id': lessonId, 'notice': notice});
+          }
+          if (!o.path.endsWith('/check')) return null;
+          final asked = o.queryParameters.containsKey('student[payer_id]');
+          return jsonReply(200, {
+            ...checkJson(),
+            'confirm': asked ? offer : null,
+          });
+        },
       );
+      await app.pump(t);
+      final router = app.container.read(routerProvider)..go(under);
+      await t.pumpAndSettle();
+      router.push(Routes.lessonLink);
+      await t.pumpAndSettle();
       await tapText(t, 'Lisa Moh');
       await typeIn(t, 'Place', 'Condo court');
       return app;
@@ -330,5 +335,51 @@ void main() {
       expect(find.text('Morning, Daniel'), findsOneWidget);
       expect(reads(app, '/api/v1/coach/home'), greaterThan(before));
     });
+
+    for (final (what, button, posted, under, path) in [
+      (
+        'a lesson booked',
+        'Book as confirmed',
+        'lessons',
+        Routes.schedule,
+        'schedule',
+      ),
+      (
+        'a lesson booked',
+        'Book as confirmed',
+        'lessons',
+        Routes.scheduleRequests,
+        'requests',
+      ),
+      (
+        'a link made',
+        'Send lesson link',
+        'lesson_links',
+        Routes.schedule,
+        'schedule',
+      ),
+    ]) {
+      testPhone('$what after going back to $under: it is read again', (
+        t,
+      ) async {
+        final app = await filled(t, '/api/v1/coach/$posted', under: under);
+        // Booked as confirmed asks first.
+        if (posted == 'lessons') await tapText(t, button);
+        await t.ensureVisible(find.text(button).last);
+        await t.pump();
+        final answer = slow(app);
+        await t.tap(find.text(button).last);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        await back(t);
+        final before = reads(app, '/api/v1/coach/$path');
+        expect(before, greaterThan(0));
+        answer();
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(app.requestsTo('POST', '/api/v1/coach/$posted'), hasLength(1));
+        expect(reads(app, '/api/v1/coach/$path'), greaterThan(before));
+      });
+    }
   });
 }

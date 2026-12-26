@@ -1,4 +1,5 @@
 import '../../core/models/get_checked.dart';
+import '../../core/models/id_check_row.dart';
 import '../../core/models/json_fields.dart';
 
 /// The coach's settings (`GET /api/v1/coach/settings`): each lesson rule's
@@ -26,11 +27,15 @@ class CoachSettings {
     this.hiddenLine,
     this.tripsStartLine,
     this.getChecked,
+    this.idCheck,
     this.about,
   });
 
   /// How to get the "Verified Coach" mark, until the coach has it.
   final GetChecked? getChecked;
+
+  /// The row that opens "Your ID"; null when nothing has to be sent.
+  final IdCheckRow? idCheck;
 
   /// "About you": what the coach wrote about themselves (null when nothing)
   /// and the most characters it takes. Null from a server from before it
@@ -187,6 +192,7 @@ class CoachSettings {
         _ => null,
       },
       getChecked: GetChecked.maybe(json),
+      idCheck: IdCheckRow.maybe(json),
       tripsStartLine: switch (json['find_coach']) {
         {'trips_start_line': final String line} => line,
         _ => null,

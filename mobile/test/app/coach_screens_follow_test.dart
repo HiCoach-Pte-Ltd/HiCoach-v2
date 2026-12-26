@@ -38,6 +38,7 @@ final _screens = <(String, String, List<String>)>[
   ('Students away', Routes.studentsAway, ['$_api/students_away']),
   ('Messages', Routes.messages, ['$_api/conversations']),
   ('Balance', Routes.wallet, ['$_api/wallet']),
+  ('Your ID', Routes.settingsIdCheck, ['$_api/id_check']),
   ('Earnings', Routes.earnings, ['$_api/earnings', '$_api/income_statement']),
   ('Stats', Routes.stats, ['$_api/stats']),
   ('Packages and Links sent', Routes.settingsPackages, ['$_api/packages']),
@@ -113,6 +114,7 @@ TestApp _app({
           _example('coach_income_statement'),
         ),
         '$_api/stats' => jsonReply(200, _example('coach_stats')),
+        '$_api/lessons' => jsonReply(200, _example('coach_lessons')),
         '$_api/reviews' => jsonReply(200, _example('coach_reviews')),
         '$_api/conversations' => jsonReply(
           200,
@@ -123,6 +125,7 @@ TestApp _app({
           _example('coach_conversation'),
         ),
         '$_api/wallet' => jsonReply(200, _example('coach_wallet')),
+        '$_api/id_check' => jsonReply(200, _example('coach_id_check')),
         '$_api/packages' => jsonReply(200, _example('coach_packages')),
         '$_api/promo_codes' => jsonReply(200, _example('coach_promo_codes')),
         '$_api/holidays' => jsonReply(200, _example('coach_holidays')),
@@ -424,6 +427,35 @@ void main() {
         await aMinute(t);
         expect(asked(), {for (final p in paths) p: before[p]! + 1});
         expect(t.takeException(), isNull);
+      });
+    }
+
+    // Only these two are not among the screens a push reads again.
+    for (final (name, address, tab, path) in [
+      (
+        'the list of completed lessons',
+        Routes.schedule,
+        'Completed',
+        'lessons',
+      ),
+      ('Reviews', Routes.settingsReviews, null, 'reviews'),
+    ]) {
+      _testPhone('$name is read again when the mark changes, and only then', (
+        t,
+      ) async {
+        final app = server();
+        await _open(t, app, address);
+        if (tab != null) {
+          await t.tap(find.text(tab));
+          await t.pumpAndSettle();
+        }
+        final before = _asked(app, '$_api/$path');
+        expect(before, greaterThan(0));
+        await aMinute(t);
+        expect(_asked(app, '$_api/$path'), before);
+        mark = 'two';
+        await aMinute(t);
+        expect(_asked(app, '$_api/$path'), before + 1);
       });
     }
 

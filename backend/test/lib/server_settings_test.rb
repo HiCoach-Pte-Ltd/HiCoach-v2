@@ -4,7 +4,7 @@ require "test_helper"
 class ServerSettingsTest < ActiveSupport::TestCase
   LIVE = (ServerSettings::EVERYWHERE + ServerSettings::LIVE).index_with("made-up")
     .merge("AIRWALLEX_LIVE" => "1", "ADMIN_HOST" => "admin.hicoach.app", "GOOGLE_CLIENT_IDS" => "web, phone", "GOOGLE_WEB_CLIENT_ID" => "web",
-           "APPLE_CLIENT_IDS" => "com.app.hiCoach,made-up").freeze
+           "APPLE_CLIENT_IDS" => "com.app.hiCoach,made-up", "MEDIA_BUCKET" => "photos", "ID_BUCKET" => "ids").freeze
   STAGING = ServerSettings::EVERYWHERE.index_with("made-up").merge("HICOACH_STAGING" => "1").freeze
 
   test "a live server with every setting starts" do
@@ -19,7 +19,7 @@ class ServerSettingsTest < ActiveSupport::TestCase
 
   test "a live server says what can't be right" do
     { "AIRWALLEX_LIVE" => "0", "SOLID_QUEUE_IN_PUMA" => "1", "WEB_BASE_URL" => "hicoach.app", "ADMIN_HOST" => "https://admin.hicoach.app",
-      "GOOGLE_WEB_CLIENT_ID" => "another", "APPLE_WEB_CLIENT_ID" => "another" }.each do |name, value|
+      "GOOGLE_WEB_CLIENT_ID" => "another", "APPLE_WEB_CLIENT_ID" => "another", "ID_BUCKET" => "photos" }.each do |name, value|
       said = ServerSettings.wrong(LIVE.merge(name => value))
       assert_equal 1, said.size, name
       assert_includes said.first, name

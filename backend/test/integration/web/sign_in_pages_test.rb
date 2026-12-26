@@ -134,4 +134,24 @@ class WebSignInPagesTest < ActionDispatch::IntegrationTest
     assert_equal({ "ok" => true, "asks" => true }, response.parsed_body, "their number is asked before the page they came for")
     assert User.exists?(email: "new@gmail.com")
   end
+
+  test "a wrong password comes back to the open email row, below Google's button, with the email typed" do
+    before = ENV["GOOGLE_WEB_CLIENT_ID"]
+    ENV["GOOGLE_WEB_CLIENT_ID"] = "web-client"
+    get "/account"
+    assert_select ".web-sign-in details.web-email:not([open])", 1
+    post "/auth/password", params: { email: LISA, password: "wrong", return_to: "/account" }
+    follow_redirect!
+    assert_select "#sign-in-error", "Email or password is not right."
+    assert_select ".web-sign-in details.web-email[open] input[name=email][value=?]", LISA
+  ensure
+    ENV["GOOGLE_WEB_CLIENT_ID"] = before
+  end
+
+  test "a page opened signed out from a link is gone on to with all of its address" do
+    page = "/home/lessons/#{lessons(:chloe_dec_19).id}/cancel?scope=this_and_following"
+    get page
+    follow_redirect!
+    assert_select ".web-sign-in form[action='/auth/password'] input[name=return_to][value=?]", page
+  end
 end

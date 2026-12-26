@@ -235,7 +235,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
           FilledButton(
             key: const ValueKey('promo-save'),
             onPressed: _sending ? null : () => _save(kind.value, weekly),
-            child: Text(form.saveLabel),
+            child: Text(_sending ? 'Saving…' : form.saveLabel),
           ),
         ],
       ),

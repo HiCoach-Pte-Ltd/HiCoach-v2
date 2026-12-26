@@ -22,6 +22,7 @@ import 'package:hi_coach/features/insights/students_away_screen.dart';
 import 'package:hi_coach/features/lesson/lesson_screen.dart';
 import 'package:hi_coach/features/links/group_class_screen.dart';
 import 'package:hi_coach/features/notices/notices.dart';
+import 'package:hi_coach/features/payments/id_check_screen.dart';
 import 'package:hi_coach/features/payments/wallet_screen.dart';
 import 'package:hi_coach/features/schedule/schedule_screen.dart';
 import 'package:hi_coach/features/settings/reviews_screen.dart';
@@ -113,6 +114,7 @@ final _screens = <String, (Type, String)?>{
   '/schedule': (ScheduleScreen, Routes.schedule),
   '/schedule?show=requests': (ScheduleScreen, Routes.scheduleRequests),
   '/settings/calendar': (CalendarScreen, Routes.settingsCalendar),
+  '/settings/id-check': (IdCheckScreen, Routes.settingsIdCheck),
   '/settings/reviews': (ReviewsScreen, Routes.settingsReviews),
   '/settings/whatsapp-number': (WhatsappNumberScreen, Routes.settingsNumber),
   '/students': (StudentsScreen, Routes.students),

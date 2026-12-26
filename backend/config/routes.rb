@@ -264,6 +264,10 @@ Rails.application.routes.draw do
         # The coach closes their own account (Identity::CloseAccount).
         resource :account_closure, only: %i[show create], format: false
         resource :bank_account, only: %i[show update], format: false
+        # The pictures of the coach's ID (Coach::IdPictures).
+        resource :id_check, only: %i[show update], format: false do
+          post :files, action: :start_file
+        end
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
         resource :calendar, only: %i[show update destroy], format: false do
           post :connect
@@ -448,6 +452,9 @@ Rails.application.routes.draw do
       resources :coaches, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
+        resource :id_check, only: %i[show create destroy] do
+          get "pictures/:picture_id", action: :picture, as: :picture
+        end
         resources :penalty_points, only: %i[create destroy]
         resource :closed_day, only: :create, controller: "coach_days"
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }

@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart'
         SnackBar,
         ValueKey;
 
+import '../../support/can_press.dart';
 import '../../support/fake_api.dart';
 import '../../support/older_read.dart';
 import '../../support/parse_example.dart';
@@ -186,6 +187,25 @@ void main() {
     });
   }
 
+  for (final connected in [true, false]) {
+    testPhone('its ${connected ? 'calendars' : 'button'} can be pressed once '
+        'until the answer comes', (t) async {
+      final app = _app(_calendar(connected: connected));
+      await _open(t, app);
+      final one = find.byKey(
+        ValueKey('calendar-${connected ? _main : 'connect'}'),
+      );
+      expect(canPress(t, one), isTrue);
+      final answer = slow(app);
+      await t.tap(one);
+      await t.pump();
+      expect(canPress(t, one), isFalse);
+      answer();
+      await t.pumpAndSettle();
+      expect(canPress(t, one), isTrue);
+    });
+  }
+
   testPhone('Settings has a Google Calendar row that opens the screen', (
     t,
   ) async {
@@ -343,7 +363,13 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text('Try again'), findsOneWidget);
+    final answer = slow(app);
     await t.tap(find.text('Try again'));
+    await t.pump();
+    // Said to be going on, and not to be pressed again meanwhile.
+    expect(find.text('Connecting Google Calendar…'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    answer();
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('calendar-result')), findsOneWidget);
 

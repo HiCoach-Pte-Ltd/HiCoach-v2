@@ -24,6 +24,8 @@ module Coach
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   #
+  # A coach's first payout waits until staff have checked their ID (Payouts::IdFirst). Until then no Sunday is named.
+  #
   # A coach needs a bank account to withdraw (spec, 9 Dec 2026). Where HiCoach has no Airwallex keys
   # nothing can be paid out, so no bank account is asked for and the tab says no money is sent.
   class Wallet
@@ -38,6 +40,7 @@ module Coach
     MOVED_CREDIT = "Credit from the old app adds nothing to your wallet.".freeze
     PAID_THERE = "A lesson paid for in the old app adds nothing to your wallet.".freeze
     MOVED_CREDIT_SAID_FOR = 30.days
+    ID_FIRST = "once HiCoach has checked your ID".freeze
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
     BANK_CHECK = "couldn't be paid: check your bank account".freeze
     BANK_FAILED = "#{BANK_CHECK.upcase_first}, and HiCoach will send it again".freeze
@@ -113,7 +116,8 @@ module Coach
         on_the_way: on_the_way,
         owed_line: owed_line(available),
         moved_credit_line: moved_credit_line,
-        notice: (NOTICE unless Payments.on?),
+        notice: Payments.on? ? id_notice : NOTICE,
+        id_check: (IdPictures.new(@coach, now: @now).row if id_first?),
         bank_account: bank_account,
         withdrawals: first[:withdrawals],
         withdrawals_next_page: first[:next_page],
@@ -138,10 +142,12 @@ module Coach
       when "failed"
         return BANK_FAILED unless new_account?(withdrawal)
         return "Couldn't be paid. It is on hold while HiCoach checks it" if withdrawal.held?
+        return "Couldn't be paid. HiCoach will send it again, to your new bank account, #{ID_FIRST}" if id_first?
 
         "Couldn't be paid. HiCoach will send it again, to your new bank account#{", on #{Copy.day(account.pays_from)}" if account.waits?(@now)}"
       else
         if withdrawal.held? then "On hold while HiCoach checks it"
+        elsif id_first? then "Waits until HiCoach has checked your ID"
         elsif to_be_paid?(withdrawal) then "To be paid on #{Copy.day(withdrawal.pay_on(account))}"
         else "Waiting for HiCoach's approval"
         end
@@ -231,8 +237,24 @@ module Coach
     def withdraw(available)
       on = self.class.paid_on(@coach, @now) - 1
       by = Time.zone.local(on.year, on.month, on.day, 23, 59)
-      { amount_cents: [ available, 0 ].max, withdraw_by: by.iso8601, paid_on: (on + 1).iso8601,
-        line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
+      paid = id_first? ? "on a Sunday, #{ID_FIRST}" : "on #{Copy.day(on + 1)}"
+      # paid_line: what the question before withdrawing says. An app from before it says the day in paid_on, and then the notice.
+      { amount_cents: [ available, 0 ].max, withdraw_by: by.iso8601, paid_on: (on + 1).iso8601, paid_line: "To be paid #{paid}.",
+        line: id_first? ? "You can withdraw now. It is paid #{paid}." : "Withdraw by #{Copy.day_time(by)} to be paid #{paid}." }
+    end
+
+    # Read once: every line about when something is paid asks for it.
+    def id_first?
+      return @id_first if defined?(@id_first)
+
+      @id_first = Payouts::IdFirst.waits?(@coach)
+    end
+
+    # On the Wallet tab, and in the question before withdrawing.
+    def id_notice
+      return unless id_first?
+
+      "Your first payout waits until HiCoach has checked your ID. Until then no payout goes out, on any Sunday."
     end
 
     # Where payouts go: nil where payments are off; else the coach's bank account ("Withdrawals
@@ -253,7 +275,7 @@ module Coach
     end
 
     def changed_line
-      "Your bank account was changed on #{Copy.day(account.changed_on)}. The first withdrawal there can be paid on #{Copy.day(account.pays_from)}. " \
+      "Your bank account was changed on #{Copy.day(account.changed_on)}. The first withdrawal there can be paid on #{Copy.day(account.pays_from)}#{", #{ID_FIRST}" if id_first?}. " \
         "Wasn't you? Write to #{Emails::HELP}."
     end
 
@@ -291,11 +313,24 @@ module Coach
       "#{Copy.money(failed.sum(&:amount_cents))} #{BANK_CHECK}." if failed.any?
     end
 
+    # For Home, which then names no Sunday: nil once the first payout doesn't wait for the ID, or with nothing to be paid.
+    public def id_line
+      return unless id_first? && (self.class.available_cents(@coach, @now).positive? || @coach.withdrawals.to_send.exists?)
+
+      # Home's line opens Wallet, where the row is.
+      pictures = IdPictures.new(@coach, now: @now)
+      return "Your first payout waits until HiCoach has checked your ID." if pictures.state == "waiting"
+      return "HiCoach needs new pictures of your ID. Your first payout waits until it has checked them." if pictures.asked_again
+
+      "Send a picture of your ID. Your first payout waits until HiCoach has checked it."
+    end
+
     # [order, its Sunday, words] for one that isn't paid yet.
     def stands(withdrawal)
       if withdrawal.status == "failed" && !new_account?(withdrawal) then [ 0, "", BANK_CHECK ]
       elsif withdrawal.status == "sending" then [ 1, "", "is on its way to your #{sent_to(withdrawal)}" ]
       elsif withdrawal.held? then [ 4, "", "is on hold while HiCoach checks it" ]
+      elsif id_first? then [ 3, "", "waits until HiCoach has checked your ID" ]
       elsif to_be_paid?(withdrawal)
         [ 2, withdrawal.pay_on(account).iso8601, "is to be paid on #{Copy.day(withdrawal.pay_on(account))}" ]
       elsif withdrawal.status == "requested" then [ 3, "", "is waiting for HiCoach's approval" ]

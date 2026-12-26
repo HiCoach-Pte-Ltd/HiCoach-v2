@@ -1795,6 +1795,11 @@ void main() {
       expect(find.text('Bring a hat'), findsOneWidget);
       expect(find.text('Bring water'), findsOneWidget);
       expect(find.byType(HcNoteNow), findsOneWidget);
+      // The lesson's page has the older note too, so it is read again.
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
 
       await tapText(t, 'Save');
       expect(
@@ -1894,6 +1899,8 @@ void main() {
         );
       }
       await typeIn(t, r'S$ an hour', '60');
+      await t.pump();
+      expect(find.textContaining('It can only go down.'), findsNothing);
       await t.pump(const Duration(milliseconds: 500));
       await t.pumpAndSettle();
       // What the coach receives of it, at this lesson's own fee.

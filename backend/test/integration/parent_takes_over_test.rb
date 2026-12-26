@@ -257,6 +257,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select "#parent-error", said
       assert_select "input[name=code][value=?]", code
+      assert_select "input[name=name][value=?]", sent.fetch(:name, "May Moh")
       assert lisa.reload.parent_needed
       assert_equal "Lisa Moh", lisa.name
     end
@@ -432,5 +433,25 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_equal [ "Said that Lisa Moh is 18 or over" ], StaffAction.pluck(:words)
     get "/admin/students/#{lisa.id}"
     assert_select "#parent", 0
+  end
+
+  test "asked on a page of hers, a new code, another email and a refusal all stay on that page" do
+    sign_in_on_the_web
+    page = "/account/holidays"
+    send_form = lambda do |button, **typed|
+      form = css_select("main form").find { _1.at_css("button").text.squish == button }
+      hidden = form.css("input[type=hidden]").reject { _1["name"] == "authenticity_token" }.to_h { [ _1["name"].to_sym, _1["value"] ] }
+      post form["action"], params: { **hidden, **typed }
+      assert_redirected_to page, button
+      follow_redirect!
+    end
+    get page
+    send_form.("Email me a code", email: MAY)
+    assert_enqueued_with(job: ParentEmailCodeJob) { send_form.("Send a new code") }
+    assert_select ".web-lines strong", MAY
+    send_form.("Continue", code: "1", name: "May Moh", adult: "1", password: "tennis-on-sunday")
+    assert_select "#parent-error", EmailCodes::WRONG
+    send_form.("Use another email")
+    assert_select "input[name=email]"
   end
 end

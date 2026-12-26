@@ -6,6 +6,7 @@ require_relative "../admin/admin_test_helper"
 # A bank dispute of Sarah's S$60 for Daniel's class on Wed 16 Dec 2026, and the payout with it in, as MoneyGoesBackStoryTest
 # tells them for a lesson. The wallet, Home, Earnings, the statement and staff's pages agree at every step (BooksAgree).
 class ClassMoneyGoesBackTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   include ActiveJob::TestHelper
   include AdminTestHelper
   include WordsMatchMoney

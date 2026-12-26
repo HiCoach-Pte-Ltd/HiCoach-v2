@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart' show readAfterLostAnswer;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -178,6 +179,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       }
       _failed(messenger, container, e.message);
     } on FormatException {
+      readAfterLostAnswer(container);
       _failed(messenger, container, unreadableAnswer);
     }
   }
@@ -338,7 +340,11 @@ class _WhatHappens extends StatelessWidget {
       body = Center(
         child: SizedBox.square(
           dimension: 20,
-          child: CircularProgressIndicator(strokeWidth: 2, color: c.emerald700),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: c.emerald700,
+            semanticsLabel: 'Loading',
+          ),
         ),
       );
     } else if (lines == null) {

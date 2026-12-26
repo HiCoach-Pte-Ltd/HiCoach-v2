@@ -416,6 +416,7 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | Money available, and no withdrawal | "Your money is in your wallet. Please open Wallet and tap Withdraw by Saturday 11:59 pm, and it is paid on Sunday." |
 | Only "Pending" | "This money becomes available 48 hours after each lesson ends." |
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
+| "Waits until HiCoach has checked your ID" | "Before your first payout we check your ID. Please send a picture of it in the app, under Settings, Send a picture of your ID. Please don't send it here." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
 | "On its way to your [bank] account ending [digits]" | "This one was sent before you changed your bank account, so it goes to the old one. The next one goes to the new account." |
 | "Couldn't be paid. It isn't sent again: the S$76.12 covers [what it says there]" | "This withdrawal couldn't be paid, and it isn't sent again, because the money covers [what it says there]. Please check that your bank account in Settings is right before your next one." |

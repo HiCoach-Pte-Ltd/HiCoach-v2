@@ -1,6 +1,7 @@
 <%# Forgotten password, step 2 (Web::PasswordResetsController): the emailed code and the new password. The band's
-    way back is "Use another email"; a refusal (a wrong or run-out code, a short password, too many tries) is said
-    first, then where the code went, the form in a Paper box and "Send a new code" as the quiet way on. %>
+    way back is "Use another email"; a refusal (a wrong or run-out code, too many tries) is said
+    first, then where the code went, the form in a Paper box and "Send a new code" as the quiet way on. A password too
+    short or too long is said beside its box, with the code kept. %>
 <% content_for :title, "Set a new password · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 <% reset = Identity::PasswordReset %>
@@ -26,15 +27,20 @@
     <label class="web-field">
       <span class="web-label">Code from the email</span>
       <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
-             aria-describedby="code-rule">
+             value="<%= flash[:reset_code] %>" aria-describedby="code-rule">
       <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits. The email can take a few minutes. Look in your spam folder too.</span>
     </label>
-    <label class="web-field">
-      <span class="web-label">New password</span>
-      <input type="password" name="password" required autocomplete="new-password"
-             minlength="<%= reset::PASSWORD_MIN %>" maxlength="<%= reset::PASSWORD_MAX_BYTES %>" aria-describedby="password-rule">
+    <div class="web-field">
+      <label class="web-label" for="password">New password</label>
+      <% error = flash[:reset_password_error] %>
+      <input type="password" name="password" id="password" required autocomplete="new-password"
+             minlength="<%= reset::PASSWORD_MIN %>" maxlength="<%= reset::PASSWORD_MAX_BYTES %>"
+             aria-describedby="password-rule<%= " password-error" if error %>"<%= ' aria-invalid="true"'.html_safe if error %>>
+      <% if error %>
+        <p class="web-field-error" id="password-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+      <% end %>
       <span class="web-hint" id="password-rule"><%= reset::PASSWORD_MIN %> characters or more.</span>
-    </label>
+    </div>
     <button type="submit" class="web-button">Set password and sign in</button>
   <% end %>
   <%= form_with url: forgot_password_page_path, method: :post, class: "web-keep-form" do %>

@@ -75,6 +75,19 @@ class WebFavouritePagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ada Low" ], favourites_names
   end
 
+  test "Your favourites says how far each is from the area picked, keeps the filters, and is on the first page only" do
+    Favourites::Add.call(user: lisa, coach: make_coach("Ada Low", rates: { "Padel" => 5000 }, place: :kallang))
+    21.times { make_coach("Coach #{format('%02d', _1)}") }
+    sign_in_as(lisa)
+
+    get "/explore?sport=tennis&area=geylang"
+    assert_equal [ "Ada Low" ], favourites_names, "whatever the sport picked"
+    assert_select ".web-explore-favourites .web-explore-distance", "About 2 km from Geylang"
+    assert_select ".web-explore-favourites form.web-heart-form input[name=return_to][value=?]", "/explore?sport=tennis&area=geylang"
+    get "/explore?sport=tennis&area=geylang&page=2"
+    assert_empty favourites_names
+  end
+
   test "a favourite hidden for penalty points stays in Your favourites, and its booking page can still be booked" do
     ada = make_coach("Ada Low")
     Favourites::Add.call(user: lisa, coach: ada)

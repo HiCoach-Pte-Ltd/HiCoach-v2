@@ -48,6 +48,7 @@ class CoachProfile < ApplicationRecord
   has_many :bank_accounts, class_name: "CoachBankAccount", dependent: :destroy
   has_many :penalty_points, dependent: :destroy
   has_many :verifications, class_name: "CoachVerification", dependent: :destroy
+  has_many :id_pictures, dependent: :destroy
   has_many :old_slugs, class_name: "CoachProfileOldSlug", dependent: :destroy
   has_many :lesson_links, dependent: :destroy
   has_many :group_classes, dependent: :destroy
@@ -116,6 +117,11 @@ class CoachProfile < ApplicationRecord
   # Coach::Badge says it to students.
   def verified? = verified_at.present?
   def id_checked? = id_checked_at.present?
+
+  # Whether both were checked. Not for a coach with the old app's mark whose ID alone was ticked since (Payouts::IdFirst).
+  def both_checked?
+    verified? && id_checked? && verifications.reject { _1.action == "id_refused" }.max_by(&:created_at)&.action != "id_checked"
+  end
 
   # The penalty points that count now (PenaltyPoint.count_now).
   def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)

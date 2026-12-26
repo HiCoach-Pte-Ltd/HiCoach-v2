@@ -193,4 +193,27 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     post page, params: { stopped_at: "2026-12-16T08:30:00+08:00" }
     assert_equal "Daniel has your weather report. Daniel's answer shows here. To be told at once, get the HiCoach app.", flash[:notice]
   end
+
+  test "on hicoach.app a time not offered goes back to the times with the reason, and a report after the class to the class" do
+    sign_in_on_the_web(:lisa)
+    post page, params: { stopped_at: "2026-12-16T08:31:00+08:00" }
+    follow_redirect!
+    assert_select ".web-error", "Weather can't be reported at that time. Pick one of the times shown."
+    assert_select "input[name=stopped_at]"
+    travel_to t("2026-12-16 12:00")
+    post page, params: { stopped_at: "2026-12-16T08:30:00+08:00" }
+    follow_redirect!
+    assert_select ".web-error", Copy.refusal("student_class_not_reportable")
+    assert_nil place.student_weather_report
+  end
+
+  test "a place of a paid month says that the month isn't refunded for weather" do
+    says = "A paid month isn't refunded for weather."
+    sign_in_on_the_web(:lisa)
+    get page
+    assert_not_includes css_select(".web-lines").text, says
+    place.update_columns(monthly: true)
+    get page
+    assert_includes css_select(".web-lines").text, says
+  end
 end

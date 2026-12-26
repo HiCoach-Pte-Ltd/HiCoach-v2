@@ -4,6 +4,7 @@ require_relative "admin_test_helper"
 # The Sunday payouts in the admin panel (spec, "Payouts and earnings", 9 Dec 2026). Daniel has
 # S$1,399.56 to withdraw on Sat 12 Dec and a DBS account ending 4321; Sunday is 13 Dec.
 class AdminPayoutsTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   include AdminTestHelper
   include ActiveJob::TestHelper
 
@@ -586,6 +587,33 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
   def ben = coach_profiles(:new_coach)
   def close_ben = Identity::CloseAccount.new(ben.user, now: Time.current).close!("CLOSE")
+
+  test "a first payout whose coach's ID nobody has checked waits with a link to their page, and isn't in the count, the total or the button" do
+    with_payments do |fake|
+      mei.update!(id_checked_at: nil)
+      asked
+      waiting = mei_asks
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        body = page
+        [ "Payouts (1)", "<strong>S$1,399.56</strong> for 1 payout", "Approve and send S$1,399.56 in 1 payout" ].each { assert_includes body, _1 }
+        assert_select "tr", text: /Mei Tan.*Waits: ID not checked yet/m do
+          assert_select "a[href='#{admin_coach_path(mei)}#badge']", "the coach's page"
+        end
+        assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent: S$1,399.56 in all."
+        perform_enqueued_jobs(only: SendPayoutJob)
+        assert_equal [ 139_956 ], fake.payouts.values.map { _1[:amount_cents] }
+        assert_equal "requested", waiting.reload.status
+
+        get admin_coach_path(mei)
+        assert_select "#first-payout", /The first payout waits until the ID is checked/
+        post admin_coach_verification_path(mei), params: { id: "1", note: "Saw passport" }
+        get admin_coach_path(mei)
+        assert_select "#first-payout", count: 0
+        assert_includes page, "Approve and send S$50 in 1 payout"
+      end
+    end
+  end
 
   test "while no closed coach needs anything, the page says nothing about closed accounts" do
     sign_in_staff

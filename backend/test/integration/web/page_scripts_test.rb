@@ -235,6 +235,20 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "a card found as its form is opened, with something owed: the page still knows the way back to the package" do
+    signed_in(lisa)
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments do |fake|
+      back = package_page
+      open_page("/account/card?#{{ return_to: back }.to_query}")
+      fake.complete_setup(Payments::StartCard.new(lisa).call.with_indifferent_access.fetch(:intent_id))
+      next_page { find("#card-start").click }
+      assert_button "Pay S$80 now"
+      assert_selector "a.web-head-back[href='#{back}']"
+    end
+  end
+
   test "a new card: what the bank refuses is said and the same form takes another, and a card saved is asked for once" do
     signed_in(lisa)
     with_payments do |fake|
@@ -253,6 +267,101 @@ class WebPageScriptsTest < BrowserTest
       assert_text "5454"
       assert_equal [ 1, 1 ], [ times_sent("POST /account/card/setup"), times_sent("POST /account/card") ]
       assert_equal [ "5454" ], lisa.payment_cards.active.pluck(:last4)
+    end
+  end
+
+  test "a card added on the way to a package: the form opens by itself, and once the card is saved the package's page is there" do
+    signed_in(lisa)
+    with_payments do |fake|
+      page = package_page
+      open_page("/account/card?#{{ return_to: page }.to_query}")
+      assert_selector "#bank-form"
+      fake.complete_setup(bank_form)
+      next_page { bank_says("success") }
+      assert_current_path page
+      assert_text Student::CardPage::SAVED
+      assert_selector "#buy-pay", text: "Pay S$955"
+    end
+  end
+
+  test "more came to be owed while the card was typed: the card is saved, nothing is taken, and the page says the new amount first" do
+    signed_in(lisa)
+    owe = lambda do |day|
+      lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("#{day} 10:00"), ends_at: t("#{day} 11:00"))
+      UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    end
+    with_payments do |fake|
+      owe.("2026-12-10")
+      open_page("/account/card?#{{ return_to: package_page }.to_query}")
+      find("#card-start").click
+      fake.complete_setup(bank_form)
+      owe.("2026-12-11")
+      next_page { bank_says("success") }
+      assert_text Copy.refusal("amount_changed")
+      assert_button "Pay S$160 now"
+      assert_empty fake.captured
+    end
+  end
+
+  test "Renew automatically switched off stays off, paid by PayNow or approved with the bank" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      off = -> { find("[name=auto_renew][type=checkbox]", visible: :all).then { execute_script("arguments[0].click()", _1) if _1.checked? } }
+      open_page(page)
+      off.call
+      find("#paynow-start").click
+      bank_form
+      assert_equal false, PackagePurchase.find_by!(payer: lisa).auto_renew
+
+      open_page(page)
+      off.call
+      fake.needs_action = true
+      next_page { find("#buy-pay").click }
+      find("#pay-start").click
+      fake.approve(bank_form)
+      next_page { bank_says("success") }
+      assert_text "Your package is bought"
+      assert_equal false, PackagePurchase.find_by!(payer: lisa, status: "paid").auto_renew
+    end
+  end
+
+  test "a PayNow code that ran out: the page says so, and its button makes a new one, which can be paid" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      open_page(package_page)
+      find("#paynow-start").click
+      old = bank_form
+      bank_says("error", { error: { message: "This code has expired." } })
+      assert_selector "#paynow-error", text: "This code has expired."
+      assert_selector "#paynow-start", text: "Get a new code"
+      find("#paynow-start").click
+      assert_no_selector "#bank-form", text: old
+      pay_paynow(fake, bank_form)
+      next_page { bank_says("success") }
+      assert_text "Your package is bought"
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "while the card is paying, PayNow's button opens no code beside it" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      open_page(page)
+      between.hold = "POST #{page}/buy"
+      # The page presses, as Chrome answers no test while the next one is on its way.
+      next_page do
+        execute_script(<<~JS)
+          setTimeout(function () { document.getElementById("buy-pay").click(); }, 50);
+          setTimeout(function () { document.getElementById("paynow-start").click(); fetch("/stand-in/pressed-paynow"); }, 700);
+        JS
+        wait_until("both presses") { times_sent("GET /stand-in/pressed-paynow") == 1 }
+        between.let_go
+      end
+      assert_text "Your package is bought"
+      assert_equal 0, times_sent("POST #{page}/paynow")
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
     end
   end
 
@@ -742,5 +851,151 @@ class WebPageScriptsTest < BrowserTest
     find("#book-class-size", visible: :all).select("A group class of up to 2")
     assert_text "If weather stops a class once it has started, the whole class counts as played, so the price stays the same."
     assert_no_text "If weather stops a lesson"
+  end
+
+  # A bucket on this computer (InBetween), so that the page itself sends its files there.
+  class NearBucket < MediaStore::Fake
+    def upload(key, **) = super.merge(url: "/stand-in/bucket/#{key}")
+  end
+
+  teardown { MediaStore.current = MediaStore::Fake.new }
+
+  # Lisa's page to say what happened in Chloe's lesson, which has just ended.
+  def disagree_page
+    MediaStore.current = NearBucket.new
+    travel_to t("2026-12-12 12:30")
+    signed_in(lisa)
+    "/home/lessons/#{lessons(:chloe_today).id}/disagree".tap { open_page(_1) }
+  end
+
+  def pick_files(*names, type: "application/pdf")
+    execute_script(<<~JS, names, type)
+      var picked = new DataTransfer(), input = document.getElementById("files-input"), type = arguments[1];
+      arguments[0].forEach(function (name) { picked.items.add(new File(["%PDF-1.4"], name, { type: type })); });
+      input.files = picked.files;
+      input.dispatchEvent(new Event("change"));
+    JS
+  end
+
+  def files_listed = all("#files-list li > span").map(&:text)
+
+  test "files picked go up while Send waits, one can be taken out again, and only the ones left are sent" do
+    path = disagree_page
+    find("textarea[name=text]").set("Daniel left at 11:30.")
+    between.hold = "POST #{path}/files"
+    pick_files("court.pdf", "chat.pdf")
+    assert_selector "button[type=submit][disabled]", text: "Uploading your files"
+    assert_no_selector "#files-add"
+    between.let_go
+    assert_selector "button[type=submit]:not([disabled])", text: "Send"
+    assert_equal %w[court.pdf chat.pdf], files_listed
+    find("button[aria-label='Remove court.pdf']").click
+    assert_equal %w[chat.pdf], files_listed
+    next_page { find("form.web-sheet button[type=submit]").click }
+    sent = lessons(:chloe_today).disagreement
+    assert_equal [ "Daniel left at 11:30.", [ "chat.pdf" ] ], [ sent.reason, sent.files.map(&:name) ]
+  end
+
+  test "more files than fit, one of another kind and one that doesn't arrive are said, and none of them is listed" do
+    path = disagree_page
+    pick_files("notes.txt", type: "text/plain")
+    assert_selector "#files-error", text: "Pick a JPG or PNG photo, or a PDF."
+    assert_empty files_listed
+    between.lose = "POST #{path}/files"
+    pick_files("lost.pdf")
+    assert_selector "#files-error", text: "lost.pdf didn't upload. Try again."
+    assert_selector "button[type=submit]:not([disabled])", text: "Send"
+    assert_empty files_listed
+
+    pick_files(*(1..6).map { "#{_1}.pdf" })
+    assert_selector "#files-error", text: "You can add up to 5 files."
+    assert_selector "#files-list button", count: 5
+    assert_equal (1..5).map { "#{_1}.pdf" }, files_listed
+    # Full: the button to add more is away until one is taken out.
+    assert_no_selector "#files-add"
+    find("button[aria-label='Remove 3.pdf']").click
+    assert_selector "#files-add"
+    assert_no_selector "#files-error"
+  end
+
+  test "adding files to words already sent: Send with none picked sends nothing, and says what to pick" do
+    path = disagree_page
+    travel_to(t("2026-12-12 12:30"))
+    Disagreements::Write.new(lessons(:chloe_today), user: lisa, side: "student", text: "Daniel left at 11:30.", now: Time.current).call
+    open_page("#{path}/files")
+    find("form.web-sheet button[type=submit]").click
+    assert_selector "#files-error", text: "Pick a photo or PDF first."
+    pick_files("court.pdf")
+    assert_selector "#files-list button", count: 1
+    next_page { find("form.web-sheet button[type=submit]").click }
+    assert_equal [ "court.pdf" ], lessons(:chloe_today).disagreement.files.map(&:name)
+  end
+
+  test "words written about a lesson are still there after a reload" do
+    disagree_page
+    find("textarea[name=text]").set("Daniel left at 11:30.")
+    next_page { page.driver.browser.navigate.refresh }
+    assert_equal "Daniel left at 11:30.", find("textarea[name=text]").value
+  end
+
+  test "a message that comes while the chat is open is shown and said, and what is being typed stays" do
+    chat = Chat::StudentChat.send!(daniel, lisa, "Is the court wet?", now: 1.minute.ago).conversation
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    find("#chat-text").set("I can come at")
+    Chat::Post.new(chat, sender: users(:daniel), as: "coach", text: "It's dry now.").call
+    # What the page does when it is looked at again.
+    execute_script("document.dispatchEvent(new Event('visibilitychange'))")
+    assert_selector ".web-msg-text", text: "It's dry now."
+    said = -> { evaluate_script("document.getElementById('chat-arrived').textContent") }
+    wait_until("the message said") { said.call.include?("It's dry now.") }
+    assert_not_includes said.call, "Is the court wet?"
+    assert_equal "I can come at", find("#chat-text").value
+
+    # Blocked from the other side: the box to write in goes.
+    Chat::Blocks.block(chat, "coach")
+    next_page { execute_script("document.dispatchEvent(new Event('visibilitychange'))") }
+    assert_no_selector "#chat-text"
+  end
+
+  test "another site's link in a chat opens only after a yes, which shows the address in full" do
+    chat = Chat::StudentChat.send!(daniel, lisa, "Hello").conversation
+    Chat::Post.new(chat, sender: users(:daniel), as: "coach", text: "Look at https://courts.example.sg/map?id=7").call
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    execute_script(<<~JS)
+      window.asked = []; window.opened = [];
+      window.confirm = function (words) { asked.push(words); return asked.length > 1; };
+      document.addEventListener("click", function (e) { if (!e.defaultPrevented && e.target.closest("a[data-asks]")) opened.push(1); e.preventDefault(); });
+    JS
+    2.times { find("a[data-asks]").click }
+    assert_equal [ "Open this link?\n\nhttps://courts.example.sg/map?id=7" ] * 2, evaluate_script("asked")
+    assert_equal 1, evaluate_script("opened.length")
+  end
+
+  test "a wrong password in the pop-up opens it again by itself, with the reason and the email typed" do
+    open_page(BOOKING)
+    first("a[href='#sign-in']").click
+    within("#sign-in") do
+      find("summary").click if has_no_selector?("[name=email]", wait: 0)
+      fill_in "email", with: lisa.email
+      fill_in "password", with: "not-her-password"
+    end
+    next_page { find("#sign-in input[name=password]").send_keys(:enter) }
+    assert_selector "#sign-in [role=alert]", text: "Email or password is not right."
+    assert_equal lisa.email, find("#sign-in input[name=email]").value
+  end
+
+  test "a review only looked at shows what it says now after a reload, and one being written keeps its words" do
+    lessons(:chloe_today).update!(starts_at: t("2026-12-12 06:00"), ends_at: t("2026-12-12 07:00"))
+    review = Review.create!(author: lisa, coach_profile: daniel, stars: 5, words: "Patient with Chloe.")
+    signed_in(lisa)
+    open_page("/home/reviews/daniel-reyes")
+    review.update!(words: "Patient, and on time.")
+    next_page { page.driver.browser.navigate.refresh }
+    assert_equal "Patient, and on time.", find("textarea[name=words]").value
+    find("textarea[name=words]").set("Patient, on time and clear.")
+    next_page { page.driver.browser.navigate.refresh }
+    assert_equal "Patient, on time and clear.", find("textarea[name=words]").value
   end
 end

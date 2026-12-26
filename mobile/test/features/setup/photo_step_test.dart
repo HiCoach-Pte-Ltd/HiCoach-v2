@@ -9,7 +9,13 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart'
-    show FocusManager, InteractiveViewer, Rect, Size, SnackBar;
+    show
+        CircularProgressIndicator,
+        FocusManager,
+        InteractiveViewer,
+        Rect,
+        Size,
+        SnackBar;
 
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
@@ -35,6 +41,9 @@ class FakeMediaPicker implements MediaPicker {
   Future<PickedPhoto?> pickEvidencePhoto() async => null;
 
   @override
+  Future<PickedPhoto?> takePhoto() async => null;
+
+  @override
   Future<PickedPdf?> pickPdf() async => null;
 
   @override
@@ -50,6 +59,17 @@ class BrokenPicker extends FakeMediaPicker {
   @override
   Future<PickedVideo?> pickVideo() async =>
       throw PlatformException(code: 'invalid_image');
+}
+
+/// Fails until [opens], and is then left without picking anything.
+class SecondTimePicker extends BrokenPicker {
+  bool opens = false;
+
+  @override
+  Future<PickedPhoto?> pickPhoto() async => opens ? null : super.pickPhoto();
+
+  @override
+  Future<PickedVideo?> pickVideo() async => opens ? null : super.pickVideo();
 }
 
 /// A 300 by 200 PNG, as the picker would answer.
@@ -241,6 +261,43 @@ void main() {
       find.text("Couldn't open that video. Try again, or pick another one."),
       findsOneWidget,
     );
+  });
+
+  for (final what in ['photo', 'video']) {
+    testPhone("what was said about a $what goes when another is picked", (
+      t,
+    ) async {
+      final picker = SecondTimePicker();
+      await MediaApp(picker: picker).open(t);
+      final said = find.text(
+        "Couldn't open that $what. Try again, or pick another one.",
+      );
+      await t.tap(find.text('Add a $what'));
+      await t.pumpAndSettle();
+      expect(said, findsOneWidget);
+      picker.opens = true;
+      await t.tap(find.text('Add a $what'));
+      await t.pumpAndSettle();
+      expect(said, findsNothing);
+    });
+  }
+
+  testPhone('while the photo is read, its page says so', (t) async {
+    final m = MediaApp(picker: FakeMediaPicker(photo: landscapePhoto()));
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    // Up to the crop's first frame; the photo is read right after it, while the
+    // page is still coming in, so what is said is read off the circle.
+    final circle = find.byType(CircularProgressIndicator);
+    for (var i = 0; i < 10 && circle.evaluate().isEmpty; i++) {
+      await t.pump();
+    }
+    expect(
+      t.widget<CircularProgressIndicator>(circle).semanticsLabel,
+      'Loading',
+    );
+    await t.pumpAndSettle();
+    expect(circle, findsNothing);
   });
 
   testPhone('Back on the crop sends nothing', (t) async {

@@ -251,6 +251,25 @@ void main() {
     expect(find.text('Latest earnings'), findsOneWidget);
   });
 
+  testPhone('a first payout that waits for the ID names no Sunday before '
+      'withdrawing', (t) async {
+    final json = _example('coach_wallet');
+    const waits = 'To be paid on a Sunday, once HiCoach has checked your ID.';
+    (json['withdraw'] as Map)['paid_line'] = waits;
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    final question = find.byType(AlertDialog);
+    Finder says(String words) =>
+        find.descendant(of: question, matching: find.textContaining(words));
+    expect(says("$waits A withdrawal can't be taken back."), findsOneWidget);
+    expect(says('Sun 13 Dec'), findsNothing);
+  });
+
   testPhone('withdrawing asks first, then shows the money on its way', (
     t,
   ) async {
@@ -345,6 +364,11 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsNothing);
+    // It shows only a turning circle, and is still said.
+    expect(
+      t.getSemantics(button),
+      isSemantics(label: 'Withdrawing', isButton: true),
+    );
     await t.tap(button);
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));

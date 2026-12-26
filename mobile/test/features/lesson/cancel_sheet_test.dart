@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/find_words.dart';
+import '../../support/slow_answer.dart';
 import 'lesson_support.dart';
 
 const priyaId = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
@@ -166,6 +167,23 @@ void main() {
         .single
         .queryParameters;
     expect(q, {'reason': 'other', 'scope': 'this_lesson'});
+  });
+
+  testPhone('while it loads what happens, the sheet says so', (t) async {
+    final app = await pumpLesson(
+      t,
+      change: priya,
+      previewReply: previewByReason,
+    );
+    final answer = slow(app);
+    await t.tap(find.text('Cancel'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('What happens'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    answer();
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Loading'), findsNothing);
   });
 
   testPhone("changing the reason fetches that reason's lines", (t) async {

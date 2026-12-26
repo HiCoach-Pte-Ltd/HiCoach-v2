@@ -138,6 +138,8 @@ use_live() {
   # The copies of v1's photos and videos (docs/deploy/joshua-steps.md, R), and where v2 keeps its own.
   FILES_BUCKET=hicoach-live-v1-files
   MEDIA_BUCKET=hicoach-live-media
+  # The pictures of coaches' IDs (deploy/live/setup.sh), which emptying deletes too.
+  ID_BUCKET=hicoach-live-ids
   # What each coach earned in the old app, a PDF each (docs/deploy/cutover.md, "Each coach's statement").
   STATEMENTS_BUCKET=hicoach-live-v1-statements
   STATEMENTS_JOB=hicoach-live-statements
@@ -733,6 +735,12 @@ run_live_import() {
   fi
   settings="DATABASE_HOST=/cloudsql/$CLOUD_SQL|MONEY_ROWS=$money|PEOPLE=$people|SETTLED=$settled"
   [ "$write" = 1 ] && settings="$settings|WRITE=1"
+  if [ "$what" = empty ] && have gcloud storage buckets describe "gs://$ID_BUCKET"; then
+    # This role can delete a file and can't open one: the job never needs to see an ID.
+    gcloud storage buckets add-iam-policy-binding "gs://$ID_BUCKET" \
+      --member="serviceAccount:$IMPORT_SA" --role=roles/storage.legacyBucketWriter > /dev/null
+    settings="$settings|ID_BUCKET=$ID_BUCKET|MEDIA_SIGNER=$RUN_SA"
+  fi
   secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=live-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=live-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=live-ar-key-derivation-salt:latest"
   secrets="$secrets,V1_DATABASE_URL=$V1_URL:latest"
   if [[ $what == cards-* ]]; then

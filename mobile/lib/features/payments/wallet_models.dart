@@ -1,3 +1,4 @@
+import '../../core/models/id_check_row.dart';
 import '../../core/models/json_fields.dart';
 
 /// The coach's wallet (`GET /api/v1/coach/wallet`; docs/requirements.md,
@@ -16,6 +17,7 @@ class Wallet {
     this.movedCreditLine,
     required this.notice,
     required this.bankAccount,
+    this.idCheck,
     required this.withdrawals,
     this.withdrawalsNextPage,
     required this.earnings,
@@ -59,6 +61,9 @@ class Wallet {
   /// account to add, and [notice] says no money is sent).
   final WalletBankAccount? bankAccount;
 
+  /// The row that opens "Your ID", while a first payout waits for it.
+  final IdCheckRow? idCheck;
+
   /// Newest first.
   final List<WalletWithdrawal> withdrawals;
 
@@ -86,6 +91,7 @@ class Wallet {
       movedCreditLine: movedCreditLine,
       notice: notice,
       bankAccount: bankAccount,
+      idCheck: idCheck,
       withdrawals: [
         ...withdrawals,
         ...older.withdrawals.where((w) => !shown.contains(w.id)),
@@ -119,6 +125,7 @@ class Wallet {
           ? jsonOptString(json, 'moved_credit_line')
           : null,
       notice: jsonOptString(json, 'notice'),
+      idCheck: IdCheckRow.maybe(json),
       bankAccount: bankAccount == null
           ? null
           : WalletBankAccount.fromJson(bankAccount),
@@ -188,6 +195,7 @@ class WithdrawOffer {
     required this.amountCents,
     required this.paidOn,
     required this.line,
+    this.paidLine,
   });
 
   /// 0 when there is nothing to take.
@@ -199,12 +207,20 @@ class WithdrawOffer {
   /// "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec."
   final String line;
 
+  /// "To be paid on Sun 13 Dec.", or when a first payout waits for the coach's
+  /// ID "To be paid on a Sunday, once HiCoach has checked your ID."; null from
+  /// a server from before it.
+  final String? paidLine;
+
   factory WithdrawOffer.fromJson(Map<String, dynamic> json) {
     jsonInstant(json, 'withdraw_by');
     return WithdrawOffer(
       amountCents: jsonInt(json, 'amount_cents'),
       paidOn: jsonDate(json, 'paid_on'),
       line: jsonString(json, 'line'),
+      paidLine: json.containsKey('paid_line')
+          ? jsonOptString(json, 'paid_line')
+          : null,
     );
   }
 }

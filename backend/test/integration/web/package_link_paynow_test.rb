@@ -52,6 +52,11 @@ class WebPackageLinkPaynowTest < ActionDispatch::IntegrationTest
       get path
       assert_equal [ "Pay S$955 with PayNow", "Add a card to buy" ], buttons
       assert_select "p", "Paid by PayNow, this package won't renew by itself: that needs a saved card."
+      by_card = "A promo code works when you pay by card."
+      assert_not_includes response.body, by_card
+      PromoCode.create!(code: "SUMMER", coach_profile: coach, packages: true, weekly_weeks: 1, amount_off_cents: 4000)
+      get path
+      assert_includes response.body, by_card
 
       post "#{path}/paynow", params: { auto_renew: "1", shown_cents: "95500" }, as: :json
       assert_response :ok

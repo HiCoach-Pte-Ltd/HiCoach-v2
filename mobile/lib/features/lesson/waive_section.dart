@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart' show readAfterLostAnswer;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -91,6 +92,7 @@ class _WaiveSectionState extends State<WaiveSection> {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
     } on FormatException {
+      readAfterLostAnswer(container);
       _failed(messenger, container, unreadableAnswer);
     }
   }

@@ -4,6 +4,7 @@ require "test_helper"
 # for his S$1,399.56 on Sat 12 Dec 2026; staff approve the list on Sun 13 Dec, 10 am. More of sending is in
 # sending_test.rb.
 class PayoutsNotTwiceTest < ActiveSupport::TestCase
+  include IdsChecked
   include ActiveJob::TestHelper
 
   def saturday = t("2026-12-12 08:45")

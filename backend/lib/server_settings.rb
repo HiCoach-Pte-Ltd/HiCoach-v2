@@ -10,7 +10,7 @@ module ServerSettings
   # On the live server as well. What can wait (Google Calendar, Apple's key, blocked words, Sentry) isn't here.
   LIVE = %w[ADMIN_HOST LOAD_BALANCER_IPS CORS_ORIGINS GOOGLE_CLIENT_IDS GOOGLE_WEB_CLIENT_ID APPLE_CLIENT_IDS APPLE_WEB_CLIENT_ID
             GOOGLE_MAPS_API_KEY AIRWALLEX_CLIENT_ID AIRWALLEX_API_KEY AIRWALLEX_WEBHOOK_SECRET
-            SMTP_ADDRESS SMTP_USERNAME SMTP_PASSWORD MEDIA_BUCKET MEDIA_SIGNER FCM_PROJECT].freeze
+            SMTP_ADDRESS SMTP_USERNAME SMTP_PASSWORD MEDIA_BUCKET MEDIA_SIGNER ID_BUCKET FCM_PROJECT].freeze
   # What makes a server the test site or the rehearsal, and not the live one.
   NOT_LIVE = %w[HICOACH_STAGING HICOACH_REHEARSAL_DATABASE].freeze
 
@@ -31,6 +31,7 @@ module ServerSettings
     [
       ("AIRWALLEX_LIVE isn't 1, so no real card could be charged." if env["AIRWALLEX_LIVE"] != "1"),
       ("SOLID_QUEUE_IN_PUMA is set, so the jobs would run even when they are switched off." if env["SOLID_QUEUE_IN_PUMA"].present?),
+      ("ID_BUCKET is the same as MEDIA_BUCKET, which keeps deleted files for some days." if env["ID_BUCKET"].present? && env["ID_BUCKET"].strip == env["MEDIA_BUCKET"].to_s.strip),
       ("WEB_BASE_URL must start with https://." if env["WEB_BASE_URL"].present? && !env["WEB_BASE_URL"].strip.start_with?("https://")),
       ("ADMIN_HOST must be an address alone, such as admin.hicoach.app." if env["ADMIN_HOST"].to_s.match?(%r{[/:\s]})),
       not_among(env, "GOOGLE_WEB_CLIENT_ID", "GOOGLE_CLIENT_IDS"),

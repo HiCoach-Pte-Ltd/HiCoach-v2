@@ -611,15 +611,24 @@ void main() {
 
   testPhone('a failure that may pass offers Try again', (t) async {
     var fail = true;
+    var asked = 0;
     await openPicker(
       t,
-      optionsReply: (_) => fail
-          ? errorReply(503, 'server_error')
-          : jsonReply(200, example('coach_reschedule_options')),
+      optionsReply: (_) {
+        asked++;
+        return fail
+            ? errorReply(503, 'server_error')
+            : jsonReply(200, example('coach_reschedule_options'));
+      },
     );
     expect(find.text('Back to the lesson'), findsNothing);
     fail = false;
+    // At once: times left failed are asked for again by themselves later.
+    asked = 0;
     await t.tap(find.text('Try again'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1));
+    expect(asked, 1);
     await t.pumpAndSettle();
     expect(find.text('Try again'), findsNothing);
     expect(find.text('9:00 am'), findsWidgets);

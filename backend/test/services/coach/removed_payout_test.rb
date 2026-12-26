@@ -5,6 +5,7 @@ require "test_helper"
 # Sat 26 Dec, and Sunday is the 27th.
 module Coach
   class RemovedPayoutTest < ActiveJob::TestCase
+    include IdsChecked
     def daniel = coach_profiles(:daniel)
     def nina = users(:nina)
     # Daniel has one more, paid on 6 Dec.

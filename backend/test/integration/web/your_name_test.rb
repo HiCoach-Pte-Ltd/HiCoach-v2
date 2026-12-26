@@ -92,4 +92,21 @@ class WebYourNameTest < ActionDispatch::IntegrationTest
     get "/account/name"
     assert_redirected_to "/account"
   end
+
+  test "asked on a page, the name and then the number go on to that page" do
+    get "/account/children"
+    # The page's own form, as a browser sends it.
+    answer = lambda do |field, typed|
+      form = css_select("main form.web-box").sole
+      kept = form.css("input[name=return_to]").to_h { [ _1["name"], _1["value"] ] }
+      post form["action"], params: { field => typed, **kept }
+      follow_redirect!
+    end
+    assert_select "h1", "Your name"
+    answer.("name", "Lisa Moh")
+    assert_select "h1", "Your WhatsApp number"
+    answer.("whatsapp_number", "9123 4567")
+    assert_equal "/account/children", request.path
+    assert_select "h1", "Your children"
+  end
 end

@@ -49,6 +49,7 @@ final coachScreens = <(String, String)>[
   ('Class rates', Routes.classRates(_sport)),
   ('WhatsApp number', Routes.settingsNumber),
   ('Bank account', Routes.settingsBankAccount),
+  ('Your ID', Routes.settingsIdCheck),
   ('Calendar', Routes.settingsCalendar),
   ('Notifications settings', Routes.settingsNotifications),
   ('Reviews', Routes.settingsReviews),

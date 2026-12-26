@@ -536,6 +536,28 @@ void main() {
       expect(find.text(_receive), findsOneWidget);
     });
 
+    testPhone('the discount rubbed out again: nothing is being worked out', (
+      t,
+    ) async {
+      final answer = Completer<ResponseBody>();
+      final app = _app(
+        replies: {('GET', '$_path/preview'): (_) => answer.future},
+      );
+      await _openForm(t, app);
+      await t.enterText(_box('promo-value'), '50');
+      await t.pump(packageLiveDelay);
+      expect(find.text('Working out what you receive…'), findsOneWidget);
+      await t.enterText(_box('promo-value'), '');
+      await t.pump(packageLiveDelay);
+      await t.pump();
+      expect(find.text('Working out what you receive…'), findsNothing);
+      answer.complete(
+        jsonReply(200, {'discount_line': '50% off', 'receive_line': _receive}),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(_receive), findsNothing);
+    });
+
     testPhone('what a lesson brings is never that of the discount typed '
         'before', (t) async {
       final slowFirst = Completer<ResponseBody>();

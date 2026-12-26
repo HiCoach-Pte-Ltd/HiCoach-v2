@@ -50,6 +50,10 @@ development:
     class: ClearDisagreementFilesJob
     queue: default
     schedule: "53 3 * * * Asia/Singapore"
+  clear_id_pictures:
+    class: ClearIdPicturesJob
+    queue: default
+    schedule: "43 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default
@@ -165,6 +169,10 @@ production:
     class: ClearDisagreementFilesJob
     queue: default
     schedule: "53 3 * * * Asia/Singapore"
+  clear_id_pictures:
+    class: ClearIdPicturesJob
+    queue: default
+    schedule: "43 3 * * * Asia/Singapore"
   extend_series:
     class: ExtendSeriesJob
     queue: default

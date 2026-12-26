@@ -42,12 +42,13 @@ module Coach
     TRIPS_START_LINE = "Find a coach shows students how far this is from their area. They never see the place.".freeze
 
     # rating_line: the coach's rating ("4.8 (12 reviews)", "No reviews yet"), under Settings' Reviews row.
-    # get_checked: how to get the badge (GetChecked), nil once verified.
+    # get_checked: how to get the badge (GetChecked), nil once verified. id_check: the row to send a picture of the ID
+    # (IdPictures#row), or nil.
     # find_coach: hidden_line (HIDDEN_LINE while the points hide them; nil when they switched
     # themselves off, as fewer points would not bring them back) and trips_start_line.
     def call
       { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line,
-        rating_line: Reviews::Rating.for(@coach).line, get_checked: GetChecked.for(@coach),
+        rating_line: Reviews::Rating.for(@coach).line, get_checked: GetChecked.for(@coach), id_check: IdPictures.new(@coach).row,
         about_max: CoachProfile::BIO_LENGTH,
         find_coach: { hidden_line: (HIDDEN_LINE if @coach.in_find_a_coach && @coach.hidden_from_search?(Time.current)), trips_start_line: TRIPS_START_LINE } }
     end

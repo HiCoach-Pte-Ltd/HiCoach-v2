@@ -9,6 +9,7 @@ require "support/no_fee_below_zero"
 # the coach's wallet, Home, monthly graph, Earnings, yearly statement and its file, the money from each student and
 # staff's page of the coach agree to the cent (BooksAgree). At the end HiCoach keeps its fee, or the test says what else.
 class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   include NoFeeBelowZero
   include ActiveJob::TestHelper
   include AdminTestHelper

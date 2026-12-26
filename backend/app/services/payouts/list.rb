@@ -8,8 +8,9 @@ module Payouts
 
     # problem: why this one isn't sent with the list ("On hold", "Waits", "No bank account"), or nil. waits_for: what a
     # removed coach's payout waits for (Coach::RemovedPayout), or one that has just failed (Payout#waits_until), or one to a
-    # bank account that was just changed (CoachBankAccount#waits?), or nil.
-    Row = Data.define(:withdrawal, :bank_account, :problem, :waits_for) do
+    # bank account that was just changed (CoachBankAccount#waits?), or nil. id_waits: whether it is a first payout that waits
+    # for the ID (IdFirst), which can be so beside any of those.
+    Row = Data.define(:withdrawal, :bank_account, :problem, :waits_for, :id_waits) do
       def ready? = problem.nil?
     end
 
@@ -17,8 +18,10 @@ module Payouts
       @now = now.in_time_zone
     end
 
-    # How many withdrawals are waiting to be sent today.
-    def self.due_count(now) = Withdrawal.to_send.where(paid_on: ..now.in_time_zone.to_date).count
+    # How many withdrawals are waiting to be sent today, without those that wait for the coach's ID (IdFirst).
+    def self.due_count(now)
+      Withdrawal.to_send.where(paid_on: ..now.in_time_zone.to_date).where.not(coach_profile_id: IdFirst.coaches.select(:id)).count
+    end
 
     # Those and the ones sent twice that nobody has dealt with, for the link in the bar.
     def self.waiting_count(now) = due_count(now) + sent_twice.count
@@ -105,15 +108,17 @@ module Payouts
 
     def rows(withdrawals)
       loaded = withdrawals.includes(:payouts, :held_by, coach_profile: %i[user bank_accounts]).to_a
+      unchecked = IdFirst.coaches.where(id: loaded.map(&:coach_profile_id)).ids.to_set
       loaded.sort_by { [ _1.coach_profile.user.name.downcase, _1.requested_at ] }.map do |withdrawal|
         account = withdrawal.coach_profile.bank_accounts.find { _1.replaced_at.nil? }
         waits_for = Coach::RemovedPayout.new(withdrawal.coach_profile, now: @now).waits_for || just_failed(withdrawal.latest_payout) ||
                     just_changed(account)
+        id_waits = unchecked.include?(withdrawal.coach_profile_id)
         problem = if withdrawal.held? then "On hold"
-        elsif waits_for then "Waits"
+        elsif waits_for || id_waits then "Waits"
         elsif account.nil? then "No bank account"
         end
-        Row.new(withdrawal: withdrawal, bank_account: account, problem: problem, waits_for: waits_for)
+        Row.new(withdrawal: withdrawal, bank_account: account, problem: problem, waits_for: waits_for, id_waits: id_waits)
       end
     end
   end

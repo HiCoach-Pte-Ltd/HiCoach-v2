@@ -134,4 +134,17 @@ class PasswordTriesTest < ActionDispatch::IntegrationTest
       100.times { |i| assert_equal "Email or password is not right.", web_try(email: "person#{i}@example.sg") }
     end
   end
+
+  test "on hicoach.app the current password is slowed down too, said under its own field, and the right one waits" do
+    web_try("correct-horse")
+    with_counting do
+      change = ->(current) { post "/account/password", params: { current_password: current, password: "new-horse-battery" }, env: { "REMOTE_ADDR" => HOME } }
+      10.times { change.("nope") }
+      assert_no_changes(-> { User.find_by!(email: DANIEL).encrypted_password }) { change.("correct-horse") }
+      assert_redirected_to "/account/password"
+      follow_redirect!
+      assert_select "#current_password-error", FOR_EMAIL
+      assert_select "#current_password[aria-invalid=true]"
+    end
+  end
 end

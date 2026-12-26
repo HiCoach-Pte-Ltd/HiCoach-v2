@@ -107,9 +107,12 @@ class LinkDropdown<T> extends StatelessWidget {
         MergeSemantics(
           child: Semantics(
             label: saidLabel ?? label,
+            // Flutter's dropdown doesn't say when it is off.
+            enabled: onChanged != null,
             child: DropdownButtonFormField<T>(
               initialValue: value,
               isExpanded: true,
+              iconDisabledColor: c.grey,
               items: [
                 for (final e in items.entries)
                   DropdownMenuItem(value: e.key, child: HcWholeWords(e.value)),

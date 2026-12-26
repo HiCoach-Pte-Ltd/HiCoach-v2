@@ -14,6 +14,7 @@ require "support/explore_world"
 # 8:45 am, so a withdrawal made now is paid on Sun 13 Dec.
 module Coach
   class CloseAccountTest < ActiveJob::TestCase
+    include IdsChecked
     include ExploreWorld
 
     def now = t("2026-12-12 08:45")
