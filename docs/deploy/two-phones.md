@@ -3,8 +3,8 @@
 For Joshua: one person, with an iPhone and an Android phone. No try on a real phone is written down yet, and Claude has no phone. The tries that would cost most if they
 fail come first, so you can stop anywhere.
 
-**It is for build 28 (2.0.0), the one that waits for you.** You need no new build. Build 28 is the app as it was on 24 Dec at 9:00 am, more than 100 changes behind the newest. Where
-that matters, this page says so. It works for a later build too.
+**It is for build 28 (2.0.0), the one that waits for you.** You need no new build. Build 28 is the app as it was on 24 Dec at 9:00 am, about 150 changes to the app behind the newest. Where
+that matters, this page says so, and ["Mended already"](#mended-already-but-build-28-still-shows-it) lists what you needn't report. It works for a later build too.
 
 **Before the hour**
 
@@ -15,7 +15,7 @@ that matters, this page says so. It works for a later build too.
 
 The two people are **Daniel**, the coach (`daniel@example.sg`), and **Lisa**, a parent (`lisa.moh@example.sg`). They share that password. All of it is on the test site: made-up people, no real money. Never type
 a real card, and don't press Apple Pay or Google Pay, because those use your own.
-Daniel is on holiday until Sun 27 Dec 2026, so his first free time is on Mon 28 Dec. That is right, not a fault.
+Daniel is on holiday until Sun 27 Dec 2026, so his first free time is on Mon 28 Dec. That is right, not a fault. After "Reload the sample week" he is away on other days.
 
 **What to send Claude:** the number of the try, "good" or what you saw instead, which phone, and a picture. "Good" helps too.
 **Stop and write at once** if the app closes by itself, or says "Can't reach HiCoach right now" again and again. Once is fine: the test site sleeps when nobody uses it, and
@@ -42,12 +42,14 @@ needs half a minute to wake up.
 - [ ] **5. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones and swap: **Daniel on Android, Lisa on the iPhone.** If Android asks "Show requests over the lock screen", press
   **Open settings** and allow it. It asks only once: if you missed it, use Daniel's photo, **Notifications**, **Open settings**. Go back to HiCoach, swipe it away, put the phone on silent and lock it. As Lisa on the iPhone, book another time as in try 3.
   - Good: the Android screen lights up with the request over the lock screen, without a sound.
+  - Close it without answering: "Unlock your phone to use HiCoach." In build 28 these words have two yellow lines under them. That is mended for the next build.
 - [ ] **6. A card, and the bank's page inside the app** (5 minutes). As Lisa on the iPhone: **Account**, **Your card**, **Use a different card** (or **Add a card**).
   - First close the form halfway. Good: nothing is saved. Tell Claude which amount the form shows, and whether it has a "save this card" box.
   - Then `4012 0003 0000 0088`, any later date, any 3 digits. The bank's page asks for a code: `1234`. Good: you come back to HiCoach by yourself, and the card is there. Nothing is taken.
 - [ ] **7. A package, and the same one again** (4 minutes). As Lisa: **Home**, **Book** beside Daniel, **Buy a package**, **See package**, **Pay S$750**. It is test money. If the bank's page comes, the code is `1234` again.
+  Leave **Renew automatically** as it is. Under it stands "Packages don't renew automatically at the moment. This one won't, ticked or not." That is right: renewing is off, and the next build leaves the box out.
   - Good: "Your package is bought". Daniel's phone gets "Package bought".
-  - Now do the same once more. Good with build 28: at the top, "You just bought this package, at ... Are you sure you want to buy another? Nothing has been taken." Build 28 can't answer that, so a second one can't
+  - Now do the same once more. Good with build 28: at the top, "You just bought this package, at ..., and you have ... of it left. Are you sure you want to buy another? Nothing has been taken." Build 28 can't answer that, so a second one can't
     be bought. The next build asks it in a pop-up, with **Buy another for S$750** and **Not now**. Bad: it buys a second one without asking.
 - [ ] **8. A HiCoach link opens the app** (2 minutes). Send yourself `https://hicoach.app/daniel-reyes` in WhatsApp and tap it on the iPhone. Don't type it in the browser: that never opens an app.
   - Good: Daniel's booking page, inside the app. Tap it on the Android phone too: the app opens on Daniel's own Home, because the page is his. Android 11 or older opens the browser, on purpose.
@@ -57,6 +59,16 @@ needs half a minute to wake up.
   - Pick a day and an hour that Lisa's phone shows as free (**Book** beside Daniel). In the iPhone's Calendar, put an event of your own there, in another calendar. Open HiCoach on the iPhone and wait a minute. Open Daniel's page as Lisa again. Good: that hour is no longer free.
 
 That is 50 minutes, and 10 for what goes slowly. "Too many tries with this email" means more than 10 sign-ins in 15 minutes: wait, it goes by itself.
+
+## Mended already, but build 28 still shows it
+
+No need to report these. The next build has the repair.
+
+- The yellow lines of try 5. The same lines stand under "Last updated ..." when Lisa's phone has no signal.
+- After you swap people on a phone, notices of the person who signed out are still in the phone's list. Swipe them away.
+- On Android 14 and later with large text, a word like "Decline" can break in two. With a request on the screen, a swipe back turns the page behind it.
+- From Android 15, the phone's own three buttons are white on a light bar.
+- Under **Account**, Lisa has no **Payments**, no **Your name** and no **Sign out on all phones**.
 
 ## Not in this hour
 
@@ -70,6 +82,6 @@ country's time, and an all-day event marked Busy in Apple Calendar.
 
 ## How this page was made (26 Dec 2026)
 
-Claude ran build 28's own code and the newest app in a browser at a phone's width, both against today's server with the sample people, and pressed tries 3, 4 and 7, with a stand-in for Airwallex. Names of
-buttons and notices are copied from there. The pages of tries 2, 6 and 9 were read in the code. **Not seen by anybody:** a real notice, the lock screen, Google's, Apple's and the bank's own pages, a link that opens the app, and
+Claude ran build 28's own code and the newest app in a browser at a phone's width, both against the server of 26 Dec, 11:20 am, with the sample people, and pressed tries 3, 4 and 7, with a stand-in for Airwallex. Names of
+buttons and notices are copied from there. What is mended already was read in the changes since build 28, not seen on a phone. The pages of tries 2, 6 and 9 were read in the code. **Not seen by anybody:** a real notice, the lock screen, Google's, Apple's and the bank's own pages, a link that opens the app, and
 the minutes, which are guesses.

@@ -71,18 +71,19 @@ Most of the list needs your sign-in or a phone, and Claude has neither. It can d
     ```
 
     Any other sentence: send it to Claude.
-- [ ] **2. A place** (3 minutes). Open <https://coach.hicoach.app> and sign in as `daniel@example.sg`, with the sample people's password. Under **Students**, press **New lesson** beside Lisa. Under **Place and court**, type `Kallang Tennis`.
-  - Good: suggestions show while you type. Pick one, and save the lesson for a day next week. Open the lesson and press **Open in Google Maps**: it shows the same place.
-  - Then cancel that lesson.
-- [ ] **3. WhatsApp** (2 minutes, on your phone). Open <https://coach.hicoach.app> there, sign in as Daniel, open a class in **Schedule**, and press **Share the link**, then **WhatsApp**.
-  - Good: WhatsApp opens and asks who to send it to, with the message already there. Send it to nobody, or to yourself. The button that opens one person's chat can't be tried here: the made-up
+- [ ] **2. A place** (3 minutes). Open <https://coach.hicoach.app> and sign in as `daniel@example.sg`, with the sample people's password. Under **Students**, press **New lesson** beside Chloe ("Lisa Moh pays"). Under **Place and court**, type `Kallang Tennis` in the box **Place**.
+  - Good: suggestions show while you type. Pick one, and press **Send lesson link**. It opens a page with ways to send it: press **Done**. On the lesson, press **Open in Google Maps**: it shows the same place.
+  - Leave that lesson for try 3.
+- [ ] **3. WhatsApp** (2 minutes, on your phone). Open <https://coach.hicoach.app> there, sign in as Daniel, open the lesson of try 2 in **Schedule** (it says "Not accepted yet"), and press **Share the link again**, then **WhatsApp**.
+  - Good: WhatsApp opens and asks who to send it to, with the message already there ("Hi Lisa, here's Chloe's next lesson with me: ..."). Send it to nobody. The button that opens one person's chat can't be tried here: the made-up
     people have no number, so that it never reaches a stranger.
+  - Then take the lesson back: **Done**, **Cancel**, **Cancel lesson link**.
 - [ ] **4. The log** (3 minutes). [L](joshua-steps.md#l-reading-what-went-wrong-on-the-server-3-minutes-only-when-something-looks-wrong), with the project `hicoach-app`.
   - Good: lines that start with "Error report:", or none at all. An error from Google about your sign-in isn't good.
 - [ ] **5. A coach's link in Instagram** (3 minutes more, on your phone). In Instagram, send yourself this in a message, then tap it there:
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes`. On the page, press **Sign in to book**.
   - Good: there is no Google or Apple button. It says that this doesn't work inside another app, and how to open the page in Safari (Chrome on Android). Do what it says: the same page opens
-    there, with both buttons, and Google signs you in.
+    there, with both buttons, and Google signs you in. The first time, it asks you to tick "I'm 18 or over".
   - **Send Claude a picture of Instagram's menu**, and say whether **Copy link** worked. If Google's button does show inside Instagram, send a picture of that too. Facebook, TikTok, Telegram, LINE and WeChat
     are the same try. Nobody has seen any of them.
 
@@ -125,4 +126,5 @@ Send Claude the time each step took. **Stuck half way?** Steps 6 and 8 bring eve
 ## How this was checked
 
 Read in the pages named here, and in the code. The two web addresses in "What Claude can do" were opened on 26 Dec 2026. `restore-done`'s refusal was tried against a stand-in for Google
-Cloud. **Not tried:** every step in the two lists above, on the real sites. The times are guesses, except those that come from another page.
+Cloud. "Ten minutes", 2, 3 and 5, was pressed in a browser on Claude's machine on 26 Dec, with
+stand-ins for Google and a browser that calls itself Instagram. **Not tried:** every step in the two lists above, on the real sites. The times are guesses, except those that come from another page.
