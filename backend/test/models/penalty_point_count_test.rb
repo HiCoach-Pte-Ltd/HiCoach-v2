@@ -30,7 +30,7 @@ class PenaltyPointCountTest < ActiveSupport::TestCase
     point_at("2026-12-15 10:00")
     assert_equal 2, coach.penalty_points_now(t("2026-12-15 12:00"))
     point_at("2026-12-29 10:01")
-    assert_equal 1, coach.penalty_points_now(t("2026-12-29 12:00"))
+    assert_equal 1, coach.reload.penalty_points_now(t("2026-12-29 12:00"))
   end
 
   test "a removed point doesn't count, and a point not yet given doesn't either" do
