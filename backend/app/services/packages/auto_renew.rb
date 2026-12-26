@@ -27,12 +27,13 @@ module Packages
     # Needs a package that can still renew (Renew.switchable?) and a saved card. A package already used up
     # renews now (RenewPackageJob), so shown_cents, what the button said is paid now, has to be what it would take:
     # else nothing is turned on and the refusal says the price (a page read before the credit was used up, or before
-    # the price changed). One already on stays as it is, so a second tap asks for no second renewal.
+    # the price changed). So has shown, what the packages bought right after it take (RenewsAgain); nil from an app build
+    # that doesn't send it. One already on stays as it is, so a second tap asks for no second renewal.
     # Not while staff have renewals off (RenewalSwitch), nor while the coach's account is shut: nothing renews then, and
     # SwitchedOff.sweep would turn it off again within a minute. Whoever was told that it doesn't renew
     # (Renew#stays_off) hears again before it does: renew_notice_at starts afresh.
     # Returns what the next package takes from the card now, in cents, for notice; or nil. Raises Requests::Refused.
-    def self.on(purchase, user, now:, shown_cents:)
+    def self.on(purchase, user, now:, shown_cents:, shown: nil)
       raise Requests::Refused.new("package_renew_closed", Copy.refusal("package_renew_off")) unless RenewalSwitch.on?
 
       price = Renew.new(purchase, now: now).price_now_cents
@@ -40,7 +41,7 @@ module Packages
       Identity::Access.check_coach!(purchase.coach_profile)
       raise Requests::Refused.new("package_renew_closed", Copy.refusal("package_renew_closed")) unless Renew.switchable?(purchase, now: now)
       raise Requests::Refused.new("card_needed", Copy.refusal("renew_card_needed")) unless user.usable_card(Credits.today(now))
-      if price && shown_cents.to_s != price.to_s
+      if price && (shown_cents.to_s != price.to_s || (shown && shown != RenewsAgain.call(purchase.package, purchase.payer, now: now).shown))
         raise Requests::Refused.new("renew_price_not_shown", buying_line(purchase, "Nothing is bought yet. Turning this on now buys the next package for #{Copy.money(price)}.", now: now))
       end
 
@@ -65,7 +66,7 @@ module Packages
     # line: what turning it on buys now. With it, said before they do, the packages bought right after that one when their
     # booked lessons use all of it.
     def self.buying_line(purchase, line, now:)
-      again = RenewsAgain.words(purchase.package, purchase.payer, now: now)
+      again = RenewsAgain.call(purchase.package, purchase.payer, now: now).words
       [ line, ("Then #{again}" if again) ].compact.join(" ")
     end
 

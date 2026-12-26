@@ -65,6 +65,7 @@ Map<String, dynamic> get _usedUp => _with({
   'button': 'Turn on and pay S\$955',
   'renew_now_line': _buysNow,
   'shown_cents': 95500,
+  'shown': 'soon95500',
 });
 
 Map<String, dynamic> get _noCard => _with({
@@ -409,7 +410,10 @@ void main() {
     await t.tap(sure);
     await t.tap(sure, warnIfMissed: false);
     await t.pumpAndSettle();
-    expect(app.requestsTo('POST', _on).single.data, {'shown_cents': 95500});
+    expect(app.requestsTo('POST', _on).single.data, {
+      'shown_cents': 95500,
+      'shown': 'soon95500',
+    });
     expect(
       find.text('Your 10 hours of tennis renews automatically.'),
       findsWidgets,

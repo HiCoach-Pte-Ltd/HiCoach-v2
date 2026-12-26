@@ -74,7 +74,8 @@ module Packages
     # shows the box then. promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
-    # shown: how long the page they pressed on said the credit lasts (Buy.shown); nil from an app build that doesn't send it.
+    # shown: how long the page they pressed on said the credit lasts, and what renewing takes besides the price (Buy.shown);
+    # nil from an app build that doesn't send it.
     # shown_card: the card it named, the same (Shown.check_card!). Not for the bank's form or PayNow, where they pay with what they pick there.
     # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
     # (ask_first); nil from any other press. latest_purchase: which was their newest purchase of the package as
@@ -86,15 +87,16 @@ module Packages
       @auto_renew = auto_renew && RenewalSwitch.on?
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
-      @shown_weeks = shown.presence
+      @shown_weeks, @shown_again = shown.presence&.split("+", 2)
       @shown_card = shown_card
       @have = have_minutes.to_s[/\A\d+\z/]&.to_i
       @latest = latest_purchase.to_s.presence
     end
 
-    # What the page says of the package beside its price, to compare and never to show. The weeks, not "Use it by": that
-    # day moves on by itself each night, and a page left open overnight then only gives a day more.
-    def self.shown(package) = package.expiry_weeks.to_s
+    # What the page says of the package beside its price, to compare and never to show, "52+15000". The weeks, not "Use
+    # it by": that day moves on by itself each night, and a page left open overnight then only gives a day more. Then what
+    # it takes from the card besides, once it renews (RenewsAgain::Said#shown).
+    def self.shown(package, again) = "#{package.expiry_weeks}+#{again.shown}"
 
     # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
     # page which says so differs from a press that says nothing.
@@ -625,7 +627,8 @@ module Packages
     # One that turned out paid is the answer: the link is bought, and nothing more is asked of the card. It
     # renews as this press says, the last thing the student chose; that is written first, because a small
     # package can be used up, and renew, the moment it is paid. A hold is only taken when it is for what this
-    # press showed: the same amount, for credit that lasts as long, there and in the package as it is now.
+    # press showed: the same amount, for credit that lasts as long, there and in the package as it is now, and with
+    # nothing more to renew for at once.
     # A press that sends no amount (an older app) lets it go and pays today's price. When Airwallex can't say,
     # Payments::Unavailable is raised and nothing is charged. A PayNow code Airwallex won't cancel can still be paid until it runs out, so they are told that.
     # A link they can't buy through ends no payment begun through another. Once one turned out paid, any other still open
@@ -635,7 +638,8 @@ module Packages
       paid = false
       tries.each do |purchase|
         purchase.update!(auto_renew: @auto_renew)
-        pressed = @shown if !paid && [ Buy.shown(@link.package), @shown_weeks || Buy.shown(@link.package) ].all?(purchase.expiry_weeks.to_s)
+        weeks = @link.package.expiry_weeks.to_s
+        pressed = @shown if !paid && !renews_otherwise? && [ weeks, @shown_weeks || weeks ].all?(purchase.expiry_weeks.to_s)
         # Through another link, the use of its promo code comes back at once, for this link (PromoCodes::Uses::WAITS).
         Buy.give_up(purchase, purchase.package_link_id == @link.id ? "replaced" : OTHER_LINK, now: @now, pressed_cents: pressed || "none")
         paid ||= purchase.reload.paid?
@@ -652,12 +656,18 @@ module Packages
       @link.reload
     end
 
+    # With "Renew automatically" on: lessons booked or cancelled since the page was drawn change what the card pays besides
+    # the price, in the same minute (RenewsAgain).
+    def renews_otherwise?
+      @auto_renew && @shown_again && @shown_again != RenewsAgain.call(@link.package, @user, now: @now).shown
+    end
+
     # A fresh purchase of the package as it is now, less what the promo code typed takes off.
     #
     # The purchase is made under the coach's lock, where the link and the code are read again and the code's
     # use is counted, so two people can never both take a code's last use. What the card pays is compared there
-    # with what the button said (shown_cents), and how long the credit lasts with what the page said (shown): when the
-    # price, the code or the weeks have changed since the page was drawn, the try is refused and nothing is charged. A use the earlier try held moves to this one when the same
+    # with what the button said (shown_cents), and how long the credit lasts and what renewing takes with what the page said
+    # (shown): when the price, the code, the weeks or that have changed since the page was drawn, the try is refused and nothing is charged. A use the earlier try held moves to this one when the same
     # code is sent, and is given back when it isn't (PromoCodes::Uses.count_on_purchase!).
     # With nothing to pay (payments are off, or the code took the whole price) the credit is given there.
     def open_purchase
@@ -672,7 +682,9 @@ module Packages
 
         quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now, link: @link)
         price_changed = @shown && @shown != quote.due_cents.to_s
-        Shown.check!(@shown_weeks, Buy.shown(@link.package), Copy.shown_changed([ ("the price" if price_changed), "how long the credit lasts" ], "bought"))
+        weeks_changed = @shown_weeks && @shown_weeks != @link.package.expiry_weeks.to_s
+        others = [ ("how long the credit lasts" if weeks_changed), ("what renewing takes from your card" if renews_otherwise?) ].compact
+        raise ::Requests::Refused.new(Shown::CODE, Copy.shown_changed([ ("the price" if price_changed), *others ], "bought")) if others.any?
         refuse("package_price_changed") if price_changed
         purchase = PackagePurchase.create!(snapshot(quote))
         PromoCodes::Uses.count_on_purchase!(quote.code, payer: @user, purchase: purchase, waiting: PromoCodes::Uses.waiting(@link, @user, now: @now),

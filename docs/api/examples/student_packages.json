@@ -16,6 +16,7 @@
           "auto_renew": true,
           "renew_now_line": null,
           "shown_cents": null,
+          "shown": null,
           "api_path": "/api/v1/student/packages/00000000-0000-4000-8000-000000000501/auto_renew_off",
           "web_url": null
         }

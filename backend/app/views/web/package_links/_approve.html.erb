@@ -9,6 +9,9 @@
     <p class="web-error" role="alert"><%= @page.promo_refusal %></p>
   <% end %>
   <p class="web-box-lead" id="pay-lead" role="status" data-answer data-finishing="<%= PackageLinks::Page::FINISHING %>"><%= @page.approve_line %></p>
+  <% if @auto_renew && (renews_too = @page.renews_too_line(asking: true)) %>
+    <p class="web-money"><%= renews_too %></p>
+  <% end %>
   <p class="web-error" id="pay-error" role="alert" hidden></p>
   <div id="pay-form" class="web-card-form" hidden></div>
   <noscript><p class="web-hint"><%= Payments::PageBand::NO_SCRIPT %></p></noscript>

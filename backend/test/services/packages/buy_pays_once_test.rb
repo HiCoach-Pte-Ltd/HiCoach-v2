@@ -241,6 +241,17 @@ module Packages
       end
     end
 
+    test "lessons that make it renew at once were booked after a hold nobody heard of: the next press lets the hold go and buys nothing" do
+      with_payments do |fake|
+        shown = PackageLinks::Page.new(@link, sarah, now: now).shown
+        first = held_unheard(fake, shown_cents: 95_500, shown: shown)
+        5.times { |week| create_confirmed(learner: :sarah_koh, payer: sarah, starts_at: t("2027-01-04 10:00") + week.weeks, ends_at: t("2027-01-04 12:00") + week.weeks) }
+
+        refused("shown_changed") { buy(shown_cents: 95_500, shown: shown).call }
+        assert_equal [ [], [], [ first.intent_id ] ], [ fake.captured, fake.held, fake.released ]
+      end
+    end
+
     test "the new price couldn't be asked for because the old hold couldn't be let go: the hourly check lets it go, and takes nothing" do
       with_payments do |fake|
         first = held_unheard(fake, shown_cents: 95_500)

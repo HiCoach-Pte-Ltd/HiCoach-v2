@@ -88,11 +88,12 @@ module Student
       # api_path: POST it to turn auto-renew off or on; nil while a card is needed first, which web_url adds.
       # renew_now_line: what turning it on does when that buys the next package at once (Packages::Renew), said
       # before the switch is touched; else nil (Recommended: Claude's choice, 16 Dec 2026). shown_cents is the price
-      # in that line and on the button: the app sends it back, and nothing is bought once it isn't the price.
+      # in that line and on the button: the app sends it back, and nothing is bought once it isn't the price. shown is
+      # the same of what the packages bought right after that one take.
       def package(renewal)
         card_first = !renewal.post
         { id: renewal.id, line: renewal.line, button: renewal.button_line, auto_renew: renewal.renews,
-          renew_now_line: renewal.now_line, shown_cents: renewal.now_cents,
+          renew_now_line: renewal.now_line, shown_cents: renewal.now_cents, shown: renewal.shown,
           api_path: ("#{PATH}/#{renewal.id}/auto_renew_#{renewal.renews ? 'off' : 'on'}" unless card_first),
           web_url: (self.class.card_url if card_first) }
       end
