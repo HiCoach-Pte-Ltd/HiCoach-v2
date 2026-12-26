@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M273, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M274, P61, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,8 +75,8 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 60 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
-- Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
+- "All as recommended" now covers the 61 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
 - Not counted, and not on that page: D100, nine small things that can wait, D101 to D109, nine more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
@@ -116,6 +116,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Number | The question | Recommended |
 |---|---|---|
 | M114 (true words) | A lesson that is on while the move runs, and no card came over. Is it all right that HiCoach asks for the money afterwards? | Yes, all right |
+| M274 | A coach says after the move that the old app still owes them money. Who looks, and how are they paid? | You look in Stripe, and pay by bank transfer |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
@@ -137,6 +138,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 |---|---|---|
 | Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
 | P54 | You said yes to staff changing the email of somebody who lost their Google account. Which proof do staff ask for, is one person enough, and how long is the record kept? | None: only you can say |
+| P61 | Is your company registered for GST? Somebody asks for a tax invoice, and nothing here says it | None: only you know |
 | P53 (details) | Which proof do staff ask for before they remove a parent, who of them may do it, and how long are the note about it and the reason they type kept? Shall staff cancel the lessons which that parent booked? How long is a child's profile kept after the last parent's account has closed? Until then staff ask you each time | None: only you can say |
 | Q58 (Text 15 on the page) | hicoach.app's privacy page still says that all-day events don't count. In HiCoach one that is marked Busy now does. May the page say so? The words are under Q58 | None: read the sentence first |
 | Q84 | How long does HiCoach keep two small records? | As I suggest for both |
@@ -1150,6 +1152,9 @@ Still open, and on the page where you tap:
   Recommended: refuse it, as for a single lesson that credit pays for, so that she keeps it for another time. Other ways: leave it, or use it for the first lesson that her card pays. Not built.
 - **M273. The bank asks about a payment for a package, and staff give part of it back at Airwallex.** Lisa paid S$300 for a package. Her bank asks about it, and staff accept the question and give S$150 back there. HiCoach doesn't notice such a refund today: she keeps 3 hours of credit, and HiCoach loses the S$150. And once such a question is accepted, HiCoach sends nothing for that package by itself any more: if the coach is removed later, staff settle her unused credit by hand.
   Recommended: staff never accept such a question and always answer the bank. After your yes, one sentence on the Disputes page and in the staff rules says so. Other way: a button for it, once you have said which hours go and what comes off the coach. Not built.
+- **M274. A coach says that the old app still owes them.** In the second week after the move Daniel writes that two lessons of S$80 in the old app were never paid out to him. The new app can't show it, and his new wallet starts at S$0.
+  Recommended: you look the lessons up in Stripe. If he is right, you pay him by bank transfer, as you decided on 18 Dec for a coach who was owed money then. Staff tell him: "You're right, S$[amount] for [lessons] wasn't paid. We send it to your bank account by [day]." Nothing is added to his new wallet, so HiCoach's sums stay right. Until you have looked, staff promise nothing.
+  Other way: staff add it to his new wallet. That needs a new button, and the money would have to be put into Airwallex first. Not built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -2106,6 +2111,10 @@ Still open, and on the page where you tap:
   "1 of Dan's credits refunded", which isn't true then.
   One line stays on purpose, because the lesson is lost without it: "Dan's bank wants Dan to approve the payment for this lesson. Ask Dan to approve it now."
   **Joshua said yes on 25 Dec** (#1903).
+- **P61. A tax invoice, and GST.** Lisa's employer pays for her lessons and wants an invoice with your company's name, its registration number and the GST. The Payments page is a list of what she paid. It has none of these and says nothing about GST. Is your company registered for GST? Only you know, so nothing is recommended here.
+  - Not registered: staff answer "HiCoach isn't registered for GST, so we can't give a tax invoice. Under Account, Payments, you can print a list of everything you paid." Nothing has to be built.
+  - Registered: before anybody is charged, ask your accountant what an invoice for a lesson must show, and whether the GST is on the whole lesson or only on HiCoach's fee. Then the invoice gets built.
+  Until you answer, staff send whoever asks to you.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;

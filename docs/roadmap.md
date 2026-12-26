@@ -559,6 +559,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   162. M271 (money): a student gave up credit by closing, and staff remove the coach later: does the money for those hours go back too? Recommended: yes, as today. Nothing to build.
   163. M272 (money): a code for "the first lesson only" on a weekly lesson whose first lesson credit pays in full: refused, so the student keeps it? Recommended: yes. Not built.
   164. M273 (money): may staff accept a bank's question about a package and give part back at Airwallex? Recommended: no, always answer the bank. Not built.
+  165. M274 (money): a coach says after the move that the old app still owes them. Recommended: Joshua looks in Stripe and pays by bank transfer. Nothing to build.
+  166. P61: is the company registered for GST, and what do staff say when somebody asks for a tax invoice? No recommendation: only Joshua knows.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
