@@ -20,7 +20,7 @@
     "api_path": "/api/v1/student/package_links/K7QM4-XP2RD/buy",
     "blocked": null,
     "shown_cents": 95500,
-    "shown": "52",
+    "shown": "52+0",
     "latest_purchase": "none",
     "auto_renew": {
       "label": "Renew automatically",
