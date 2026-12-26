@@ -83,6 +83,12 @@ module Payments
       "The #{Copy.money(left.still_cents)} already taken from #{whose} card #{left.card_refund&.done? ? 'went' : 'goes'} back to it."
     end
 
+    # Whether nothing was, is or stays paid for a place given up: not late, not in a month paid for, and with no money
+    # going back to the card or with the bank. Whether it isn't known yet is CardPayment.still_checking?.
+    def self.nothing_paid?(place)
+      !place.monthly && place.late_charge_cents.nil? && place.card_payments.none?(&:with_the_bank?) && line([ place ], place.payer).nil?
+    end
+
     # What the place kept to be paid from (TakenEarly.keeps?), when it has nothing to pay any more and the job hasn't run since.
     def self.kept_cents(places, user)
       CardPayment.where(group_class_place_id: places.map(&:id), payer_id: user.id, status: "held").where.not(taken_early_at: nil)

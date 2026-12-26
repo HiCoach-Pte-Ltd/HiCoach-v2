@@ -52,7 +52,7 @@ class NoticeList
 
   # What the words read on every row, loaded for the page at once. A class (by the id in a notice's
   # data) and the few records one kind reads (a report, a request to move) are still read row by row.
-  PRELOAD = [ { user: { guardian_links: :learner } }, { lesson: [ :learner, :booking_times, :card_payments, { coach_profile: :user } ] },
+  PRELOAD = [ { user: { guardian_links: :learner } }, { lesson: [ :learner, :booking_times, { card_payments: :left_over_payment, coach_profile: :user } ] },
               { recurring_series: [ :learner, { coach_profile: :user } ] }, { coach_holiday: { coach_profile: :user } } ].freeze
 
   def initialize(user, page: 1, now: Time.current)

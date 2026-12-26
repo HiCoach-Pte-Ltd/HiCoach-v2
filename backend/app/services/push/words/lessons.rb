@@ -56,7 +56,9 @@ module Push
         end
         body = "HiCoach cancelled #{what} #{when_line}. Nothing is charged."
         body = Payments::TakenEarly.in_place(body, @data["line"]) if @data["line"]
-        gone = credit_gone(weekly ? switched_off_with : [ @lesson ].compact) unless coach?
+        off = weekly ? switched_off_with : [ @lesson ].compact
+        off.each { body = Payments::TakenEarly.checked(body, _1) }
+        gone = credit_gone(off) unless coach?
         [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", [ body, gone ].compact.join(" "), address ]
       end
 
@@ -64,7 +66,7 @@ module Push
       def credit_gone(lessons) = Credits.gone_line(lessons, now: Time.current)
 
       def switched_off_with
-        series&.lessons.to_a.select { _1.payer_id == user.id && _1.cancellation&.reason == SwitchedOff::REASON }
+        series&.lessons.to_a.select { (coach? || _1.payer_id == user.id) && _1.cancellation&.reason == SwitchedOff::REASON }
       end
 
       # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late
@@ -80,6 +82,7 @@ module Push
         money = if all_later then all_later_money
         elsif Array(@data["lessons"]).any? { _1["charged"] } then late_and_paid([ @lesson ])
         elsif @lesson.old_app_money_back? then Copy.old_app_money_back_to(payer)
+        elsif Payments::TakenEarly.unsure?(@lesson) then CardPayment::STILL_CHECKING
         else "#{payer} isn't charged."
         end
         [ all_later ? "Lessons cancelled" : "Lesson cancelled", "#{who} cancelled #{what}. #{money}", "/lessons/#{@lesson.id}" ]
@@ -93,7 +96,13 @@ module Push
         others = lessons.size - charged - back.size
         [ (late_and_paid(cancelled_together.select { _1.cancellation.charged? }) if charged.positive?),
           (Copy.old_app_money_back_for(payer, back) if back.any?),
-          (if charged.zero? && others.positive? then back.any? ? "#{Copy.others_not_charged(payer, others)}." : "#{payer} isn't charged." end) ].compact.join(" ")
+          (not_charged_words(back, others) if charged.zero? && others.positive?) ].compact.join(" ")
+      end
+
+      def not_charged_words(back, others)
+        return CardPayment::STILL_CHECKING if cancelled_together.any? { Payments::TakenEarly.unsure?(_1) }
+
+        back.any? ? "#{Copy.others_not_charged(payer, others)}." : "#{payer} isn't charged."
       end
 
       # "Counts as Lisa's late cancellation. You're paid for it once Lisa's payment goes through.": what it means for
