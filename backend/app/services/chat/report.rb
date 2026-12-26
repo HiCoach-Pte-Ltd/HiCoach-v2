@@ -7,7 +7,7 @@ module Chat
     # side: "coach" or "student". Returns the notice; invalid_report without a reason or with one over
     # 500 characters.
     def self.call(conversation, reporter:, side:, reason:)
-      reason = reason.to_s.strip
+      reason = reason.to_s.gsub("\r\n", "\n").strip
       unless reason.present? && reason.length <= ChatReport::REASON_MAX
         raise Requests::Refused.new("invalid_report", Copy.refusal("report_reason"))
       end

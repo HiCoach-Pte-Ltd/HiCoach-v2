@@ -21,10 +21,10 @@ module Disagreements
       (subject.is_a?(GroupClassPlace) ? ClassPage : self).new(subject, side: side, viewer: viewer, now: now)
     end
 
-    # The words as sent to the form: NUL characters dropped; anything but text is no words (Write then
-    # refuses disagree_text).
+    # The words as sent to the form: NUL characters dropped, and a line break counted once, as the box counts
+    # it; anything but text is no words (Write then refuses disagree_text).
     def self.text_sent(value)
-      value.delete("\u0000") if value.is_a?(String)
+      value.delete("\u0000").gsub("\r\n", "\n") if value.is_a?(String)
     end
 
     # Said with the coach's no to a no-show or weather report, on the lesson and in the notice.

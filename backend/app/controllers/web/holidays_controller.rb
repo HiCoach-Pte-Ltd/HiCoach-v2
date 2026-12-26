@@ -79,14 +79,7 @@ module Web
       @path = request.path
       render :change_review
     rescue Requests::Refused => e
-      # Back to the holiday's row, open on the reason beside its dates, with the dates typed.
-      flash[:holiday_error] = e.message
-      flash[:holiday_error_id] = @holiday.id
-      if dates
-        flash[:change_starts_on] = params[:starts_on].to_s.first(10)
-        flash[:change_ends_on] = params[:ends_on].to_s.first(10)
-      end
-      redirect_to "#{PATH}#row-#{@holiday.id}"
+      back_to_row(e, dates)
     end
 
     def make_change(dates)
@@ -101,8 +94,17 @@ module Web
         return redirect_to("#{request.path}?#{params.permit(:starts_on, :ends_on).to_query}")
       end
 
-      flash[:holiday_error] = e.message
+      back_to_row(e, dates)
+    end
+
+    # Back to the holiday's row, open on the reason beside its dates, with the dates typed.
+    def back_to_row(error, dates)
+      flash[:holiday_error] = error.message
       flash[:holiday_error_id] = @holiday.id
+      if dates
+        flash[:change_starts_on] = params[:starts_on].to_s.first(10)
+        flash[:change_ends_on] = params[:ends_on].to_s.first(10)
+      end
       redirect_to "#{PATH}#row-#{@holiday.id}"
     end
 

@@ -157,4 +157,22 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
   end
+
+  # A browser counts a line break as one character against the box's 1,000 (maxlength) and sends it as two.
+  test "1,000 characters with line breaks, as the box lets her type them, are sent" do
+    as_lisa("2026-12-12 12:30") { post "#{lesson_path}/disagree", params: { text: Array.new(10) { "x" * 99 }.join("\r\n") } }
+    assert_redirected_to lesson_path, css_select("#disagree-error").text
+  end
+
+  test "files added to words already sent are still listed when the bucket can't be reached at that moment" do
+    MediaStore.current = MediaStore::Fake.new
+    as_lisa("2026-12-12 12:30") do
+      post "#{lesson_path}/disagree", params: { text: "Daniel left at 11:30." }
+      id = upload("court-booking.pdf", "application/pdf")
+      MediaStore.current.stub(:info, ->(*) { raise MediaStore::Unavailable }) { put "#{lesson_path}/disagree/files", params: { file_ids: [ id ] } }
+      follow_redirect! if response.redirect?
+      assert_select ".web-error", Copy.refusal("media_unavailable")
+      assert_select "input[name='file_ids[]'][value='#{id}']", 1
+    end
+  end
 end
