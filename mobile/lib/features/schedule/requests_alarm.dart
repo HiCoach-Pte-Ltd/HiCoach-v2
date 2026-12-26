@@ -397,26 +397,14 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
                             const SizedBox(width: HiCoachShape.space12),
                           ],
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    title,
-                                    style: HiCoachText.title2.copyWith(
-                                      color: c.ink,
-                                    ),
-                                  ),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: HiCoachText.title2.copyWith(
+                                  color: c.ink,
                                 ),
-                                const SizedBox(height: HiCoachShape.space4),
-                                Text(
-                                  'Answer now, or snooze for 30 minutes.',
-                                  style: HiCoachText.label.copyWith(
-                                    color: c.grey,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                           IconButton(
