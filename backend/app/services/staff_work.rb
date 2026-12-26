@@ -37,7 +37,7 @@ module StaffWork
       ([ said(payouts, "payout waits to be approved", "payouts wait to be approved"), :admin_payouts_path ] if payouts.positive?),
       ([ said(unpaid, "case is on Unpaid", "cases are on Unpaid"), :admin_unpaid_lessons_path ] if unpaid.positive?)
     ].compact
-    send_email("HiCoach: work is waiting", lines) if lines.any?
+    send_email("HiCoach: work is waiting", lines, day: now.to_date) if lines.any?
   end
 
   # Without those to a bank account that was just changed: nobody can approve one before its Sunday.
@@ -58,9 +58,9 @@ module StaffWork
 
   def self.on? = ReportAlert.to && Emails.on?
 
-  def self.send_email(subject, lines)
+  def self.send_email(subject, lines, day: nil)
     links = lines.map { |line, path| [ line, ReportAlert.link(path) ] }
-    ReportMailer.waiting(ReportAlert.to, links, subject: subject).deliver_later
+    ReportMailer.waiting(ReportAlert.to, links, subject: subject, day: day).deliver_later
   end
 
   def self.disputes_said(disputes)

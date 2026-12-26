@@ -341,6 +341,7 @@ middle of Sunday's payouts, then a day of 20 seconds an answer with one in four 
 order; email gone for 24 hours; Firebase gone for an evening; the database failing in a busy hour; the jobs off for 5 hours. Every sum was equal at the end, and
 nobody was charged, refunded or paid twice. The payouts were finished within 65 minutes of Airwallex answering again, slow as it was. After the
 database and the jobs, all had caught up in about 10 minutes. The emails were the one fault: about 50 each time never went, because HiCoach gave up after 11 hours. It tries
-for a day now: in the last 3 runs none was lost, and all had gone about an hour after email was back. Somebody whose card is missing can then get two days' reminders in one morning.
+for a day now: in the last 3 runs none was lost, and all had gone about an hour after email was back. Somebody whose card is missing can then get two days' reminders in one morning. An email that
+isn't true any more by the time it leaves isn't sent: a request already answered, a lesson that is over, yesterday morning's list to you.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.
