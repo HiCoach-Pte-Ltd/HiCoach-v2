@@ -38,6 +38,7 @@ class _IdCheckScreenState extends ConsumerState<IdCheckScreen>
   /// The picture of each side, as the JPEG that is sent.
   final _jpegs = <String, Uint8List>{};
   bool _busy = false;
+  bool _sending = false;
   String? _error;
 
   Future<void> _pick(
@@ -74,7 +75,7 @@ class _IdCheckScreenState extends ConsumerState<IdCheckScreen>
 
   Future<void> _send() async {
     setState(() {
-      _busy = true;
+      _busy = _sending = true;
       _error = null;
     });
     String? error;
@@ -94,7 +95,7 @@ class _IdCheckScreenState extends ConsumerState<IdCheckScreen>
     }
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _busy = _sending = false;
       _error = error;
     });
   }
@@ -141,15 +142,7 @@ class _IdCheckScreenState extends ConsumerState<IdCheckScreen>
           : FilledButton(
               key: const ValueKey('id-check-send'),
               onPressed: ready && !_busy ? _send : null,
-              child: _busy
-                  ? SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: c.ink,
-                      ),
-                    )
-                  : Text(page.button!),
+              child: Text(_sending ? 'Sending…' : page.button!),
             ),
       children: [
         if (page.askedAgainLine case final line?) ...[

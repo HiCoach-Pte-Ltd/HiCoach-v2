@@ -145,6 +145,9 @@ void main() {
     expect(sent.sides, isEmpty, reason: 'nothing leaves before Send');
 
     await t.tap(_send);
+    await t.pump();
+    expect(find.text('Sending…'), findsOneWidget);
+    expect(_canSend(t), isFalse);
     await t.pumpAndSettle();
     expect(sent.sides, ['front', 'back']);
     expect(sent.ids, ['pic-1', 'pic-2']);

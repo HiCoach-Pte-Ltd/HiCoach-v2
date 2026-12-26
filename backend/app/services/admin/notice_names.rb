@@ -106,6 +106,7 @@ module Admin
       "payout_paid" => "Withdrawal paid",
       "payout_failed" => "Withdrawal not paid",
       "bank_account_changed" => "Bank account changed",
+      "id_picture_needed" => "New picture of the ID needed",
       "payout_held" => "Withdrawal on hold",
       "payout_released" => "Withdrawal no longer on hold",
       "fee_change" => "HiCoach's fee changes",

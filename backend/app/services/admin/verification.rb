@@ -32,10 +32,14 @@ module Admin
       certificate ? "#{name} is verified." : "#{name}'s ID is checked."
     end
 
-    # New pictures of the ID are asked for. note: what the coach reads.
+    # New pictures of the ID are asked for, and the coach is told (D134, Joshua, 26 Dec 2026). note: what they read on the page.
     def refuse_id!(note, &before)
       record!(note, "Write what the coach should send instead. They read it.", before) { "id_refused" }
       ::Coach::IdPictures.discard(@coach, now: @now)
+      unless Identity::Access.refused?(@coach.user)
+        waits = Payouts::IdFirst.waits?(@coach) && @coach.withdrawals.to_send.exists?
+        Notify.record(user: @coach.user, kind: "id_picture_needed", data: { payout_waits: waits })
+      end
       "#{name} is asked for new pictures. The old ones are deleted."
     end
 

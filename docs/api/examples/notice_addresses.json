@@ -25,6 +25,7 @@
   "/schedule",
   "/schedule?show=requests",
   "/settings/calendar",
+  "/settings/id-check",
   "/settings/reviews",
   "/settings/whatsapp-number",
   "/students",

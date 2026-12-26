@@ -34,6 +34,7 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     Lesson.where(coach_profile: mei).update_all(status: "cancelled")
     Identity::CloseAccount.new(mei.user, now: Time.current).close!("CLOSE")
   end
+  def told = Notification.where(user: mei.user, kind: "id_picture_needed").map { [ _1.title, _1.body ] }
   def refused(&) = assert_raises(Requests::Refused, &).code
   def keys = IdPicture.where(coach_profile: mei).pluck(:key)
 
@@ -67,8 +68,29 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     assert_equal "HiCoach needs new pictures: The date of issue is blurred.", pictures.call[:asked_again_line]
     assert_equal "HiCoach needs new pictures.", pictures.row[:line]
     assert_nil mei.reload.id_checked_at
+    assert_equal [ "New picture needed", "Please send a new picture of your ID." ], told.sole
+    message = Push::Words.for(Notification.find_by!(kind: "id_picture_needed"))
+    assert_equal [ "/settings/id-check", false, "other" ], [ message.address, message.alarm, message.channel ]
     send_both
     assert_equal [ "waiting", nil ], pictures.call.values_at(:state, :asked_again_line)
+  end
+
+  test "asked again while a withdrawal waits: the notice says so, and nobody who can't sign in gets one" do
+    owed
+    Coach::Withdraw.new(mei, now: Time.current).call
+    send_both
+    check.ask_again!("Blurred", seen: waiting)
+    assert_equal "Please send a new picture of your ID. Your first payout waits for it.", told.sole.last
+    send_both
+    close
+    check.ask_again!("Blurred", seen: waiting)
+    assert_equal 1, told.size
+  end
+
+  test "the reason is said where the pictures are sent, and never that a law asks for it" do
+    owed
+    assert_equal "We check who you are before your first payout. This helps prevent fraud and money laundering.", pictures.call[:lines].first
+    assert_no_match(/\blaws?\b|required/, pictures.call.to_json)
   end
 
   test "a button on a page that showed other pictures does nothing" do

@@ -13,8 +13,8 @@ module Coach
   class IdPictures
     UPLOAD_LINK = 15.minutes
     # How long pictures are kept after staff said that the ID is fine: not at all (D133, Joshua, 26 Dec 2026, unless
-    # Airwallex or a lawyer says that HiCoach must keep them). When this changes, so
-    # do the words that say they are deleted: DELETED, Coach::CloseAccount, the staff's page and handbook, docs/requirements.md.
+    # Airwallex or a lawyer says that HiCoach must keep them). When this changes, so do the words that say they are deleted: DELETED,
+    # Coach::CloseAccount, the staff's page and handbook, docs/requirements.md.
     KEPT_AFTER_CHECK = 0.seconds
     # An upload that was never sent is deleted after this long.
     UNSENT_KEPT = 1.day
@@ -22,6 +22,8 @@ module Coach
     TRIES = 20
 
     LABELS = { "front" => "Front", "back" => "Back" }.freeze
+    # Joshua, 26 Dec 2026: coaches are told the reason. Never that a law asks for it: nobody has confirmed that.
+    WHY = "We check who you are before your first payout. This helps prevent fraud and money laundering.".freeze
     WHAT = "Send a picture of the front and of the back of your NRIC, FIN card or work pass. The date of issue is on the back.".freeze
     WHO = "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card with ICA or MOM.".freeze
     DELETED = "HiCoach deletes the pictures after the check.".freeze
@@ -159,7 +161,7 @@ module Coach
       case now_at
       when "checked" then [ CHECKED ]
       when "waiting" then [ SENT ]
-      else [ "HiCoach checks your ID #{waits_for}.", WHAT, WHO, DELETED ]
+      else [ first_payout? ? WHY : "HiCoach checks your ID #{waits_for}.", WHAT, WHO, DELETED ]
       end
     end
 

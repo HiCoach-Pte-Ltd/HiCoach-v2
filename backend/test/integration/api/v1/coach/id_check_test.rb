@@ -25,7 +25,7 @@ class CoachIdCheckApiTest < ActionDispatch::IntegrationTest
     with_payments { get PATH, headers: @mei }
     assert_response :ok
     assert_matches_example "coach_id_check.json", body
-    assert_equal [ "send", "HiCoach checks your ID before your first payout." ], [ body["state"], body["lines"].first ]
+    assert_equal [ "send", "We check who you are before your first payout. This helps prevent fraud and money laundering." ], [ body["state"], body["lines"].first ]
 
     front = upload("front")
     assert_matches_example "coach_id_check_upload.json", body

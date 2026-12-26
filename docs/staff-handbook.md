@@ -587,7 +587,7 @@ for it: no certificate.
    the number and the date of issue. It should say that the card is valid. A work pass can be
    checked with MOM instead. (Nobody has tried ICA's or MOM's page for HiCoach yet.)
 3. Pick which card it is and who confirmed it, and press "The ID is fine". Or write what is wrong and press "Ask again": the coach
-   reads your words in the app, but gets no message, so write to them too.
+   gets a notice on the phone that a new picture is needed, and reads your words in the app.
 
 Either button deletes the pictures. Don't save them, and **never write down the number, the date of birth or the address**. Not sure
 about a card, or ICA or MOM says that it isn't valid? Press nothing, and ask Joshua.
