@@ -73,14 +73,14 @@ module Student
       # time, for one another weekly lesson or class has in later weeks, or while the request would be refused). promo_line is what a promo code typed would take off, or
       # why it can't be used (null with no code, or no time picked); promo_refusal is that sentence only when it can't.
       # shown_cents is what the card pays as this says it, which the app sends back with the request; the weekly
-      # question has its own, for a yes. card_line and steps are
+      # question has its own, for a yes. shown is the same for the coach's rules said here and in that question. card_line and steps are
       # the screen's for this request: with no card saved, whether one is needed depends on what credit pays.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
         card = { weather_line: page.weather_line(book.class? ? "class" : "lesson"), card_line: page.card_line(book), steps: page.steps(book) }
         promo = book.promo_said
-        card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal)
+        card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal, shown: Requests::Book.shown(page.coach))
         return { money_line: money_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
