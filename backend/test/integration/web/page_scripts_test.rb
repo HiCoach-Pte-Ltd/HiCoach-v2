@@ -256,6 +256,101 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "a card added on the way to a package: the form opens by itself, and once the card is saved the package's page is there" do
+    signed_in(lisa)
+    with_payments do |fake|
+      page = package_page
+      open_page("/account/card?#{{ return_to: page }.to_query}")
+      assert_selector "#bank-form"
+      fake.complete_setup(bank_form)
+      next_page { bank_says("success") }
+      assert_current_path page
+      assert_text Student::CardPage::SAVED
+      assert_selector "#buy-pay", text: "Pay S$955"
+    end
+  end
+
+  test "more came to be owed while the card was typed: the card is saved, nothing is taken, and the page says the new amount first" do
+    signed_in(lisa)
+    owe = lambda do |day|
+      lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("#{day} 10:00"), ends_at: t("#{day} 11:00"))
+      UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    end
+    with_payments do |fake|
+      owe.("2026-12-10")
+      open_page("/account/card?#{{ return_to: package_page }.to_query}")
+      find("#card-start").click
+      fake.complete_setup(bank_form)
+      owe.("2026-12-11")
+      next_page { bank_says("success") }
+      assert_text Copy.refusal("amount_changed")
+      assert_button "Pay S$160 now"
+      assert_empty fake.captured
+    end
+  end
+
+  test "Renew automatically switched off stays off, paid by PayNow or approved with the bank" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      off = -> { find("[name=auto_renew][type=checkbox]", visible: :all).then { execute_script("arguments[0].click()", _1) if _1.checked? } }
+      open_page(page)
+      off.call
+      find("#paynow-start").click
+      bank_form
+      assert_equal false, PackagePurchase.find_by!(payer: lisa).auto_renew
+
+      open_page(page)
+      off.call
+      fake.needs_action = true
+      next_page { find("#buy-pay").click }
+      find("#pay-start").click
+      fake.approve(bank_form)
+      next_page { bank_says("success") }
+      assert_text "Your package is bought"
+      assert_equal false, PackagePurchase.find_by!(payer: lisa, status: "paid").auto_renew
+    end
+  end
+
+  test "a PayNow code that ran out: the page says so, and its button makes a new one, which can be paid" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      open_page(package_page)
+      find("#paynow-start").click
+      old = bank_form
+      bank_says("error", { error: { message: "This code has expired." } })
+      assert_selector "#paynow-error", text: "This code has expired."
+      assert_selector "#paynow-start", text: "Get a new code"
+      find("#paynow-start").click
+      assert_no_selector "#bank-form", text: old
+      pay_paynow(fake, bank_form)
+      next_page { bank_says("success") }
+      assert_text "Your package is bought"
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "while the card is paying, PayNow's button opens no code beside it" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      open_page(page)
+      between.hold = "POST #{page}/buy"
+      # The page presses, as Chrome answers no test while the next one is on its way.
+      next_page do
+        execute_script(<<~JS)
+          setTimeout(function () { document.getElementById("buy-pay").click(); }, 50);
+          setTimeout(function () { document.getElementById("paynow-start").click(); fetch("/stand-in/pressed-paynow"); }, 700);
+        JS
+        wait_until("both presses") { times_sent("GET /stand-in/pressed-paynow") == 1 }
+        between.let_go
+      end
+      assert_text "Your package is bought"
+      assert_equal 0, times_sent("POST #{page}/paynow")
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
   # Picks Sunday 9 am every week for a new child, with a place and a note.
   PICKED = [ "[name='times[]'][value='2026-12-13T09:00:00+08:00']", "[name=repeat]", "[name=learner_id][value=new]" ].freeze
   TYPED = { "#book-child-name" => "Benjamin Moh", "#book-child-year" => "2016", "#book-place" => "Condo court, East Coast", "#book-note" => "Backhand, please." }.freeze

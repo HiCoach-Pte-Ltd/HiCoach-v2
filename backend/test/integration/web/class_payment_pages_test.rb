@@ -158,6 +158,27 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "something owed is paid first, and who was picked for the class is there again after it" do
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    give_card(lisa)
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+        UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        assert_empty @class.places
+
+        post "/account/card/pay", params: { return_to: path }
+        follow_redirect!
+        assert_select ".web-notice[role=status]", "S$80 paid. Thank you."
+        get path
+        assert_select "input[name='children[]'][value=Chloe][checked]"
+        assert_select "input[name=myself]:not([checked])"
+      end
+    end
+  end
+
   test "the bank's approval has its own page, and approving it joins the class" do
     give_card(lisa)
     with_payments do |fake|

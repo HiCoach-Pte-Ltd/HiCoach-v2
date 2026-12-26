@@ -239,6 +239,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "Your bank wants you to approve this payment. S$915 (S$40 off with SUMMER) is taken from your card once you have."
       assert_select "#pay-start[data-promo-code=SUMMER]"
+      assert_select "#pay-not-now[href*='promo_code=SUMMER']"
       assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
 
       post "#{path}/setup", params: { promo_code: "SUMMER", auto_renew: "1" }, as: :json

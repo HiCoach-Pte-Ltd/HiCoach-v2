@@ -207,6 +207,41 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "pressed on the page as it is: the request is for what the page says is moved, and not for one lesson" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "until", until_on: "2027-01-02" }
+      fields = css_select("form.web-sheet input[type=hidden][name]").to_h { [ _1["name"], _1["value"] ] }
+      post "#{page}/move", params: fields.merge("times" => [ "2026-12-20T09:00:00+08:00" ])
+      asked = RescheduleRequest.where(lesson: lesson, requested_by: users(:lisa)).pluck(:scope, :until_on)
+      assert_equal [ [ "until", Date.new(2027, 1, 2) ] ], asked
+    end
+  end
+
+  test "a suggested time that stays picked is ticked once, not again on its day" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "this_lesson" }
+      suggested = css_select("fieldset.web-day").find { _1.at_css("legend").text.squish == "Suggested" }.at_css("input")["value"]
+      post "#{page}/move", params: { scope: "this_lesson", times: [ suggested, "2026-12-13T08:00:00+08:00" ] }
+      follow_redirect!
+      assert_equal [ suggested ], css_select("input[name='times[]'][checked]").map { _1["value"] }
+    end
+  end
+
+  test "Daniel answered while the page was open: the request can't be taken back, and the lesson's page says why" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+      request = RescheduleRequest.find_by!(lesson: lesson)
+      Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: Time.current).call
+      post "#{page}/requests/#{request.id}/take_back"
+      follow_redirect!
+      assert_select ".web-error[role=alert]"
+      assert_equal [ "accepted", t("2026-12-13 09:00") ], [ request.reload.status, lesson.reload.starts_at ]
+    end
+  end
+
   test "a word HiCoach doesn't allow, or more times than Daniel takes, goes back to the picker with the times and the note" do
     coach.update!(reschedule_times_limit: 2)
     words, ENV["BLOCKED_WORDS"] = ENV["BLOCKED_WORDS"], "rascal"
@@ -287,6 +322,18 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Daniel has no free time as far as the picker goes: the page says until when it looked, with a way to write to him" do
+    CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2027, 1, 31), set_at: t("2026-12-12 08:00"))
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "this_lesson" }
+      # 14 Jan is the last day that can be picked.
+      assert_select "p", "Daniel has no free times before Fri 15 Jan. Message Daniel to find a time."
+      assert_select "a.web-button[href='/chat/daniel-reyes']", "Message Daniel"
+      assert_select "a.web-keep[href=?]", page
+    end
+  end
+
   test "a one-off lesson goes straight to the times" do
     at_sample_time do
       post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
@@ -350,6 +397,9 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       post "#{page}/move", params: { scope: "all_later", times: [ "2026-12-13T08:00:00+08:00" ] }
       assert_redirected_to "#{page}/move?scope=all_later"
+      post "#{page}/move", params: { scope: "until", until_on: "2027-01-02", times: [ "2026-12-13T08:00:00+08:00" ] }
+      follow_redirect!
+      assert_select "h1", "Move the lessons from Sat 19 Dec to Sat 2 Jan"
       post "#{page}/move", params: { scope: "until", until_on: "2027-01-02", times: [ "2026-12-20T09:00:00+08:00", "2026-12-20T10:00:00+08:00" ] }
       assert_redirected_to page
       follow_redirect!

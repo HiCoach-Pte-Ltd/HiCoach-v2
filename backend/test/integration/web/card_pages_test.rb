@@ -529,6 +529,85 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "each way to pay what is owed keeps the way back to the package: Pay now, a card that can't be checked, and the bank's approval" do
+    package = "/p/K7QM4-XP2RD"
+    here = "/account/card?#{{ return_to: package }.to_query}"
+    give_card(lisa)
+    owed = owed_lesson
+    owed.update!(reason: "needs_approval")
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        get here
+        assert_select "form[action='/account/card/pay'] input[name=return_to][value=?]", package
+        assert_select "section.web-ask a[href=?]", "/account/pay/#{owed.lesson_id}?#{{ return_to: here }.to_query}", text: "Approve it with your bank"
+        fake.down = true
+        post "/account/card/pay", params: { return_to: package }
+        assert_redirected_to here
+      end
+    end
+  end
+
+  test "a card found from before while something is owed: this page again, with Pay now and not the way on" do
+    owed_lesson
+    package = "/p/K7QM4-XP2RD"
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        post "/account/card/setup", as: :json
+        assert_equal "/account/card", URI(response.parsed_body["next"].to_s).path
+        get "/account/card", params: { return_to: package }
+        assert_select ".web-notice[role=status]", "Your card is saved."
+        assert_select "button", "Pay S$80 now"
+        assert_select ".web-card-page a.web-button", 0
+        assert_empty fake.captured
+      end
+    end
+  end
+
+  test "a lesson and a package's credit are owed: Pay now says and takes the lesson's money alone, as the credit is paid another way" do
+    give_card(lisa)
+    lesson = owed_lesson
+    package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    purchase = PackagePurchase.create!(package: package, coach_profile: package.coach_profile, sport: package.sport, payer: lisa, hours: 10,
+                                       price_cents: 95_500, expiry_weeks: 52, payout: "upfront", status: "paid", paid_at: t("2026-12-01 09:00"))
+    credit = UnpaidCharge.create!(package_purchase: purchase, payer: lisa, amount_cents: 36_604, reason: "package_disputed")
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+        assert_select "section.web-ask h2", "S$446.04 to pay"
+        assert_select "form[action='/account/card/pay'] button", "Pay S$80 now"
+        post "/account/card/pay", params: { shown_cents: css_select("form[action='/account/card/pay'] input[name=shown_cents]").sole["value"] }
+        assert_equal [ 8000 ], fake.captured.map(&:last)
+      end
+    end
+    assert_equal [ true, false ], [ lesson.reload.paid?, credit.reload.paid? ]
+  end
+
+  test "a class's payment that didn't go through leads to the class's page" do
+    card = give_card(lisa)
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), capacity: 4, min_students: 1, title: "Clinic",
+                                     starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"), location_name: "Kallang Tennis Centre",
+                                     cancellation_window_hours: 24, rates: (1..4).to_h { [ _1.to_s, 6000 ] })
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "cancelled")
+    CardPayment.create!(group_class_place: place, payer: lisa, payment_card: card, amount_cents: 6000, status: "failed",
+                        failure_code: "issuer_declined", settled_at: t("2026-12-11 10:00"))
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+        see = css_select("#card-failed ~ p a").sole
+        assert_equal "See the class", see.text
+        get see["href"]
+        assert_response :ok
+        assert_select "h1", /Clinic/
+      end
+    end
+  end
+
   test "an expired card is shown as expired" do
     give_card(lisa, expiry_month: 11, expiry_year: 2026)
     with_payments do
