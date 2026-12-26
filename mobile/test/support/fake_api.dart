@@ -26,7 +26,7 @@ import 'parse_example.dart' show readExample;
 class FakeAdapter implements HttpClientAdapter {
   FakeAdapter(this.reply);
 
-  final FutureOr<ResponseBody> Function(RequestOptions) reply;
+  FutureOr<ResponseBody> Function(RequestOptions) reply;
   final requests = <RequestOptions>[];
 
   /// While set, every answer waits for it (a call still in flight).

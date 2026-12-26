@@ -137,6 +137,10 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onServerTime: (now) => ref.read(clockDriftProvider.notifier).heard(now),
     isWeb: ref.watch(isWebProvider),
     // Read lazily: the session controller itself uses this client.
+    signedIn: () => switch (ref.read(sessionControllerProvider)) {
+      SignedIn(:final user) => user.id,
+      _ => null,
+    },
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
         .onUnauthorized(sent, error),

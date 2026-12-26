@@ -81,8 +81,12 @@ class AnswerResult {
   const AnswerResult.done(this.message) : ok = true;
   const AnswerResult.failed(this.message) : ok = false;
 
+  /// Nothing to say for a sign-in that has ended.
+  AnswerResult.refused(ApiError e)
+    : this.failed(e.status == 401 ? null : e.message);
+
   final bool ok;
-  final String message;
+  final String? message;
 }
 
 class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
@@ -183,7 +187,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(homeControllerProvider)
           ..invalidate(lessonDetailsProvider(request.lesson.id));
       }
-      return AnswerResult.failed(e.message);
+      return AnswerResult.refused(e);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
       return const AnswerResult.failed(unreadableAnswer);
@@ -226,7 +230,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(homeControllerProvider)
           ..invalidate(lessonDetailsProvider(lessonId));
       }
-      return AnswerResult.failed(e.message);
+      return AnswerResult.refused(e);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
       return const AnswerResult.failed(unreadableAnswer);
@@ -285,7 +289,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(homeControllerProvider)
           ..invalidate(groupClassProvider(classId));
       }
-      return AnswerResult.failed(e.message);
+      return AnswerResult.refused(e);
     }
   }
 

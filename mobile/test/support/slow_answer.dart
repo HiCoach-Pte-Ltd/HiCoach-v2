@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_api.dart';
@@ -35,6 +36,33 @@ Future<void> answeredAfter(
   answer();
   await t.pumpAndSettle();
   expect(t.takeException(), isNull);
+}
+
+/// Signs out while an answer is held and, with [another], signs in another
+/// coach, whose own answers come at once.
+Future<void> changeSignIn(
+  WidgetTester t,
+  TestApp app, {
+  required bool another,
+}) async {
+  final reply = app.adapter.reply;
+  app.adapter
+    ..hold = null
+    ..reply = (o) => (o.method, o.path) == ('POST', '/api/v1/sessions')
+        ? jsonReply(201, {
+            'token': 'another',
+            'user': {...userJson(), 'id': 'another', 'name': 'Ben Ong'},
+          })
+        : reply(o);
+  final session = app.container.read(sessionControllerProvider.notifier);
+  unawaited(session.signOut());
+  await t.pumpAndSettle();
+  if (another) {
+    unawaited(session.signInWithEmail('ben@example.sg', 'a password'));
+    await t.pumpAndSettle();
+  }
+  final now = app.container.read(sessionControllerProvider);
+  expect(now is SignedIn ? now.user.id : null, another ? 'another' : null);
 }
 
 /// Goes to another page, as a tab or a notice does.

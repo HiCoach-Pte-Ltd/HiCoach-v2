@@ -20,7 +20,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
-import '../../support/slow_answer.dart' show goTo, slow;
+import '../../support/slow_answer.dart';
 import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
@@ -412,6 +412,26 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', home), hasLength(read + 1));
   });
+
+  for (final another in [false, true]) {
+    testPhone('the answer is left out once the sign-in has changed '
+        '(${another ? 'another coach' : 'nobody'})', (t) async {
+      final app = walletApp(
+        replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+      );
+      await openWallet(t, app);
+      await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+      await t.pumpAndSettle();
+      await answeredAfter(
+        t,
+        app,
+        find.widgetWithText(TextButton, 'Withdraw'),
+        () => changeSignIn(t, app, another: another),
+      );
+      expect(app.requestsTo('POST', _withdrawals), hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
 
   testPhone('a refused withdrawal says why and loads the wallet again', (
     t,

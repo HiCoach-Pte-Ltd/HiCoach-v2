@@ -9,7 +9,6 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/auth/session_controller.dart';
 import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -443,17 +442,10 @@ class _StudentHolidayReviewScreenState
     final router = GoRouter.of(context);
     final container = ProviderScope.containerOf(context);
     final asked = container.read(studentHolidayProvider)?.asks;
-    String? signedIn() => switch (container.read(sessionControllerProvider)) {
-      SignedIn(:final user) => user.id,
-      _ => null,
-    };
-    final coach = signedIn();
     try {
       final notice = await container
           .read(studentHolidayProvider.notifier)
           .submit();
-      // Signed out since: not for whoever has the phone now.
-      if (signedIn() != coach) return;
       if (mounted && stillOpen(this)) {
         replacePage(context, Routes.studentHolidayDone);
       } else if (container.read(studentHolidayProvider)?.asks != asked) {
@@ -465,7 +457,7 @@ class _StudentHolidayReviewScreenState
         router.push(Routes.studentHolidayDone);
       }
     } on ApiError catch (e) {
-      if (e.status == 401 || signedIn() != coach) return;
+      if (e.status == 401) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));

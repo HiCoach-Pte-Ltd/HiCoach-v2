@@ -216,12 +216,14 @@ class PhoneCalendarSync {
   /// iOS: the screen has asked first. Gives the server's notice when lessons
   /// may still be in the Google Calendar it replaced.
   Future<String?> turnOn({required bool replace}) async {
-    final json = await _ref
-        .read(apiClientProvider)
-        .put(
-          '/api/v1/calendar/phone',
-          body: {'phone_id': await phoneId(), 'replace': replace},
-        );
+    final api = _ref.read(apiClientProvider);
+    final still = api.samePerson();
+    final phone = await phoneId();
+    still();
+    final json = await api.put(
+      '/api/v1/calendar/phone',
+      body: {'phone_id': phone, 'replace': replace},
+    );
     await _memo.write(appleCalendarOn);
     unawaited(run());
     return json['notice'] as String?;
@@ -356,13 +358,14 @@ class PhoneCalendarSync {
       from: now,
       to: now.add(busyAhead),
     );
+    final phone = await phoneId();
     if (!_still(login)) return;
     await _ref
         .read(apiClientProvider)
         .put(
           '/api/v1/calendar/phone/busy',
           body: {
-            'phone_id': await phoneId(),
+            'phone_id': phone,
             'spans': [for (final s in inPieces(spans).take(most)) s.toJson()],
           },
         );
@@ -384,6 +387,7 @@ class PhoneCalendarSync {
         : const <HiCoachEvent>[];
     final sorted = [...events]
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final phone = await phoneId();
     if (!_still(login)) return;
     final answer = SyncAnswer.fromJson(
       await _ref
@@ -391,7 +395,7 @@ class PhoneCalendarSync {
           .post(
             '/api/v1/calendar/phone/sync',
             body: {
-              'phone_id': await phoneId(),
+              'phone_id': phone,
               'calendar_found': found,
               'events': [for (final e in sorted.take(most)) e.toJson()],
             },

@@ -329,6 +329,7 @@ class _BalanceState extends ConsumerState<_Balance> {
           ),
         );
     } on ApiError catch (e) {
+      if (e.status == 401) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
