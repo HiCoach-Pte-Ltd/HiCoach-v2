@@ -548,11 +548,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
 
   Future<void> _ask(BookingScreen screen) async {
     if (_sending || _detailsLoading) return;
+    // The price and rules sent are the ones they saw: a place picked on a slow
+    // line can add its distance charge behind the question, and the API then
+    // refuses.
+    final details = _details;
     // A class with no place yet, or a new child with no name or birth year,
     // is refused first, so the weekly question isn't asked for nothing.
-    // The price and rules sent are the ones they saw: a place picked on a slow line can
-    // add its distance charge behind the question, and the API then refuses.
-    final details = _details;
     if (details?.weekly case final weekly?
         when !form.repeat &&
             !form.needsPlace &&

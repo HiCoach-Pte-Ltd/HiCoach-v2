@@ -723,6 +723,10 @@ void main() {
       await _tap(t, _filled(_payNow));
       expect(find.text(r'S$80 to pay'), findsNothing);
       expect(find.text(sentence), findsOneWidget);
+
+      // Back in the app later, with still nothing owed, it was paid.
+      await awayAndBack(t);
+      expect(find.text(sentence), findsNothing);
     });
 
     for (final (status, code, sentence) in [

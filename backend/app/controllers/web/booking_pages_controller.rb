@@ -219,7 +219,7 @@ module Web
       @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with(book), sending: page.asking_sending, steps: page.steps(book),
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: money_words(page, book),
-                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents,
+                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => page.asking_shown_cents(book) || params[:shown_cents],
                                                                                                           "shown" => ::Requests::Book.shown(@coach)) }
       # Going back by the page's own link finds the picks as they were.
       flash[:book_kept] = keep_picks

@@ -204,6 +204,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     final read = await ref.read(cardScreenProvider.notifier).follow();
     if (read == null || !mounted) return;
     final (:before, :now) = read;
+    // Paid meanwhile: that a payment was unsure is no longer news.
+    if (now.owed == null && _refusal?.at == _At.pay) {
+      setState(() => _refusal = null);
+    }
     if (now.card != before.card) _unanswered = null;
     final pay = (before.owed?.payButton, now.owed?.payButton);
     if (pay case (final was?, final label?) when was != label) {

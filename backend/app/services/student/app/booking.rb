@@ -118,7 +118,7 @@ module Student
       # none_line: in place of the card screen's own.
       def self.asking(page, book, weekly:, card:)
         { steps: page.steps(book), line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with(book)), times: page.asking_times(book.asked, weekly: weekly),
-          money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" "), shown_cents: book.shown_cents }
+          money_line: [ book.promo_line, page.weekly_price_line(book), page.request_money_line(book) ].compact.join(" "), shown_cents: page.asking_shown_cents(book) }
       end
 
       def self.approve(held, user, now:)

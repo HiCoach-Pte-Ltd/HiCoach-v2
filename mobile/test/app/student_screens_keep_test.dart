@@ -561,6 +561,15 @@ void main() {
       await _tapText(t, 'Accept');
       final sent = app.requestsTo('POST', '$_link/accept').single.data as Map;
       expect(find.text(sent['shown_place'] as String), findsOneWidget);
+
+      // Words half typed stay, whatever is picked meanwhile.
+      await typeIn(t, 'Where would you like the lesson?', 'My con');
+      server.answers['GET $_link'] = asking('Kallang Tennis Centre');
+      await awayAndBack(t);
+      expect(find.text('My con'), findsOneWidget);
+      await _tapText(t, 'Accept');
+      expect(find.textContaining('keep Kallang Tennis Centre'), findsOneWidget);
+      expect(app.requestsTo('POST', '$_link/accept'), hasLength(1));
     });
 
     _testPhone('a booking on its way is sent once', (t) async {

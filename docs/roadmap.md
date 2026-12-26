@@ -516,6 +516,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   174. M277 (money): a student cancels free, approves at the bank only afterwards, and the bank takes the money. Recommended: credit with that coach, as today, and a notice in the app at once. Nothing changes before the answer.
   175. M278 (money): a package bought by hand waits for the bank, and meanwhile the card is declined for a lesson that is over. Do the new hours pay for that lesson? Recommended: no, as today, the student pays it by card. Only a package that renews by itself pays what is owed.
   176. D132 (money): does a coach's first payout wait until staff have checked their ID on a short video call? Recommended: yes, for coaches from the old app too, so the calls start in the weeks before the night.
+  177. M279 (money): a lesson from the old app within 48 hours of the move loses its hold. Does the coach decide (11 Dec), or does it always go ahead (M116)? Recommended: the coach decides, as today.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
