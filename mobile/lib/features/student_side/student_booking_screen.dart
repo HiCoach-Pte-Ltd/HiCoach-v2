@@ -732,9 +732,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         // The code stays in its row, opened to fix it or take it out.
         if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
-      // The new price or rule shows, with everything else as it was typed.
+      // The new price or rule shows, with everything else as it was typed; on
+      // the times and the custom time too, for who goes back.
       if (code == 'book_price_changed' || code == shownChanged) {
-        return _readDetails(screen);
+        ref.invalidate(bookingScreenProvider(_key));
+        if (custom != null) await _readCustom(custom.query);
+        if (mounted && _step == _Step.details) await _readDetails(screen);
+        return;
       }
       if (e is! ApiError || !_cardRefusals.contains(code)) return;
       // "Your card", to add a card or pay what is owed. A card saved there

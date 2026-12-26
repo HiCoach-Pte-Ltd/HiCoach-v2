@@ -112,7 +112,7 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
   end
 
   test "a review left open: what it would do by now isn't what it said, so it is asked again with the reason, and nothing is done" do
-    changed = "What this changes for your lessons is different now, so nothing is done yet. Check it and press again."
+    changed = "What happens to your lessons has changed, so nothing is done yet. Check it and press again."
     fields = -> { css_select("form.web-sheet input[type=hidden]").reject { _1["name"] == "authenticity_token" }.map { [ _1["name"], _1["value"] ] } }
     ask_again = lambda do |path, date, said|
       old = fields.call

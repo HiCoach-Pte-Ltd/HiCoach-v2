@@ -40,11 +40,14 @@ module GroupClasses
 
     # What joining the class, or its waiting list, agrees to, to compare and never to show (Shown): when it is, the price
     # at each class size, the place, and what its other weeks cost and where they are when that differs. The court isn't in
-    # it: only those with a place read it, and they are told of another one. When cancelling stops being free isn't either:
-    # the page names that time, and a class keeps it. shortcut: the other weeks are compared by their sentence, so new
-    # words for it ask everyone with an open page to press once more; compare the facts if that ever matters.
+    # it: only those with a place read it, and they are told of another one. For a weekly class, whether its next class is
+    # late to cancel by now (late_week_line); a one-off class's page names that time itself.
+    # shortcut: the other weeks are compared by their sentence, so new words for it ask everyone with an open page to
+    # press once more; compare the facts if that ever matters.
     def self.shown(group_class, now)
-      others = group_class.group_class_series&.then { group_class.change_line(_1.coming_weeks(now), court: false) }
+      if (series = group_class.group_class_series)
+        others = [ group_class.change_line(series.coming_weeks(now), court: false), now > group_class.cancellation_window_closes_at ]
+      end
       Digest::SHA256.hexdigest([ group_class.starts_at.to_i, group_class.ends_at.to_i, Price.rows(group_class).map { _1.values_at(:students, :price_cents) },
                                  group_class.location_name, group_class.place_id, others ].to_json)
     end

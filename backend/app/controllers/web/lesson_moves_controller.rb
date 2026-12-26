@@ -21,16 +21,16 @@ module Web
       redirect_to lesson_path
     end
 
-    # POST /home/lessons/:id/move {times: [ISO 8601], note, scope, until_on}: scope until or
+    # POST /home/lessons/:id/move {times: [ISO 8601], note, scope, until_on, shown}: scope until or
     # all_later changes the weekly lesson from this one, with one new time.
     def create
       ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: text_param(:note), scope: params[:scope],
-                                                    until_on: until_on_param, now: Time.current).call
+                                                    until_on: until_on_param, now: Time.current, shown: text_param(:shown)).call
       flash[:notice] = ::Student::MovePage.sent_notice(@lesson)
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message
-      return redirect_to(lesson_path) unless e.code == "slot_not_offered"
+      return redirect_to(lesson_path) unless [ "slot_not_offered", Shown::CODE ].include?(e.code)
 
       # The picker again, with the note and the times that can still be had as they were.
       flash[:note] = text_param(:note).to_s.first(::Reschedules::Ask::NOTE_MAX_LENGTH).presence

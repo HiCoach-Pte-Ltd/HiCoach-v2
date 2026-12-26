@@ -2,13 +2,14 @@ module GroupClasses
   # The coach chooses whether a student who cancelled late still counts towards the class size (spec,
   # "Paying for a class", Joshua, 11 Dec 2026; LateCancel). The choice is final. The student pays the
   # same either way. Refused (Requests::Refused): not_waiting (chosen already, nothing to choose any
-  # more, or the class has started).
+  # more, or the class has started), shown_changed (the others would pay something else than the choices said).
   class AnswerLateCancel
-    def initialize(group_class, place_id, counts:, now:)
+    def initialize(group_class, place_id, counts:, now:, shown: nil)
       @class = group_class
       @place_id = place_id
       @counts = counts
       @now = now
+      @shown = shown
     end
 
     def call
@@ -16,6 +17,7 @@ module GroupClasses
         place = LateCancel.waiting(@class.reload, now: @now).find { _1.id == @place_id }
         raise Requests::Refused.new("not_waiting", why_not) unless place
 
+        Shown.check!(@shown, LateCancel.shown(@class), Copy.refusal("late_cancel_changed"))
         place.update!(still_counts: @counts)
         LessonEvent.record!(@class, "counted", at: @now, user: @class.coach_profile.user, data: { learner: place.learner_id, counts: @counts })
         place

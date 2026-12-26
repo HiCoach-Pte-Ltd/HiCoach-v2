@@ -45,6 +45,8 @@ module Copy
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
     # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
     "already_cancelled" => "This lesson is already cancelled.",
+    # cancel_cost_changed too, when "this and all future lessons" would cancel other lessons than the page listed
+    "cancel_lessons_changed" => "The lessons this cancels have changed, so nothing is cancelled yet. Check them and press again.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
     # shown_changed (Shown), for the coach's cancel sheets and "Skip weeks"
     "cancel_changed" => "What happens when you cancel has changed, so nothing is cancelled yet. Check it and press again.",
@@ -68,6 +70,8 @@ module Copy
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: it's cancelled, you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
+    # shown_changed, for the same choice
+    "late_cancel_changed" => "What the other students pay has changed, so nothing is saved yet. Check it and choose again.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
@@ -92,7 +96,7 @@ module Copy
     "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
     # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
-    "holiday_does_other" => "What this changes for your lessons is different now, so nothing is done yet. Check it and press again.",
+    "holiday_does_other" => "What happens to your lessons has changed, so nothing is done yet. Check it and press again.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",
@@ -146,8 +150,8 @@ module Copy
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
-    "class_changed" => "Something about this class has changed, so nobody has joined yet. Check it and press again.",
-    "class_wait_changed" => "Something about this class has changed, so nobody was put on the waiting list. Check it and press again.",
+    "class_changed" => "Something about this class has changed, so no place is booked yet. Check it and press again.",
+    "class_wait_changed" => "Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again.",
     "class_way_changed" => "Something about this class has changed, so your choice for the waiting list isn't changed yet. Check it and press again.",
     "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Choose who is joining, or type a child's name.",
@@ -361,9 +365,9 @@ module Copy
   # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
   def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
 
-  # shown_changed, for a lesson moved since the cancel sheet was opened.
-  def self.moved_since(starts_at)
-    "This lesson was moved to #{day_time(starts_at)}, so nothing is cancelled yet. Check it and press again."
+  # For a lesson moved since the page to cancel it, or to ask to move it, was opened. not_yet: what the press didn't do.
+  def self.moved_since(starts_at, not_yet: "nothing is cancelled yet")
+    "This lesson was moved to #{day_time(starts_at)}, so #{not_yet}. Check it and press again."
   end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).

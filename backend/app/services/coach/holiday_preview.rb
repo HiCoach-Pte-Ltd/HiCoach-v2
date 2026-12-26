@@ -54,12 +54,12 @@ module Coach
         done: nil }
     end
 
-    # What setting it does, to compare and never to show (Shown): each lesson, week and class cancelled, when it is and
-    # whether it gives a penalty point, and each request declined.
+    # What setting it does, to compare and never to show (Shown): each lesson, week and class cancelled, when it is,
+    # whether it gives a penalty point and the credit that goes back, and each request declined.
     def shown = Digest::SHA256.hexdigest(facts.to_json)
 
     def facts
-      [ items.map { [ _1.lesson&.id || _1.series.id, _1.starts_at.to_i, _1.decision&.penalty_reason ] },
+      [ items.map { [ _1.lesson&.id || _1.series.id, _1.starts_at.to_i, _1.decision&.penalty_reason, _1.payment&.freed&.back&.minutes ] },
         classes.map { [ _1.id, _1.starts_at.to_i, late_classes.include?(_1) ] }, declined_requests.map(&:id) ]
     end
 
