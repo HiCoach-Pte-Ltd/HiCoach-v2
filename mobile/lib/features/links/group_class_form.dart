@@ -51,8 +51,9 @@ class GroupClassForm extends ConsumerStatefulWidget {
   /// sport: the API then needs no telling.
   final String? sportId;
 
-  /// Where the coach picks [sportId]; null with one sport.
-  final Widget? sportChoice;
+  /// Where the coach picks [sportId], off while the class is being [sending];
+  /// null with one sport.
+  final Widget? Function({required bool sending})? sportChoice;
 
   @override
   ConsumerState<GroupClassForm> createState() => _GroupClassFormState();
@@ -425,7 +426,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
                 'What you wrote about the class is still here, further down. '
                 'Choose the time, place, class size and rates again.',
           ),
-        ?widget.sportChoice,
+        ?widget.sportChoice?.call(sending: _sending),
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
@@ -463,7 +464,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
         label: _repeats ? 'First class' : 'Date',
         value: SgFormat.day(_date),
         icon: Symbols.calendar_today_rounded,
-        onTap: _pickDate,
+        onTap: _sending ? null : _pickDate,
       ),
       HcSideBySide(
         children: [
@@ -471,7 +472,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
             label: 'Start',
             value: _start,
             items: {for (final m in linkStartMinutes) m: clock(m)},
-            onChanged: (v) => _setTime(() => _start = v),
+            onChanged: _sending ? null : (v) => _setTime(() => _start = v),
           ),
           LinkDropdown<int>(
             label: 'Length',
@@ -480,7 +481,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
               for (final m in linkLengths)
                 m: SgFormat.length(Duration(minutes: m)),
             },
-            onChanged: (v) => _setTime(() => _length = v),
+            onChanged: _sending ? null : (v) => _setTime(() => _length = v),
           ),
         ],
       ),
@@ -491,7 +492,9 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _repeats,
-        onChanged: (v) => _setTime(() => _repeats = v, picksTime: false),
+        onChanged: _sending
+            ? null
+            : (v) => _setTime(() => _repeats = v, picksTime: false),
         title: Text(
           'Repeats',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -511,7 +514,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
               ? 'No end date'
               : '${SgFormat.day(endsOn)} ${endsOn.year}',
           icon: Symbols.calendar_today_rounded,
-          onTap: _pickEndDate,
+          onTap: _sending ? null : _pickEndDate,
         ),
         if (endsOn == null)
           Text(
@@ -522,7 +525,9 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: () => _setTime(() => _endsOn = null, picksTime: false),
+              onPressed: _sending
+                  ? null
+                  : () => _setTime(() => _endsOn = null, picksTime: false),
               child: const Text('Remove the end date'),
             ),
           ),
@@ -575,21 +580,25 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
             label: 'Most students',
             value: _capacity,
             items: {for (var n = minClassSize; n <= maxClassSize; n++) n: '$n'},
-            onChanged: (v) => setState(() {
-              _sizePicked = true;
-              _capacity = v;
-              if (_minimum > v) _minimum = v;
-            }),
+            onChanged: _sending
+                ? null
+                : (v) => setState(() {
+                    _sizePicked = true;
+                    _capacity = v;
+                    if (_minimum > v) _minimum = v;
+                  }),
           ),
           LinkDropdown<int>(
             key: ValueKey('least-$_capacity-$_minimum'),
             label: 'Needs at least',
             value: _minimum,
             items: {for (var n = 1; n <= _capacity; n++) n: '$n'},
-            onChanged: (v) => setState(() {
-              _sizePicked = true;
-              _minimum = v;
-            }),
+            onChanged: _sending
+                ? null
+                : (v) => setState(() {
+                    _sizePicked = true;
+                    _minimum = v;
+                  }),
           ),
         ],
       ),
@@ -653,7 +662,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
       ),
       WhoCanFind(
         listed: _listed,
-        onChanged: (v) => setState(() => _listed = v),
+        onChanged: _sending ? null : (v) => setState(() => _listed = v),
       ),
       HcTextField(
         label: 'What students need first',
