@@ -1,12 +1,14 @@
-import 'dart:ui' show Size;
+import 'dart:async';
+import 'dart:ui' show Color, Size;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph, TextSelection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/features/payments/bank_account_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, FilledButton, TextButton, TextField, ValueKey;
+    show AlertDialog, FilledButton, Text, TextButton, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -427,6 +429,40 @@ void main() {
       find.text('test message for bank_account_unavailable'),
       findsOneWidget,
     );
+  });
+
+  testPhone('while it is saved the bank picked is Grey and said to be off', (
+    t,
+  ) async {
+    final app = bankApp();
+    await _go(t, app, Routes.settingsBankAccount);
+    await _chooseBank(t, 'DBS / POSB');
+    await t.enterText(_field('bank-account-number'), '123456789');
+    await t.pumpAndSettle();
+    final reply = app.adapter.reply;
+    final answer = Completer<ResponseBody>();
+    app.adapter.reply = (o) => o.method == 'PUT' ? answer.future : reply(o);
+    final bank = find.text('DBS / POSB');
+    void looks({required Color words, required bool on}) {
+      expect(t.widget<Text>(bank).style!.color, words);
+      expect(
+        t.getSemantics(bank),
+        isSemantics(
+          label: 'DBS / POSB',
+          hasEnabledState: true,
+          isEnabled: on,
+          hasTapAction: on,
+        ),
+      );
+    }
+
+    looks(words: HiCoachColors.brand.ink, on: true);
+    await t.tap(find.byKey(const ValueKey('bank-account-save')));
+    await t.pump(const Duration(milliseconds: 400));
+    looks(words: HiCoachColors.brand.grey, on: false);
+    answer.complete(errorReply(422, 'bank_account_number'));
+    await t.pumpAndSettle();
+    looks(words: HiCoachColors.brand.ink, on: true);
   });
 
   testPhone('where payments are off there is no form', (t) async {

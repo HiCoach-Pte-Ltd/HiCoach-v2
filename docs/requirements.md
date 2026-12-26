@@ -1132,7 +1132,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   6. The code shows in capitals as the coach types it.
   7. The weeks box shows only with "A set number of weeks". Its label is "Number of weeks, 1 to 52", and it takes no number above 52.
   8. The lines under the discount are asked for 0.4 seconds after typing stops. "Working out what you receive…" shows until they arrive. A number the server refuses shows its sentence in grey. Nothing shows for what isn't a number.
-  9. The app checks nothing itself. "Save code" sends what was typed, and a refusal shows the server's sentence in red above the button. Typing again clears it.
+  9. The app checks nothing itself. "Save code" sends what was typed, and a refusal shows the server's sentence in red above the button. Typing again clears it. While it is sent the button says "Saving…" (Recommended: Claude's choice, 26 Dec 2026).
   10. The coach types an amount in dollars ("10.50"), and the app sends it in cents.
   11. The last day comes from a calendar that runs from today to a year ahead. With none picked the button reads "No last day". "Remove the last day" clears a picked day.
 - A coach's own code on a lesson booked from their page, built 22 Dec 2026 (slice 11, piece 13, first part: hicoach.app and the server). HiCoach's own codes are taken since the second part (below). Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.

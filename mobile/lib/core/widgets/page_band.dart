@@ -353,7 +353,7 @@ class HcBandButton extends StatelessWidget {
       icon: icon == null ? null : Icon(icon, size: 20),
       style: TextButton.styleFrom(
         foregroundColor: dark ? c.emerald400 : c.emerald700,
-        disabledForegroundColor: c.grey,
+        disabledForegroundColor: dark ? c.greyOnDark : c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
       label: HcLayout.largeTextOf(context)
           ? HcWholeWords(label, semanticsLabel: semanticsLabel)

@@ -290,6 +290,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                       : () => context.push(Routes.signInEmail),
                                   style: TextButton.styleFrom(
                                     foregroundColor: c.emerald400,
+                                    disabledForegroundColor: c.greyOnDark,
                                   ),
                                   child: const Text('Sign in with email'),
                                 ),
@@ -375,7 +376,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ),
         TextButton(
           onPressed: _busy ? null : () => context.push(Routes.signInEmail),
-          style: TextButton.styleFrom(foregroundColor: c.emerald400),
+          style: TextButton.styleFrom(
+            foregroundColor: c.emerald400,
+            disabledForegroundColor: c.greyOnDark,
+          ),
           child: const Text('Sign in with email'),
         ),
       ] else ...[
