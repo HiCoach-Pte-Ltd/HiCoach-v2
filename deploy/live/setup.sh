@@ -1293,8 +1293,19 @@ restore_test() {
 }
 
 # Which database a server uses: "jobs hicoach-live-task" or "services hicoach-live-web".
+# For the web server, that of each version visitors get, one on a line: after a release that didn't start it isn't the newest one.
 database_of() {
-  gcloud run "$1" describe "$2" --region="$REGION" --project "$PROJECT" --format=json | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4
+  local kind=$1 name=$2 one serving
+  if [ "$kind" = services ]; then
+    kind=revisions
+    serving=$(gcloud run services describe "$name" --region="$REGION" --project "$PROJECT" --format=json | python3 -c '
+import json, sys
+print("\n".join(t["revisionName"] for t in json.load(sys.stdin)["status"]["traffic"] if t.get("percent")))') || return 1
+    [ -n "$serving" ] || return 1
+  fi
+  for one in ${serving:-$name}; do
+    gcloud run "$kind" describe "$one" --region="$REGION" --project "$PROJECT" --format=json < /dev/null | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4 || return 1
+  done
 }
 
 restore_done() {
@@ -1307,7 +1318,7 @@ restore_done() {
     there gcloud run "$kind" describe "$thing" --region="$REGION" --project "$PROJECT" || continue
     uses=$(database_of "$kind" "$thing") || uses=""
     [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was deleted. Wait a minute and run it again."
-    [ "$uses" != "$PROJECT:$REGION:$RESTORE" ] || halt "HiCoach uses this copy now, so it can't go. Delete the variable LIVE_CLOUD_SQL on GitHub, run the Live workflow, and paste this again. Nothing was deleted."
+    ! grep -qxF "$PROJECT:$REGION:$RESTORE" <<< "$uses" || halt "HiCoach uses this copy now, so it can't go. Delete the variable LIVE_CLOUD_SQL on GitHub, run the Live workflow until it is green, and paste this again. Nothing was deleted."
   done
   step "Deleting the copy $RESTORE, and only that"
   gcloud sql instances patch "$RESTORE" --project "$PROJECT" --no-deletion-protection > /dev/null
@@ -1325,7 +1336,7 @@ lost_hours() {
     read -r kind thing <<< "$kind"
     uses=$(database_of "$kind" "$thing") || uses=""
     [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was read. Wait a minute and run it again."
-    [ "$uses" != "$PROJECT:$REGION:$DATABASE" ] || halt "HiCoach still uses the damaged database, $DATABASE. Do step 5 first (docs/deploy/bad-days.md): LIVE_CLOUD_SQL, then the release. Nothing was read."
+    ! grep -qxF "$PROJECT:$REGION:$DATABASE" <<< "$uses" || halt "HiCoach still uses the damaged database, $DATABASE. Do step 5 first (docs/deploy/bad-days.md): LIVE_CLOUD_SQL, then the release. Nothing was read."
   done
   say "HiCoach uses the database $uses."
   read -r -p "The time the database went back to, Singapore time (like 2026-12-24 14:05): " at || true

@@ -15,11 +15,14 @@ class LostHoursCommandTest < ActiveSupport::TestCase
   end
   teardown { FileUtils.rm_rf(@fake) }
 
-  def uses(database, web: database)
-    { "task.json" => database, "web.json" => web }.each do |file, name|
+  # broken: the newest version of the web server, which didn't start, so visitors still get web-1.
+  def uses(database, web: database, broken: web)
+    { "task.json" => database, "web-1.json" => web, "web-2.json" => broken }.each do |file, name|
       annotations = name ? { "run.googleapis.com/cloudsql-instances" => "hicoach-live:asia-southeast1:#{name}" } : {}
       File.write(File.join(@fake, file), JSON.pretty_generate(spec: { template: { metadata: { annotations: annotations } } }))
     end
+    newest = JSON.parse(File.read(File.join(@fake, "web-2.json")))
+    File.write(File.join(@fake, "web.json"), JSON.pretty_generate(newest.merge(status: { traffic: [ { revisionName: "web-1", percent: 100 }, { revisionName: "web-2", tag: "new" } ] })))
   end
 
   def run_it(at, list, command: "lost-hours", **env)
@@ -64,7 +67,7 @@ class LostHoursCommandTest < ActiveSupport::TestCase
     copy = File.join(@fake, "things/sql_instances--hicoach-restore-test")
     [ "run_jobs--hicoach-live-task", "run_services--hicoach-live-web" ].each { File.write(File.join(@fake, "things", _1), "") }
     File.write(copy, "")
-    [ [ "hicoach-restore-test", {} ], [ "hicoach-live", { web: "hicoach-restore-test" } ], [ nil, {} ] ].each do |database, web|
+    [ [ "hicoach-restore-test", {} ], [ "hicoach-live", { web: "hicoach-restore-test" } ], [ "hicoach-live", { web: "hicoach-restore-test", broken: "hicoach-live" } ], [ nil, {} ], [ "hicoach-live", { web: nil } ] ].each do |database, web|
       uses(database, **web)
       said, well = run_it("", "", command: "restore-done")
       assert_not well, said

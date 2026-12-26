@@ -97,9 +97,9 @@ at the copy for a while. What somebody does while it looks at the copy is lost.
 5. `bash live.sh lost-hours`. For the time, type one hour before step 1, like `2027-01-05 14:05`.
    Good: the first line ends in `hicoach-restore-test`, and then a list or "Nothing is left". **Put nothing right:** the live database knows those payments.
 6. **Back again.** Delete the variable `LIVE_CLOUD_SQL`, and run **Live** once more, jobs `off`. Then paste `bash live.sh lost-hours` again.
-   Good: it stops with "HiCoach still uses the damaged database, hicoach-live". Here that is what you want: HiCoach is home.
+   Good: the run is green, and the paste stops with "HiCoach still uses the damaged database, hicoach-live". Here that is what you want: HiCoach is home.
 7. `bash live.sh restore-done` deletes the copy. It refuses while HiCoach still uses it.
-8. Run **Live** with the jobs `on`, if they were on before. `bash live.sh check` has no `RED`.
+8. **Not before step 6 is green:** run **Live** with the jobs `on`, if they were on before. `bash live.sh check` has no `RED`.
 
 Send Claude the time each step took. **Stuck half way?** Steps 6 and 8 bring everything back. Tell Claude first if step 6 is red.
 
