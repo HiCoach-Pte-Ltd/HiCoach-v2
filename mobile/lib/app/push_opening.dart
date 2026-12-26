@@ -162,7 +162,8 @@ void readAfterLostAnswer(ProviderContainer app) {
 /// the phone after that login signed out here) opens Home and nothing else:
 /// the server says which login each push is for. A notice that says no login
 /// and waited for a sign-in opens Home too, as it may be anyone's. A sign-in
-/// that hasn't chosen its side yet drops the notice.
+/// that hasn't chosen its side yet, or is still asked for a name or a number,
+/// drops the notice, which stays unread in the list.
 ///
 /// Starts with each sign-in (AppFrame calls [signedIn]), after
 /// [PushDevices] has started Firebase; nothing happens on a build without
@@ -262,7 +263,7 @@ class PushOpening {
       return;
     }
     // Signing up isn't finished: nothing opens, and nothing is kept.
-    if (session.side == null) return;
+    if (session.signingUp) return;
     final router = _ref.read(routerProvider);
     if (!overList) {
       final screens = router.routerDelegate.navigatorKey;

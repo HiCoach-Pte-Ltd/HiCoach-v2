@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart' show readAfterLostAnswer;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../core/api/api_error.dart';
@@ -140,6 +141,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       }
       _failed(messenger, e.message);
     } on FormatException {
+      readAfterLostAnswer(container);
       _failed(messenger, unreadableAnswer);
     }
   }
@@ -155,8 +157,11 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
     container.invalidate(lesson);
     var weeks = const <SkipChoice>[];
     try {
-      weeks =
-          (await container.read(lesson.future)).series?.skipChoices ?? weeks;
+      // 5 seconds at most: a read that fails is tried again for longer.
+      final now = await container
+          .read(lesson.future)
+          .timeout(const Duration(seconds: 5));
+      weeks = now.series?.skipChoices ?? weeks;
     } on Object {
       // Said below: the lesson's page has its own "Try again".
     }

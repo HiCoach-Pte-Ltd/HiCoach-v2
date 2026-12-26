@@ -312,6 +312,20 @@ TestApp _app(
   ],
 );
 
+/// Asked for the login of a student under 18, moved from the old app.
+const _parentQuestion = {
+  'title': "This becomes a parent's account",
+  'lines': ['The old app says that Tom Lee is under 18.'],
+  'email': "The parent's own, not the child's.",
+  'new_password': '8 characters or more.',
+  'tick': "I'm Tom Lee's parent, and I'm 18 or over",
+  'help': {
+    'line': 'Is something here not right? HiCoach can help.',
+    'label': 'Message HiCoach',
+    'url': 'https://wa.me/6500000000',
+  },
+};
+
 void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
     testWidgets(name, (t) async {
       t.view.physicalSize = const Size(390, 2400);
@@ -824,6 +838,43 @@ void main() {
       await _signIn(t, app);
       expect(_at(app), Routes.studentHome);
     });
+
+    for (final (what, unfinished) in [
+      ('without a WhatsApp number', userJson(whatsappNumber: null)),
+      ('without a name', userJson(nameNeeded: true)),
+      (
+        'that a parent has to take over',
+        userJson(sides: ['student'], parentQuestion: _parentQuestion),
+      ),
+    ]) {
+      for (final closed in [false, true]) {
+        testPhone('a login moved from the old app $what drops it, '
+            '${closed ? 'from closed' : 'the app open'}, and the bell still '
+            'counts it', (t) async {
+          final notice = _notice('/lessons/$_coachLesson', id: 'n1');
+          final phone = FakePushPhone(
+            asked: true,
+            openedBy: closed ? notice : null,
+          );
+          final app = _app(phone);
+          final reply = app.adapter.reply;
+          app.adapter.reply = (o) => o.path == '/api/v1/me'
+              ? jsonReply(200, {'user': unfinished})
+              : reply(o);
+          await app.pump(t);
+          final gate = _at(app);
+          expect(gate, isNot(Routes.home));
+          if (!closed) phone.tap(notice);
+          await t.pumpAndSettle();
+          expect(phone.openingReads, 1);
+          expect(_at(app), gate);
+          expect(
+            app.requestsTo('POST', '/api/v1/notifications/n1/read'),
+            isEmpty,
+          );
+        });
+      }
+    }
 
     testPhone('another site, a name before the host, or plain http opens '
         'Home and nothing else', (t) async {

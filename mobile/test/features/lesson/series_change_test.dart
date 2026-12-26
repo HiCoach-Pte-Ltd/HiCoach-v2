@@ -759,6 +759,28 @@ void main() {
       );
     });
 
+    testPhone("an answer that can't be read says so, and what it may have "
+        'changed is read again', (t) async {
+      final app = await open(
+        t,
+        skipReply: (_) => jsonReply(201, <String, dynamic>{}),
+      );
+      final readAgain = await holdPages(t, app);
+      final lesson = app
+          .requestsTo('GET', '/api/v1/coach/lessons/$lessonId')
+          .length;
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text(unreadableAnswer), findsOneWidget);
+      expect(readAgain(), containsAll(['requests', 'home', 'schedule']));
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(lesson + 1),
+      );
+    });
+
     testPhone('a week changed since: nothing is skipped, and the sheet shows '
         'the weeks as they are now, still ticked', (t) async {
       var changed = false;
@@ -800,6 +822,47 @@ void main() {
       });
     });
 
+    testPhone('when the changed weeks cannot be read again, the sheet closes '
+        'and says why nothing was skipped', (t) async {
+      var changed = false;
+      await pumpLesson(
+        t,
+        lessonReply: (_) => changed
+            ? errorReply(503, 'server_error')
+            : jsonReply(200, example('coach_lesson')),
+        skipReply: (_) {
+          changed = true;
+          return errorReply(409, 'shown_changed');
+        },
+      );
+      await t.tap(find.text('Skip a week'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip Sat 19 Dec'));
+      await t.pump(const Duration(seconds: 6));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text('Skip weeks'), findsNothing);
+      await t.pumpAndSettle();
+    });
+
+    testPhone('a penalty point is said also when another week is ticked', (
+      t,
+    ) async {
+      await open(t);
+      await t.tap(find.text('Sat 12 Dec'));
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'You get 1 penalty point for Sat 12 Dec, because the lesson is less '
+          'than 24 hours away.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testPhone('button disabled while sending', (t) async {
       final gate = Completer<void>();
       final app = await open(
@@ -810,11 +873,19 @@ void main() {
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       app.adapter.hold = gate.future;
+      // Twice, before the button can go off.
+      await t.tap(find.text('Skip Sat 19 Dec'));
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pump(const Duration(milliseconds: 50));
       expect(app.requestsTo('POST', path), hasLength(1));
       expect(
         t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      expect(
+        t
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Go back'))
+            .onPressed,
         isNull,
       );
       await t.tap(find.text('Skip Sat 19 Dec'), warnIfMissed: false);
