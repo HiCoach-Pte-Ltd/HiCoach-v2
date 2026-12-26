@@ -1487,12 +1487,12 @@ void main() {
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
         'rates': [
           {'students': 2, 'hourly_rate_cents': 7000},
-          {'students': 3, 'hourly_rate_cents': 5000},
-          {'students': 4, 'hourly_rate_cents': 5500},
         ],
         'location_name': 'Kallang Tennis Centre',
         'location_detail': 'Court 3',
         'starts_on': '2026-12-27',
+        // Not the place: another phone may have changed it since.
+        'changed': ['rates'],
       });
       expect(find.text('Save and tell students'), findsNothing);
     });
