@@ -97,8 +97,9 @@ const youCancelled =
 
 const lateLine =
     'You get 1 penalty point, because the class is less than 24 hours away.';
-const twoPoints =
-    'You get 2 penalty points, for the 2 classes less than 24 hours away.';
+const laterLine =
+    'You get 1 penalty point, because the class on Wed 16 Dec is less than 24 '
+    'hours away.';
 const weatherLine = "No penalty point: weather cancellations don't count.";
 const toldLine = 'Its 2 students are told, and nobody is charged.';
 
@@ -2017,7 +2018,7 @@ void main() {
           'scope': 'all_later',
           'label': 'This and all future classes',
           'reasons': [
-            {...cantMakeIt, 'penalty_line': twoPoints, 'shown': '4-2'},
+            {...cantMakeIt, 'penalty_line': laterLine, 'shown': '4-1'},
           ],
         },
       ];
@@ -2033,12 +2034,12 @@ void main() {
       await tapText(t, 'Cancel class');
       await tapText(t, 'This and all future classes');
       // The penalty of the classes picked, not of this one alone.
-      expect(find.text(twoPoints), findsOneWidget);
+      expect(find.text(laterLine), findsOneWidget);
       expect(find.text(lateLine), findsNothing);
       await tapText(t, 'Cancel classes');
       expect(
         sentBody(app, 'POST', '$classesPath/$classId/cancel')['shown'],
-        '4-2',
+        '4-1',
       );
       expect(find.text('test message for shown_changed'), findsOneWidget);
       expect(
@@ -2123,15 +2124,29 @@ void main() {
     testPhone("of two who cancelled late, each answer is that student's", (
       t,
     ) async {
-      final marcus = {
-        ...lateCancel,
-        'id': 'place-2',
-        'learner_name': 'Marcus Tan',
-        'line': r'Marcus cancelled late and pays S$50.',
-      };
+      // Two are left, so with both of these 4 count.
+      Map<String, Object> late(String id, String name) {
+        final first = name.split(' ').first;
+        return {
+          ...lateCancel,
+          'id': id,
+          'learner_name': name,
+          'line': '$first cancelled late and pays S\$55.',
+          'answer_by_line':
+              "Choose before Wed 16 Dec, 8:00 am. If you don't, $first still "
+              "counts. You can't change your answer afterwards.",
+          'choices': [
+            {'counts': true, 'label': 'S\$55 each, as if $first came'},
+            {'counts': false, 'label': r'S$50 each, the rate for 3'},
+          ],
+          'shown': '2-5500-5000',
+        };
+      }
+
+      final marcus = late('place-2', 'Marcus Tan');
       final details = classExample();
       (details['group_class'] as Map<String, dynamic>)['late_cancels'] = [
-        lateCancel,
+        late('place-1', 'Priya Lim'),
         marcus,
       ];
       final app = await open(
@@ -2143,9 +2158,9 @@ void main() {
         Routes.groupClass(classId),
       );
       // Until when, and what no answer means.
-      expect(find.text(lateCancel['answer_by_line']! as String), findsWidgets);
+      expect(find.text(marcus['answer_by_line']! as String), findsOneWidget);
       final his = find.bySemanticsLabel(
-        r'S$60 each, the rate for 2, Marcus Tan',
+        r'S$50 each, the rate for 3, Marcus Tan',
       );
       await t.ensureVisible(his);
       await t.pumpAndSettle();
@@ -2156,8 +2171,8 @@ void main() {
       answer();
       await t.pumpAndSettle();
       expect(
-        app.requestsTo('POST', '$classesPath/$classId/late_cancels/place-2'),
-        hasLength(1),
+        sentBody(app, 'POST', '$classesPath/$classId/late_cancels/place-2'),
+        {'counts': false, 'shown': '2-5500-5000'},
       );
     });
 
