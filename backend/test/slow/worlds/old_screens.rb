@@ -13,7 +13,7 @@ module OldScreens
     holiday: %i[time more moved gone phone same], holiday_off: %i[phone same],
     coach_holiday: %i[time more moved gone phone same], coach_holiday_off: %i[phone same], coach_student_holiday: %i[time more moved same],
     class_join: %i[dearer place window gone away card same], class_wait: %i[dearer place same], class_leave: %i[time gone phone same], coach_class_cancel: %i[time joined phone same],
-    late_choice: %i[joined phone same], class_terms: %i[dearer same],
+    late_choice: %i[joined phone same], class_terms: %i[dearer same], new_lesson: %i[away same],
     link: %i[place court window gone away card phone same], package: %i[shorter dearer removed card phone same],
     book: %i[window dearer taken away card phone same], accept_booking: %i[gone phone same], withdraw: %i[phone same]
   }.freeze
@@ -99,13 +99,16 @@ module OldScreens
   LET_GO = /[ ;]+(the )?#{BACK}\.?| Your S\$[\d,.]+ held on your card is let go\.| The S\$[\d,.]+ held on your card is let go\.| Your [^.]+ of credit comes back[^.]*\./i
   HELD = /\A(Nothing is taken now\. )?We hold (S\$[\d,.]+) on your card for each student .*/
   def plain(said)
-    said.grep_v(/\AYou add a card next/).map { _1.gsub(LET_GO, "").chomp(".").sub(HELD, 'At most \2 for each student').sub("is held on your card, not taken", "is paid by card") }
+    said.grep_v(/\AYou add a card next/).map { _1.gsub(LET_GO, "").chomp(".").sub(HELD, 'At most \2 for each student').sub("is held on your card, not taken", "is paid by card")
+                                                       .sub(/Nobody has joined yet|Its (\d+ )?students? (is|are) told, and nobody is charged/, "nobody pays") }
   end
 
   # Nothing that the screen didn't say: a holiday or "all lessons" that finds one gone, or credit that lasts a day longer because it is past midnight.
   def less?(s, was, is)
     return true if %i[holiday coach_holiday coach_student_holiday].include?(s.kind) && (is - was).all?(/\ANothing is booked|\ANo lessons|start(s)? again/)
     return true if s.kind == :cancel_all && (is - was).empty?
+    # A lesson of their own at the same time is gone.
+    return true if s.kind == :class_join && is == was.map { _1.sub(/ This class overlaps with .*/, "") }
 
     more = [ was - is, is - was ]
     s.kind == :package && more.all? { |x| x.size == 1 && x.first.start_with?("Use it by") } && more.map { Date.parse(_1.first[/: (.+)/, 1]) }.then { |old, new| new >= old }
@@ -336,6 +339,9 @@ module OldScreens
 
   # --- links, packages, booking, money out ---
 
+  # A lesson that isn't there yet.
+  Asked = Struct.new(:id, :coach, :starts_at, :ends_at, :payer_id)
+
   def screen_link(_change)
     s, coach = pair
     return unless s && (p = new_lesson_params(coach, s, from: 80.hours))
@@ -350,6 +356,17 @@ module OldScreens
     { who: s, about: link.first_lesson, read: -> { call(:get, s, path) },
       says: ->(b) { [ b["when"], *b["lines"], *b["rows"].map { "#{_1['label']}: #{_1['value']}" }, b["payment_line"] ].compact if b["state"] == "waiting" && !b.dig("accept", "blocked") },
       press: ->(b) { call(:post, s, "#{path}/accept", { learner_name: s.name }.merge(shown(b)).merge(shown(b["accept"])), note: "OLD") } }
+  end
+
+  # A weekly lesson link that the coach is about to send. away: a holiday in its second week.
+  def screen_new_lesson(_change)
+    s, coach = pair
+    return unless s && (p = new_lesson_params(coach, s, repeats: true, from: 80.hours))
+
+    u, second = coach_user(coach), Time.zone.parse(p[:starts_at]) + 1.week
+    { who: u, about: Asked.new(second.to_i, coach, second, second + 1.hour, s.id), read: -> { call(:get, u, "coach/lesson_links/check", p) },
+      says: ->(b) { [ b["price_line"], "S$#{b['price']}", *b["warnings"], b["ends_on"]&.then { "The last is on #{_1}" } ].compact if b["refusal"].nil? },
+      press: ->(b) { call(:post, u, "coach/lesson_links", p.merge(shown(b)), note: "OLD") } }
   end
 
   def screen_package(_change)
@@ -367,7 +384,6 @@ module OldScreens
       press: ->(b) { call(:post, s, "#{path}/buy", { auto_renew: false, latest_purchase: b.dig("buy", "latest_purchase") }.compact.merge(shown(b)).merge(shown(b["buy"])), note: "OLD") } }
   end
 
-  Asked = Struct.new(:id, :coach, :starts_at, :ends_at, :payer_id)
   def screen_book(change)
     s = pick(live_students) or return
     coach = favourite_coach(s)
