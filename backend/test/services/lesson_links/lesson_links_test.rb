@@ -34,7 +34,7 @@ module LessonLinks
 
     test "a free time inside the coach's hours: no refusal, no warnings, the price" do
       assert_equal({ refusal: nil, warnings: [], price: "S$80", price_line: "No distance charge.", price_line_opens: nil,
-                     hourly_rate_cents: 8000, usual_hourly_rate_cents: 8000, ends_on: nil }, check)
+                     hourly_rate_cents: 8000, usual_hourly_rate_cents: 8000, ends_on: nil, shown: "" }, check)
     end
 
     test "outside the weekly hours, or busy in Google Calendar, only warns" do

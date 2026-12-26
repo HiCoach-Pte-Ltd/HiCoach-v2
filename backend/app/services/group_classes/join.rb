@@ -26,7 +26,8 @@ module GroupClasses
   #   than was asked for.
   #
   # The page sends back what it said of the class (shown: Page.shown). When the coach has changed the price or place since,
-  # or it is about another week by now, nobody joins: they read what it is now and press again.
+  # or it is about another week by now, nobody joins: they read what it is now and press again. The same when another card
+  # pays than the one it named (shown_card).
   #
   # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
   # account that owes for something it had can't join. For a class within 6 days each learner's place
@@ -74,7 +75,7 @@ module GroupClasses
     # child_birth_years: the birth year typed beside each name, in the same order. one_week: the ids of the
     # learners the page said this week only for (Page#one_week_ids), one_week_class: the id of that week's class.
     # Once it has started the next class is another week, which they never asked for: class_closed.
-    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], one_week: [], one_week_class: nil, shown: nil)
+    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], one_week: [], one_week_class: nil, shown: nil, shown_card: nil)
       @class = group_class
       @user = user
       @now = now
@@ -88,6 +89,7 @@ module GroupClasses
       @one_week = Array(one_week).map(&:to_s)
       @one_week_class = one_week_class
       @shown = shown
+      @shown_card = shown_card
     end
 
     # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
@@ -149,7 +151,8 @@ module GroupClasses
       wanted = wanted_learners.reject { there.include?(_1.id) }
       ids = wanted.map(&:id)
       # Nobody new since their payment started: the same press again, whose answer was lost.
-      check_shown("class_changed") if (ids - paying.pluck(:learner_id)).any?
+      check_shown("class_changed", :shown_to_join) if (ids - paying.pluck(:learner_id)).any?
+      check_shown_card if ids.any?
       refuse_full(ids) unless room?(ids, behind_the_line: true)
 
       # Back for a week they had given up, of a month paid before monthly payments were taken out:
@@ -213,7 +216,12 @@ module GroupClasses
     def check_card = refuse("card_needed", "class_card_needed")
 
     # After those who have what they asked for already are left out: a press sent again reads its first answer.
-    def check_shown(sentence) = (Shown.check!(@shown, Page.shown(@class, @now), Copy.refusal(sentence)) if @shown)
+    def check_shown(sentence, of) = (Shown.check!(@shown, Page.public_send(of, @class, @now), Copy.refusal(sentence)) if @shown)
+
+    # Also while a payment waits: pressed again, a card saved since would pay in its place.
+    def check_shown_card
+      Shown.check_card!(@shown_card, @user.usable_card(@now.in_time_zone.to_date)) if Payments.on?
+    end
 
     # The places this account is paying for in this class.
     def paying = @class.places.paying.where(payer: @user)

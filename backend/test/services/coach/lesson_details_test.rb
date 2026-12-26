@@ -42,6 +42,22 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil note.call, "it went back to the student"
   end
 
+  test "a lesson paid for in the old app says that it adds nothing to the wallet, unless it was taught there" do
+    lesson = lessons(:marcus_today)
+    lesson.update!(paid_in_old_app: true)
+    money = -> { details(lesson.reload)[:payment].values_at(:line, :note) }
+    moved = V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: lesson.starts_at - 1.day)
+    2.times do
+      assert_equal [ "Paid in the old app", "A lesson paid for in the old app adds nothing to your wallet." ], money.call
+      lesson.update_columns(status: "completed")
+    end
+
+    moved.update!(created_at: lesson.ends_at + 1.day)
+    assert_equal [ "Paid in the old app", nil ], money.call
+    lesson.update_columns(paid_in_old_app: nil)
+    assert_equal [ "Handled in the old app", nil ], money.call, "given back there, or still to be"
+  end
+
   test "a lesson cancelled in the old app says nothing of a charge, which v2 doesn't know" do
     lesson = lessons(:marcus_today)
     Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false, cancelled_at: now - 1.day, cancelled_by: coach.user, detail: "unwell")

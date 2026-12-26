@@ -349,6 +349,9 @@ module Copy
     "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
   end
 
+  # shown_changed (Shown), when another card pays than the one the screen named.
+  def self.card_changed(card) = "The card that pays is now #{card.label}, so nothing is done yet. Check it and press again."
+
   # shown_changed (Shown), when a student buys or books. things: what isn't as their screen said any more, nil for what
   # still is. undone: "bought". "The price and how long the credit lasts have changed, so nothing is bought yet. Check
   # them and press again."
@@ -725,6 +728,8 @@ module Copy
   def self.old_app_paid(lesson)
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
   end
+  # On the page of a finished lesson where the import had nothing to say (Lesson#money_unclear_in_old_app?).
+  OLD_APP_HANDLED = "Handled in the old app".freeze
 
   # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
   # HiCoach gives that money back (Lesson.old_app_money_back).
@@ -914,6 +919,9 @@ module Copy
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
   # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
+  # A weekly lesson or class now leaves out other weeks, or stops at another one, than the screen said (Shown).
+  def self.other_weeks(noun) = "The weeks of this weekly #{noun} have changed, so nothing is done yet. Check them and press again."
+
   def self.hi(name) = name == LessonLinks::Create::NEW_STUDENT ? "Hi" : "Hi #{first_name(name)}"
 
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads

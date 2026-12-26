@@ -264,6 +264,7 @@ class PackageBuy {
           ? jsonInt(j, 'shown_cents')
           : null,
       shown = j['shown'] as String?,
+      shownCard = j['shown_card'] as String?,
       had = (minutes: null, latest: jsonOptString(j, 'latest_purchase')),
       button = jsonString(j, 'button');
 
@@ -278,6 +279,9 @@ class PackageBuy {
 
   /// The same for how long the credit lasts, as "Use it by" says it.
   final String? shown;
+
+  /// The same for the card [payingWith] names.
+  final String? shownCard;
   final PackageHad had;
 
   /// "Add a card before you buy." with "Add a card to buy" and hicoach.app's
@@ -311,8 +315,8 @@ class PackageBuy {
 }
 
 /// What the page said when Pay was pressed, sent back with it:
-/// [PackageBuy.shownCents] and [PackageBuy.shown].
-typedef PackageShown = ({int? cents, String? credit});
+/// [PackageBuy.shownCents], [PackageBuy.shown] and [PackageBuy.shownCard].
+typedef PackageShown = ({int? cents, String? credit, String? card});
 
 /// Sent back with Pay as the API gave it, and never shown: [minutes] with a
 /// yes to [PackageAnother], and which purchase of the package was their

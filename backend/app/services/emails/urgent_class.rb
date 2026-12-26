@@ -211,7 +211,7 @@ module Emails
 
     def unpaid
       Message.new(subject: "#{whose.upcase_first} class on #{day} isn't paid for yet",
-                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid for yet.",
+                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid yet.",
                            "You can't book another lesson or join a class until it's paid." ],
                   button: "Pay now", url: WebAddress.url("account/card"))
     end

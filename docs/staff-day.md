@@ -131,6 +131,7 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
+| Anything, and they opened a link in Instagram, Facebook, TikTok or another app, and see no Google or Apple button | "Google and Apple don't work inside that app. Please tap 'Copy link' on the page, open Safari or Chrome, and paste it there." |
 | Signs in with password | "Please tap 'Forgot password?'. We email you a code, and you choose a new password." |
 | Their page, found by name or number, with another email than they typed | "Please try the other email addresses you use. You may have signed up with one of those." Don't write which email it is. |
 | Nobody, by email, name or number | "Please try the other email addresses you use, and 'Continue with Google' and 'Continue with Apple' too. If none works, tell us the emails you may have used in the old app." Don't say that an email isn't known. |
@@ -433,6 +434,7 @@ A coach. **Look:** one of the lessons they mean, on **Lessons**, **Money**.
 |---|---|
 | "Paid with credit: 1 h, from the old app" | "This lesson was paid with credit from the old app. That credit adds nothing to the new wallet." |
 | "Paid in the old app" | "This lesson was paid in the old app, so it adds nothing to the new wallet." |
+| "Given back in the old app, or still to be: look there for its payment" | "Thank you. I'm asking about it and will write to you again." Then to Joshua: he looks in Stripe. |
 | "Owed" | "The student's card didn't pay for this lesson yet. It is added to your wallet once they have paid." |
 | "Coach's earning" with an amount | "This lesson added [amount] to your wallet, after HiCoach's fee." |
 

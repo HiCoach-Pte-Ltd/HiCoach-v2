@@ -130,6 +130,7 @@ class LinkCheck {
     required this.usualHourlyRateCents,
     this.pickStart = false,
     this.confirm,
+    this.shown,
   });
 
   /// Why the link can't be sent for this time (the API's sentence), or null.
@@ -153,6 +154,10 @@ class LinkCheck {
   /// null when it says nothing.
   final ConfirmOffer? confirm;
 
+  /// The weeks this says are left out, sent back as it is with the form: when
+  /// they have changed since, nothing is made ([shownChanged]).
+  final String? shown;
+
   factory LinkCheck.fromJson(Map<String, dynamic> j) {
     final refusal = jsonOptMap(j, 'refusal');
     return LinkCheck(
@@ -167,6 +172,7 @@ class LinkCheck {
       confirm: j['confirm'] is Map<String, dynamic>
           ? ConfirmOffer.fromJson(j['confirm'] as Map<String, dynamic>)
           : null,
+      shown: j['shown'] as String?,
     );
   }
 }

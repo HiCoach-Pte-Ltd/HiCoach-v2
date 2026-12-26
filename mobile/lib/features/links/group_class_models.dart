@@ -55,6 +55,7 @@ class ClassCheck {
     required this.refusal,
     required this.warnings,
     this.tooFewCheck = '8 pm the night before',
+    this.shown,
   });
 
   /// Why a class can't be at this time (the API's sentence), or null.
@@ -65,6 +66,9 @@ class ClassCheck {
   /// night before"), or null when it is too late for that.
   final String? tooFewCheck;
 
+  /// As `LinkCheck.shown`.
+  final String? shown;
+
   factory ClassCheck.fromJson(Map<String, dynamic> j) {
     final refusal = jsonOptMap(j, 'refusal');
     return ClassCheck(
@@ -73,6 +77,7 @@ class ClassCheck {
       tooFewCheck: j.containsKey('too_few_check')
           ? jsonOptString(j, 'too_few_check')
           : '8 pm the night before',
+      shown: j['shown'] as String?,
     );
   }
 }

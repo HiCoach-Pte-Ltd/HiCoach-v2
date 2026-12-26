@@ -277,11 +277,13 @@ module LessonLinks
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = rest.card_cents
 
-    # Where the lesson is and who books the court, as the rows say it: sent back the same way (Shown). A place the
-    # student picks has its own (picked_place_name).
+    # Where the lesson is and who books the court, as the rows say it, then for a weekly lesson the weeks it leaves out
+    # (weeks_off) and its last one: sent back the same way (Shown). A place the student picks has its own
+    # (picked_place_name).
     def shown
       place = [ @lesson.location_name, @lesson.location_detail ] unless @link.place_chosen_by == "student"
-      Digest::SHA256.hexdigest([ place, @lesson.court_booker ].to_json)
+      weeks = [ *taken_weeks, ending&.last_at ].map(&:to_i) if @link.recurring_series
+      [ Digest::SHA256.hexdigest([ place, @lesson.court_booker ].to_json), *weeks ].join("-")
     end
 
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm. The credit of the login
@@ -528,8 +530,10 @@ module LessonLinks
 
     # The starts of the first 4 weeks someone else, a class or a holiday has. The link's own lessons take nothing.
     def taken_weeks
+      return @taken_weeks if @taken_weeks
+
       weeks = Series::Occurrences.new(@link.recurring_series).between(@now, @lesson.starts_at + Check::WEEKS_CHECKED.weeks)
-      weeks.reject { free_week?(_1) }.map(&:starts_at)
+      @taken_weeks = weeks.reject { free_week?(_1) }.map(&:starts_at)
     end
 
     def free_week?(week)
