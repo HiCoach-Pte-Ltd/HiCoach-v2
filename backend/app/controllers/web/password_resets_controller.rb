@@ -32,7 +32,12 @@ module Web
       sign_in user, way: "password_reset"
       redirect_to return_path, status: :see_other
     rescue ::Identity::PasswordReset::Refused => e
-      refuse(e.message)
+      return refuse(e.message) unless e.code == "invalid_password"
+
+      # Only the password was refused, before the code was looked at: said beside its box, and the code stays.
+      flash[:reset_password_error] = e.message
+      flash[:reset_code] = text(:code).first(20)
+      redirect_to reset_password_page_path(return_to: return_path), status: :see_other
     end
 
     private

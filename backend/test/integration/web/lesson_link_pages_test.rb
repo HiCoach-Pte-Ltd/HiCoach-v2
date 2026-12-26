@@ -808,6 +808,41 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "a.web-button[href='/home/lessons/#{second.id}']", "See the lesson"
   end
 
+  test "a weekly link whose time a weekly class of Daniel's has later says until when it runs and why, before and after accepting" do
+    params = { starts_at: "2027-03-10T08:00:00+08:00", duration_minutes: 90, repeats: true, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    weekly_link
+    why = "It stops there because Daniel's weekly class Beginners' clinic has this time from Wed 10 Mar."
+    at_sample_time do
+      sign_in_lisa
+      get path
+      assert_select ".web-facts", text: /from Wed 16 Dec to Wed 3 Mar, 12 lessons/
+      assert_select "main p", text: why, count: 1
+
+      post "#{path}/confirm"
+      get path
+      assert_select "h1", text: "Your weekly lesson is booked"
+      assert_select "main p", text: why, count: 1
+    end
+  end
+
+  test "accepting makes the account a parent's for a child's lesson, and a student's for somebody's own" do
+    own = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+                                           place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student")
+    links = [ @link, LessonLinks::Create.new(coach, own, now: t("2026-12-12 08:45")).call ]
+    at_sample_time do
+      sign_in_lisa
+      roles = links.map do |link|
+        users(:lisa).update!(roles: [])
+        post "/l/#{link.display_code}/confirm", params: { learner_name: "Lisa Moh" }
+        assert_equal "confirmed", link.first_lesson.reload.status
+        users(:lisa).reload.roles
+      end
+      assert_equal [ [ "parent" ], [ "student" ] ], roles
+    end
+  end
+
   test "a weekly link says nothing of a skipped week of another weekly lesson" do
     weekly_link
     at_sample_time do

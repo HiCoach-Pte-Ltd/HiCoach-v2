@@ -79,13 +79,26 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     ask(LISA)
     finish(emailed_code, password: "seven77")
     follow_redirect!
-    assert_select "p.web-error[role=alert]", "Use a password of 8 characters or more."
+    assert_select "#password-error[role=alert]", "Use a password of 8 characters or more."
 
     finish(emailed_code == "11111111" ? "22222222" : "11111111")
     assert_redirected_to "/auth/reset?return_to=%2Fhome"
     follow_redirect!
     assert_select "p.web-error[role=alert]", "That code is not right or has run out. Type the one from the newest email, or ask for a new one."
     refute signed_in_as_lisa?
+  end
+
+  test "a password too long is said beside its box, and the code typed stays and works" do
+    ask(LISA)
+    code = emailed_code
+    finish(code, password: "网球" * 13) # 26 characters, which the box lets through, and 78 bytes
+    follow_redirect!
+    assert_select "#password-error[role=alert]", "That password is too long. Use a shorter one."
+    assert_select "input[name=password][aria-invalid=true][aria-describedby~=password-error]:not([value])"
+    assert_select "p.web-error", 0
+
+    finish(css_select("input[name=code]").sole["value"])
+    assert signed_in_as_lisa?
   end
 
   test "Send a new code is a button that asks again for the same email" do
