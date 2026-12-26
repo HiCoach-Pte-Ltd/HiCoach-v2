@@ -322,17 +322,23 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
 
   /// Sends a change and gives the API's notice, if any, and the class as it
   /// now reads, which the page shows. Sent twice, the API answers as the
-  /// first time. Home and Lessons are read again. Throws the API's refusal;
-  /// the page stays as it was.
+  /// first time. Home and Lessons are read again, also when the class turns out
+  /// to have changed. Throws the API's refusal; the page stays as it was.
   Future<ClassAnswer> _send(
     String path,
     Map<String, dynamic> body, {
     bool put = false,
   }) async {
     final api = ref.read(apiClientProvider);
-    final json = put
-        ? await api.put(path, body: body)
-        : await api.post(path, body: body);
+    final Map<String, dynamic> json;
+    try {
+      json = put
+          ? await api.put(path, body: body)
+          : await api.post(path, body: body);
+    } on ApiError catch (e) {
+      if (e.status == 409 && ref.mounted) _readLists();
+      rethrow;
+    }
     final notice = jsonOptString(json, 'notice');
     final now = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
@@ -340,12 +346,14 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
     };
     if (!ref.mounted) return (notice: notice, now: now);
     if (now != null) state = AsyncData(now);
-    ref
-      ..invalidate(studentHomeProvider)
-      ..invalidate(comingUpProvider)
-      ..invalidate(pastLessonsProvider);
+    _readLists();
     return (notice: notice, now: now);
   }
+
+  void _readLists() => ref
+    ..invalidate(studentHomeProvider)
+    ..invalidate(comingUpProvider)
+    ..invalidate(pastLessonsProvider);
 }
 
 /// The cancel sheet of lesson [id], for [scope] (null asks which first).
