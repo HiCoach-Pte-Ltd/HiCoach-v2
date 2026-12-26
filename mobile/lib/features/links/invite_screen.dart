@@ -525,9 +525,8 @@ class _BookingPageCard extends ConsumerWidget {
               start.value?.tripsStartPlaceId == null) ...[
             const Divider(),
             Text(
-              'Where do your trips start? Pick it to add a distance charge, and '
-              'so Find a coach can show how far away you are. Students never '
-              'see the place.',
+              'Students who pick an area see the nearest coaches first. Add '
+              'where your trips start.',
               style: HiCoachText.label.copyWith(color: c.grey),
             ),
             Align(

@@ -2039,11 +2039,14 @@ void main() {
         ),
         Routes.invite,
       );
+      const line =
+          'Students who pick an area see the nearest coaches first. '
+          'Add where your trips start.';
       await openWith('p1');
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
-      expect(find.textContaining('Where do your trips start?'), findsNothing);
+      expect(find.text(line), findsNothing);
       await openWith(null);
-      expect(find.textContaining('Where do your trips start?'), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
       await tapText(t, 'Pick where your trips start');
       expect(
         find.text('Where your trips start (an address or postal code)'),
