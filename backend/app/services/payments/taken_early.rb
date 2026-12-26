@@ -420,7 +420,8 @@ module Payments
 
     # "the S$80 already taken from the card comes back as 1 h of credit", for a lesson whose cancellation isn't charged; nil as above.
     # for_payer: false for the other parent, who doesn't read what staff are asked to settle.
-    def self.back_clause(lesson, now:, taken: payment(lesson), for_payer: true)
+    # money: "it", after a sentence that said what was taken. credit_for: more about the credit, behind it.
+    def self.back_clause(lesson, now:, taken: payment(lesson), for_payer: true, money: nil, credit_for: nil)
       return unless taken
 
       minutes = minutes_paid(taken, lesson, now: now)
@@ -428,8 +429,8 @@ module Payments
       why = LeftOverPayment.why(taken, lesson, left)
       to_card = LeftOverPayment.goes_back?(taken, why)
       left = 0 unless for_payer || to_card
-      back_words("the #{Copy.money(taken.charged_cents)} already taken from the card", "comes back as #{Copy.credits(minutes)}", minutes,
-                 left, why, to_card: to_card)
+      back_words(money || "the #{Copy.money(taken.charged_cents)} already taken from the card",
+                 "comes back as #{Copy.credits(minutes)}#{credit_for}", minutes, left, why, to_card: to_card)
     end
 
     # What isn't credit goes back to the card, or is on staff's list (LeftOverPayment), and the student is told so.

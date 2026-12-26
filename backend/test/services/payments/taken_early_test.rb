@@ -97,6 +97,50 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  # Each press sends back what its screen said, as the app and the pages do, and that reads the payments before they change.
+  { "the coach cancels" => [ "confirmed", "lesson_cancelled_by_coach", lambda { |t, one, now|
+      shown = Coach::CancellationPreview.new(t.daniel, one.call, reason: "other", scope: "this_lesson", now: now).call[:shown]
+      Lessons::CancelByCoach.new(t.daniel, one.call, reason: "other", scope: "this_lesson", now: now, shown: shown).call } ],
+    "the coach takes back a lesson link" => [ "waiting_for_student", "lesson_cancelled_by_coach", lambda { |t, one, now|
+      shown = Coach::CancellationPreview.new(t.daniel, one.call, reason: nil, scope: "this_lesson", now: now).call[:shown]
+      Lessons::CancelByCoach.new(t.daniel, one.call, reason: nil, scope: "this_lesson", now: now, shown: shown).call } ],
+    "the coach is away" => [ "confirmed", "coach_holiday", lambda { |t, one, now|
+      day = { starts_on: one.call.starts_at.to_date, ends_on: one.call.starts_at.to_date, now: now }
+      Holidays::Set.new(t.daniel, **day, shown: Coach::HolidayPreview.new(t.daniel, **day).call[:shown]).call } ],
+    "the coach sets days off for her" => [ "confirmed", "student_holiday_set", lambda { |t, one, now|
+      day = { learners: [ one.call.learner ], coach: t.daniel, starts_on: one.call.starts_at.to_date, ends_on: one.call.starts_at.to_date, now: now }
+      StudentHolidays::Set.new(t.daniel.user, **day, shown: StudentHolidays::Plan.new(t.daniel.user, **day).shown).call } ]
+  }.each do |how, (status, kind, press)|
+    test "#{how}, with what the screen said sent back: the notice says what became of the money" do
+      taken
+      lesson.update_columns(status: status)
+      press.(self, -> { Lesson.find(lesson.id) }, Time.current)
+      assert_equal [ "cancelled", [ 60 ] ], [ lesson.reload.status, batches.map(&:second) ]
+      body = Notification.find_by!(user: sarah, kind: kind).body
+      assert_match(/The S\$80 already taken from your card came back as 1 h of credit/, body)
+      assert_no_match(/Nothing is charged/, body)
+    end
+  end
+
+  test "a lesson whose payments were read before it is called off has them as they are after" do
+    taken
+    read = Lesson.find(lesson.id)
+    assert_equal [ "held" ], read.card_payments.map(&:status)
+    read.update!(status: "declined")
+    assert_equal [ "credited" ], read.card_payments.map(&:status)
+  end
+
+  test "another parent of the child cancels, with what the screen said sent back: the one who paid reads what became of the money" do
+    lisa = users(:lisa)
+    [ sarah, lisa ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }
+    lesson(learner: :chloe, payer: sarah)
+    taken
+    shown = Student::CancelPage.new(Lesson.find(lesson.id), scope: "this_lesson", now: Time.current, user: lisa).shown_cost
+    Lessons::CancelByStudent.new(lisa, Lesson.find(lesson.id), scope: "this_lesson", now: Time.current, shown_cost: shown).call
+    assert_includes Notification.find_by!(user: sarah, kind: "lesson_changed_by_parent").body, "The S$80 already taken from the card comes back as 1 h of credit."
+    assert_no_match(/Nothing is charged/, Notification.where(lesson: lesson, user: [ sarah, lisa ]).pluck(:body).join)
+  end
+
   test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
     payment = taken
     left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
@@ -1126,6 +1170,23 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     lesson.reload.update!(status: "declined")
     assert_equal [ 60 ], batches.map(&:second)
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
+  end
+
+  test "a request her credit pays for, with only the distance on the card: the distance goes back to the card, and is no credit" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(surcharge_cents: 4000, surcharge_km: 12, status: "waiting_for_coach")
+    Credits::Settle.new(lesson, now: Time.current).call
+    taken
+    assert_includes page.intro, "S$40 was already taken from your card. It pays for this lesson, and nothing more is taken. " \
+                                "If the lesson isn't booked, it doesn't come back as credit. The S$40 distance charge in it goes back to the card."
+    lesson.reload.update!(status: "declined")
+    assert_equal [ 4000 ], CardPayment.sole.card_refunds.pluck(:amount_cents)
+  end
+
+  test "a request with the lesson and the distance on the card: she reads of both parts before the coach answers" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12, status: "waiting_for_coach")
+    taken
+    assert_match(/If the lesson isn't booked, it comes back as 1 h of credit for booked or new lessons with Daniel, and the S\$10 distance charge in it goes back to the card\.\z/, page.intro)
   end
 
   test "taking the request back on a page from before the money was taken does nothing until the page says what becomes of it" do

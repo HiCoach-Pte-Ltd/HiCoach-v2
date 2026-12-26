@@ -81,6 +81,17 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     assert_includes page(made).intro, CAME_BACK
   end
 
+  test "the coach takes back a weekly lesson link, with what the screen said sent back: her notice says what became of the money" do
+    made = paid_early(link(for_sarah: true, repeats: true))
+    first = -> { Lesson.find(made.first_lesson.id) }
+    back = { scope: "this_lesson", reason: nil, now: now }
+    Lessons::CancelByCoach.new(daniel, first.call, **back, shown: Coach::CancellationPreview.new(daniel, first.call, **back).call[:shown]).call
+    assert_equal 60, credit
+    body = Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body
+    assert_includes body, CAME_BACK
+    assert_no_match(/Nothing is charged/, body)
+  end
+
   test "credit Sarah gets after the money was taken stays hers: the page says the money pays, and it does" do
     made = paid_early(link)
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: now, expires_on: "2027-06-30")

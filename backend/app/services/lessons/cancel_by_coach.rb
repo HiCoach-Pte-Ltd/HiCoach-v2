@@ -160,6 +160,8 @@ module Lessons
       return unless @shown
 
       now = self.class.shown(@lesson, lessons, kind: kind, now: @now)
+      # What was read to compare is old once the lessons are cancelled. LessonLinks::Close does that on copies of its own.
+      lessons.each { _1.card_payments.reset }
       moved = @shown.split("-").first != now.split("-").first
       Shown.check!(@shown, now, moved ? Copy.moved_since(@lesson.starts_at) : Copy.refusal("cancel_changed"))
     end
