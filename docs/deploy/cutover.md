@@ -885,7 +885,8 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
   nothing shows that anybody saw their ID. Coaches do nothing before the night. The app asks them for a picture of the front and
   the back of it, and nobody calls. Staff open **Payouts**, "IDs to check", and check each one with ICA, or a work pass with MOM
   (`docs/staff-handbook.md`, section 11). Look every day in the first week, and finish before the first Sunday: a payout whose ID isn't
-  checked waits, and goes with the next approval after it. After "Ask again" the coach gets a notice; write only to one who can't sign in.
+  checked waits, and goes with the next approval after it. After "Ask again" the coach gets a notice. Write
+  yourself to a coach whose payout says "No picture yet", and to one who can't sign in.
 - **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
 
 - **Every coach is asked for a WhatsApp number at their first sign-in**, also one who was a student in the old app. It is
