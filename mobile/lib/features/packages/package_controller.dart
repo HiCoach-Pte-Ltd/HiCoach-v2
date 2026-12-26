@@ -151,16 +151,16 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
 }
 
 /// What a package would say: a new one of [hours] of [sportId], or the
-/// coach's package [id] with a new price, weeks or payout. Throws ApiError
-/// with the API's message when it is refused.
+/// coach's package [id] with a new price, weeks or payout, null for one that
+/// stays. Throws ApiError with the API's message when it is refused.
 Future<PackagePreview> fetchPackagePreview(
   ApiClient api, {
   String? id,
   String? sportId,
   int? hours,
-  required PackagePrice price,
-  required int expiryWeeks,
-  required String payout,
+  PackagePrice? price,
+  int? expiryWeeks,
+  String? payout,
 }) async {
   final json = await api.get(
     '/api/v1/coach/packages/preview',
@@ -168,9 +168,11 @@ Future<PackagePreview> fetchPackagePreview(
       'id': ?id,
       'sport_id': ?sportId,
       if (hours != null) 'hours': '$hours',
-      for (final MapEntry(:key, :value) in price.fields.entries) key: '$value',
-      'expiry_weeks': '$expiryWeeks',
-      'payout': payout,
+      if (price != null)
+        for (final MapEntry(:key, :value) in price.fields.entries)
+          key: '$value',
+      if (expiryWeeks != null) 'expiry_weeks': '$expiryWeeks',
+      'payout': ?payout,
     },
   );
   return PackagePreview.fromJson(json);
