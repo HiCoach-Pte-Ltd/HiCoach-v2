@@ -69,7 +69,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     mail = email_for("lesson_unpaid", amount_cents: 8000)
     assert_equal "Your lesson on Sat 12 Dec isn't paid for yet", mail.subject
     text = words(mail)
-    assert_includes text, "S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am isn't paid for yet."
+    assert_includes text, "S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am isn't paid yet."
     assert_includes text, "You can't book another lesson until it's paid."
     assert_includes text, "Pay now: https://hicoach.app/account/card"
   end
@@ -237,7 +237,7 @@ class ReminderMailerTest < ActionMailer::TestCase
 
     GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_unpaid", amount_cents: 5000)
-    assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid for yet."
+    assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid yet."
   end
 
   test "a month of a weekly class that isn't paid, and the place that went with it, to the payer only" do

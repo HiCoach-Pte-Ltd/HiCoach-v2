@@ -104,7 +104,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       @bank.intent_becomes(lesson(:adam_1).card_payments.sole.intent_id, "CANCELLED")
       @bank.decline_with = "insufficient_funds"
       after_lesson "2026-12-17 17:36"
-      told "S$90 for Adam's lesson with Mei on Thu 17 Dec, 4:00 pm isn't paid for yet.", email: true
+      told "S$90 for Adam's lesson with Mei on Thu 17 Dec, 4:00 pm isn't paid yet.", email: true
       @costs[:adam_1] = [ "S$90 to pay", "S$90 not paid yet", "S$90 owed" ]
       everyone_reads spent: 4000, owed: "S$90 for Adam's lesson on Thu 17 Dec, 4:00 pm isn't paid: your card was declined."
       @bank.decline_with = nil
