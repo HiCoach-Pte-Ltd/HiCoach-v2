@@ -45,7 +45,8 @@
     "question": "Decline this lesson?",
     "line": "You can't undo this. Nothing is charged, and Daniel is told.",
     "button": "Decline",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "shown": "0"
   },
   "lesson": null,
   "web_url": "https://hicoach.app/l/K7QM4-XP2RD",

@@ -339,6 +339,8 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
+    "decline_money_changed" => "What happens to the money for this lesson has changed, so it isn't declined yet. Check it and press again.",
+    "take_back_money_changed" => "What happens to the money for this lesson has changed, so your request isn't taken back yet. Check it and press again.",
     "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
