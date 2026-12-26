@@ -185,6 +185,25 @@ void main() {
     expect(find.text('No student or parent with that name.'), findsOneWidget);
   });
 
+  testPhone('a search leaves out the row of those invited, and stays when the '
+      'list is pulled down', (t) async {
+    final json = overviewJson()..['invited_line'] = 'Mr Ong';
+    final app = await openStudents(t, live: () => json);
+    expect(find.text('Invited, not joined yet'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'lisa');
+    await t.pumpAndSettle();
+    expect(find.text('Invited, not joined yet'), findsNothing);
+    final reads = app.requestsTo('GET', _overview).length;
+    json['count_line'] = '9 students';
+    await t.fling(find.text('Chloe'), const Offset(0, 400), 1000);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _overview), hasLength(reads + 1));
+    expect(find.text('9 students'), findsOneWidget);
+    expect(find.text('lisa'), findsOneWidget);
+    expect(find.text('Chloe'), findsOneWidget);
+    expect(find.text('James Wong'), findsNothing);
+  });
+
   testPhone('Message opens the chat with whoever pays', (t) async {
     final app = await openStudents(t);
     await tapButton(t, 'Message Lisa');

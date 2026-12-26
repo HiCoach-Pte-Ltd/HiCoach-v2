@@ -713,6 +713,31 @@ void main() {
     expect(find.text('Cancelled for weather'), findsOneWidget);
   });
 
+  testPhone('a note saved while Show more is read stays saved', (t) async {
+    final json = pageJson();
+    (json['history'] as Map<String, dynamic>)['next_page'] = 2;
+    final older = Completer<void>();
+    await openChloe(
+      t,
+      json: json,
+      more: (_) => older.future.then(
+        (_) => jsonReply(200, {'lessons': <Object?>[], 'next_page': null}),
+      ),
+    );
+    await t.tap(find.text('Show more'));
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Saved Sat 12 Dec · only you see this'), findsOneWidget);
+    older.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Show more'), findsNothing);
+    expect(find.text('Saved Sat 12 Dec · only you see this'), findsOneWidget);
+    expect(find.text('Serve is better'), findsOneWidget);
+  });
+
   testPhone('a save with no connection keeps the text', (t) async {
     await openChloe(t, save: offline);
     await t.enterText(find.byType(TextField), 'Serve is better');

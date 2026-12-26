@@ -173,6 +173,20 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
+  testPhone('Cancelled pulled down is read again', (t) async {
+    final pages = {
+      'cancelled:1': _page([_card('a', 10, 10, 'cancelled')], null),
+    };
+    await openSchedule(t, scheduleApp(lessonPages: pages));
+    await t.tap(find.text('Cancelled'));
+    await t.pumpAndSettle();
+    pages['cancelled:1'] = _page([_card('b', 9, 10, 'cancelled')], null);
+    await t.fling(find.text('Learner a'), const Offset(0, 400), 1000);
+    await t.pumpAndSettle();
+    expect(find.text('Learner b'), findsOneWidget);
+    expect(find.text('Learner a'), findsNothing);
+  });
+
   testPhone('a next page that comes late is not put under older lessons', (
     t,
   ) async {
