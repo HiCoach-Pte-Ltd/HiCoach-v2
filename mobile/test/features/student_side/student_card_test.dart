@@ -653,6 +653,35 @@ void main() {
       expect(find.text(_none['none_line'] as String), findsNothing);
     });
 
+    for (final over in [false, true]) {
+      testPhone('with money owed, the card pays it and the server\'s notice is '
+          'said${over ? ' on the page it goes back to' : ''}', (t) async {
+        final app = _app(
+          card: {
+            ..._none,
+            'owed': {
+              ...(_owed['owed'] as Map<String, dynamic>),
+              'pay_button': null,
+            },
+          },
+          reply: (o) => (o.method, o.path) == ('POST', _card)
+              ? jsonReply(200, {..._saved, 'notice': _paid})
+              : null,
+        );
+        await _open(t, app);
+        if (over) {
+          app.container.read(routerProvider)
+            ..go(Routes.studentAccount)
+            ..push(Routes.studentCard, extra: closeOnceSaved);
+          await t.pumpAndSettle();
+        }
+        await _tap(t, find.text('Add a card'));
+
+        expect(find.text(_paid), findsOneWidget);
+        expect(_path(app), over ? Routes.studentAccount : Routes.studentCard);
+      });
+    }
+
     testPhone('closed halfway: nothing is sent and nothing is said', (t) async {
       final form = FakeCardForm(end: CardFormEnd.closed);
       final app = _app(card: _none, form: form);

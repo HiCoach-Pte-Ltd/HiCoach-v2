@@ -635,7 +635,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
     shown = WebAddress.shown(@class.url)
     message = "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis " \
-              "Centre. 3 places are left. See the details and join here: #{shown}"
+              "Centre. See the details and join here: #{shown}"
     [ "Bring a friend", "3 places are left. Send your friends the link and they can join the class themselves.",
       "Invite a friend", "Wed 16 Dec, 8:00 am · Kallang Tennis Centre", ERB::Util.html_escape(message),
       "https://wa.me/?text=#{ERB::Util.url_encode(message)}", "Copy link", "More ways to send", ">#{shown}</a>" ]
@@ -651,7 +651,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get weekly_path
     end
     assert_includes response.body, "I&#39;ve booked a place in Daniel&#39;s weekly tennis group class: every Wednesday, " \
-                                   "8:00 am at Kallang Tennis Centre. 3 places are left."
+                                   "8:00 am at Kallang Tennis Centre. See the details and join here: "
     assert_includes response.body, "Every Wednesday, 8:00 am · Kallang Tennis Centre"
   end
 

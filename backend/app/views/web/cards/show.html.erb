@@ -12,7 +12,7 @@
 
 <div class="web-detail web-card-page">
   <% if current_user.nil? %>
-    <p>Lessons are paid by card. Sign in to add yours.</p>
+    <p>Lessons are paid by card. Sign in to add yours, or to pay for a lesson.</p>
     <div class="web-sign-in-box">
       <%= render "web/shared/sign_in", heading: "Sign in", return_to: card_page_path({ return_to: @return_to }.compact) %>
     </div>

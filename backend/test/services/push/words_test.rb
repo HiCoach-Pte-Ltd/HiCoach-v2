@@ -1096,6 +1096,10 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Not paid for yet", "Lisa's payment for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am didn't go through. " \
                                        "Lisa can't book again until it's paid, and you're paid once the money arrives.", "/wallet", false ],
                  said(words(daniel, "lesson_not_paid_yet", data: data))
+    # No card was tried, so none was declined: the lesson's page says the same.
+    assert_equal "Lisa had no card to charge for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. " \
+                 "Lisa can't book again until it's paid, and you're paid once the money arrives.",
+                 words(daniel, "lesson_not_paid_yet", data: data.merge(no_card: true)).body
 
     # Somebody who hasn't given a name yet.
     no_name = data.merge(learner_name: "New student", payer_name: "New student")

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -84,6 +85,11 @@ void main() {
     await _app(phone, left: () => 2).pump(t);
     expect(alarm, findsOneWidget);
     expect(find.text(_cover), findsOneWidget);
+    // Flutter underlines words in yellow that have no page around them.
+    expect(
+      t.renderObject<RenderParagraph>(find.text(_cover)).text.style?.decoration,
+      isNot(TextDecoration.underline),
+    );
     // The app itself is not drawn, tapped or read out.
     expect(find.text('Schedule'), findsNothing);
     expect(phone.asked, 0);
