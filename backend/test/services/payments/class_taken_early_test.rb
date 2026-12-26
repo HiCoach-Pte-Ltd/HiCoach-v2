@@ -149,6 +149,15 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_empty CardRefund.all
   end
 
+  test "a holiday the coach sets for her that gives the place up doesn't say nothing is charged" do
+    taken
+    StudentHolidays::Set.new(daniel.user, learners: [ learners(:sarah_koh) ], coach: daniel, now: Time.current,
+                                          starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 16)).call
+    assert_equal "cancelled", @place.reload.status
+    assert_no_match(/Nothing is charged/, Notification.find_by!(user: sarah, kind: "student_holiday_set").body)
+    assert_all_back
+  end
+
   test "the place given up in time: all of the money goes back to her card, once (M127)" do
     taken
     @place.update!(status: "cancelled", cancelled_at: Time.current)
