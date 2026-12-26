@@ -1894,6 +1894,8 @@ void main() {
         );
       }
       await typeIn(t, r'S$ an hour', '60');
+      await t.pump();
+      expect(find.textContaining('It can only go down.'), findsNothing);
       await t.pump(const Duration(milliseconds: 500));
       await t.pumpAndSettle();
       // What the coach receives of it, at this lesson's own fee.

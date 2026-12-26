@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart'
         Size,
         ValueKey;
 
+import '../../support/can_press.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
@@ -699,6 +700,35 @@ void main() {
       expect(phone.calendar.calls.where((c) => c == 'ask'), hasLength(1));
       expect(_turnOns(app), hasLength(1));
     });
+
+    for (final (what, key) in [
+      ('a calendar is ticked', 'apple-calendar-work'),
+      ('it is turned off', 'apple-turn-off'),
+    ]) {
+      testPhone('while $what nothing on it can be pressed', (t) async {
+        final app = _app(_Server(here: true), phone: _Phone(on: true));
+        await _open(t, app);
+        const parts = ['apple-calendar-work', 'apple-turn-off'];
+        for (final part in parts) {
+          expect(canPress(t, find.byKey(ValueKey(part))), isTrue);
+        }
+        if (key == 'apple-turn-off') await _tap(t, key);
+        final answer = slow(app);
+        await t.tap(
+          find.byKey(
+            ValueKey(key == 'apple-turn-off' ? 'calendar-sheet-confirm' : key),
+          ),
+        );
+        for (var i = 0; i < 10; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        for (final part in parts) {
+          expect(canPress(t, find.byKey(ValueKey(part))), isFalse);
+        }
+        answer();
+        await t.pumpAndSettle();
+      });
+    }
 
     testPhone('two quick taps on a calendar tick it once', (t) async {
       final phone = _Phone(on: true);
