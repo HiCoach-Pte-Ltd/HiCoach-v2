@@ -677,6 +677,7 @@ class LinkAccept {
       shownCents = j.containsKey('shown_cents')
           ? jsonInt(j, 'shown_cents')
           : null,
+      shown = j['shown'] as String?,
       name = switch (jsonOptMap(j, 'name')) {
         final n? => (
           label: jsonString(n, 'label'),
@@ -711,6 +712,9 @@ class LinkAccept {
   /// What the page said the card pays, sent back with Accept: when it has
   /// changed since, the API holds nothing. Null from a server without it.
   final int? shownCents;
+
+  /// Where the lesson is and who books the court, sent back the same way.
+  final String? shown;
 
   /// A new student's own name, or a new child's, with the name to offer.
   final ({String label, String hint, String? value, int max})? name;
