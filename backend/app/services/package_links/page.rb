@@ -322,6 +322,8 @@ module PackageLinks
     # sentences beside it. The page and the app send it back with the press, and a press whose figure is no
     # longer the price is refused, not charged at a price nobody was shown (Packages::Buy).
     def shown_cents = quote.due_cents
+    # The same of how long the credit lasts, which "Use it by" says (Packages::Buy.shown).
+    def shown = Packages::Buy.shown(@package)
 
     # Under the button.
     def payment_line
