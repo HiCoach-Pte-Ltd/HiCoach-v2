@@ -5,8 +5,12 @@
       line: @review.intro_lines.join(" ") %>
 
 <div class="web-detail">
+  <% if flash[:review_error] %>
+    <p class="web-error" role="alert"><%= flash[:review_error] %></p>
+  <% end %>
   <%= render "lines", review: @review %>
   <%= form_with url: @path, method: :post, class: "web-sheet" do %>
+    <%= hidden_field_tag :shown, @review.shown, id: nil %>
     <%= hidden_field_tag :seen_starts_on, @review.was[0], id: nil %>
     <%= hidden_field_tag :seen_ends_on, @review.was[1], id: nil %>
     <% if @review.starts_on %>

@@ -33,7 +33,8 @@ module Api
           return unless (learner = find_learner)
 
           now = Time.current
-          set = ::StudentHolidays::Set.new(current_user, learners: [ learner ], **dates, now: now, coach: coach_profile, waive: waive?)
+          set = ::StudentHolidays::Set.new(current_user, learners: [ learner ], **dates, now: now, coach: coach_profile, waive: waive?,
+                                                          shown: text_param(:shown))
           there = nil
           holiday, plan = once(done: -> { there = sent_again.student_holiday(learner, **dates, waive: waive?, now: now) }) do
             [ set.call.first, set.plan ]
@@ -73,7 +74,8 @@ module Api
 
         def change(holiday, new_dates)
           now = Time.current
-          done = ::StudentHolidays::Change.new(holiday, by: current_user, now: now, dates: new_dates, waive: waive?, seen: seen_dates).call
+          done = ::StudentHolidays::Change.new(holiday, by: current_user, now: now, dates: new_dates, waive: waive?, seen: seen_dates,
+                                                              shown: text_param(:shown)).call
           render json: { holiday: (entry(holiday, now) if StudentHoliday.exists?(holiday.id)),
                          notice: ::Coach::StudentHolidayChangeReview.changed_notice(done) }
         rescue ::Requests::Refused => e

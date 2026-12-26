@@ -91,6 +91,8 @@ module Copy
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
     "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
+    # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
+    "holiday_does_other" => "What this changes for your lessons is different now, so nothing is done yet. Check it and press again.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",
@@ -318,6 +320,7 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
+    "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
     "book_price_changed" => "The price changed. Check the new price and try again.",

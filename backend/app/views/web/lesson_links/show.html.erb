@@ -119,6 +119,7 @@
           <% end %>
           <p class="web-money"><%= @page.payment_line %></p>
           <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
+          <%= hidden_field_tag :shown, @page.shown, id: nil %>
           <%= hidden_field_tag :shown_place, @page.picked_place_name, id: nil if @page.needs_place? %>
           <% if @page.paying_card %>
             <p class="web-hint web-pay-card">Paying with <%= @page.paying_card.label %> · <a href="<%= @page.card_page %>">Change</a></p>

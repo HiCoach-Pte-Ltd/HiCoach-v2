@@ -184,11 +184,13 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
     final removing = state.removing;
     final shown = state.preview?.value;
     // The dates the review was worked out from: changed on another phone
-    // since, the API does nothing and says the dates now.
+    // since, the API does nothing and says the dates now. Nor does it when
+    // the change would do something else than the review said.
     final seen = {
       if (shown != null) ...{
         'seen_starts_on': isoDate(shown.startsOn),
         'seen_ends_on': isoDate(shown.endsOn),
+        'shown': ?shown.shown,
       },
     };
     HolidayChange done;
@@ -199,9 +201,10 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
             : await api.patch(_path(), body: {..._dates(), ...seen}),
       );
     } on ApiError catch (e) {
-      if (e.code == 'holiday_changed' && ref.mounted) {
+      if ((e.code == 'holiday_changed' || e.code == shownChanged) &&
+          ref.mounted) {
         ref.invalidate(coachHolidaysProvider);
-        // What the change does to the dates there are now, for the next press.
+        // What the change does by now, for the next press.
         await preview().then<void>((_) {}, onError: (Object _) {});
       }
       if (!removing || e.code != 'not_found') rethrow;

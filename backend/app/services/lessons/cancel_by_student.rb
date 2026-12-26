@@ -16,7 +16,8 @@ module Lessons
   # (series_cancelled_by_student).
   #
   # The page and the app send back what they said it costs (shown_cost). When that has changed since, because the
-  # free time ran out while the page was open, nothing is cancelled and the page says what it costs now.
+  # free time ran out while the page was open, nothing is cancelled and the page says what it costs now. The same for
+  # a lesson that was moved since: the page asked to cancel another day.
   #
   # Sent again by the same person (a double tap, or a lost answer), it answers as the first time and changes nothing.
   #
@@ -55,11 +56,12 @@ module Lessons
 
     # What cancelling these lessons now costs, to compare and never to show: how many are charged, and the minutes
     # of credit and the cents they take. Credit past its last day doesn't come back from a free one, so it counts.
+    # Last, when the first of them is: a page from before 26 Dec 2026 sends none (refuse_other!).
     def self.cost(lessons, now:)
       charged, free = lessons.partition { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: now).charged }
       payments = charged.map { Payment.new(_1, now: now) }
       credit_minutes = payments.sum(&:credit_minutes) + free.sum { Credits.freed_by_cancelling(_1, now: now).expired_minutes }
-      [ charged.size, credit_minutes, payments.sum(&:no_trip_card_cents) ].join("-")
+      [ charged.size, credit_minutes, payments.sum(&:no_trip_card_cents), lessons.first&.starts_at.to_i ].join("-")
     end
 
     # user: the login that pays for the lesson, or another parent of the child it is for (Family).
@@ -89,9 +91,7 @@ module Lessons
         BlockedWords.check!(@note, code: "reason_needed")
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
-        if @shown_cost && @shown_cost != self.class.cost(lessons, now: @now)
-          raise ::Requests::Refused.new("cancel_cost_changed", Copy.refusal("cancel_cost_changed"))
-        end
+        refuse_other!(self.class.cost(lessons, now: @now)) if @shown_cost
 
         cost_line = cost_line(lessons)
         decisions = lessons.map { cancel(_1) }
@@ -102,6 +102,13 @@ module Lessons
     end
 
     private
+
+    def refuse_other!(now)
+      return if now == @shown_cost || now.start_with?("#{@shown_cost}-")
+
+      moved = @shown_cost.count("-") == now.count("-") && @shown_cost[/\d+\z/] != now[/\d+\z/]
+      raise ::Requests::Refused.new("cancel_cost_changed", moved ? Copy.moved_since(@lesson.starts_at) : Copy.refusal("cancel_cost_changed"))
+    end
 
     # What the same person's same cancellation cancelled before, or nil.
     def cancelled_already
