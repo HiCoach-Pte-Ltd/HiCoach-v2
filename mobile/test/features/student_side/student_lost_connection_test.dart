@@ -115,4 +115,58 @@ void main() {
       });
     }
   }
+
+  // Old rows look current, so a pull that failed is said.
+  for (final (name, route, path, shown) in [
+    ('Your card', Routes.studentCard, '/api/v1/student/card', r'S$80 to pay'),
+    (
+      'A payment to approve',
+      Routes.studentLessonPayment('l1'),
+      '/api/v1/student/payments/lessons/l1',
+      'Approve with your bank',
+    ),
+    (
+      'Payments',
+      Routes.studentPayments,
+      '/api/v1/student/payments',
+      r'Total S$785',
+    ),
+    (
+      'Account',
+      Routes.studentAccount,
+      '/api/v1/student/account',
+      'Visa ending 4242',
+    ),
+  ]) {
+    testAt(
+      '$name pulled down with no answer says so, and keeps what it shows',
+      const Size(390, 1200),
+      1,
+      (t) async {
+        ResponseBody Function(RequestOptions)? fault;
+        final app = studentAppWith(
+          (o) => o.path == path ? fault?.call(o) : null,
+        );
+        await openStudent(t, app, route);
+        for (final (answer, words) in [
+          (
+            offline,
+            "Couldn't refresh this page. Check your connection and try again.",
+          ),
+          (
+            (RequestOptions _) => errorReply(500, 'server_error'),
+            "Couldn't refresh this page. Try again in a minute.",
+          ),
+        ]) {
+          fault = answer;
+          final asked = app.requestsTo('GET', path).length;
+          await t.flingFrom(const Offset(195, 200), const Offset(0, 700), 1500);
+          await t.pumpAndSettle();
+          expect(app.requestsTo('GET', path), hasLength(asked + 1));
+          expect(find.text(words), findsOneWidget);
+          expect(find.text(shown), findsOneWidget);
+        }
+      },
+    );
+  }
 }
