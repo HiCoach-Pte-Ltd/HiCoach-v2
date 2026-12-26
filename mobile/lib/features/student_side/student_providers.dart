@@ -289,9 +289,14 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   Future<ClassAnswer> stopWaiting(String learnerId) =>
       _send('$_path/stop_waiting', {'learner_id': learnerId});
 
-  /// Changes [learnerId], in line, to the other [way] of waiting.
-  Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
-      _send(apiPath, {'learner_id': learnerId, 'way': way});
+  /// Changes [learnerId], in line, to the other [way] of waiting. [shown]
+  /// came with it.
+  Future<ClassAnswer> changeWay(
+    String apiPath,
+    String learnerId,
+    String way,
+    String? shown,
+  ) => _send(apiPath, {'learner_id': learnerId, 'way': way, 'shown': ?shown});
 
   /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
   /// place, or takes the report back. Or reports weather there, which
@@ -317,17 +322,23 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
 
   /// Sends a change and gives the API's notice, if any, and the class as it
   /// now reads, which the page shows. Sent twice, the API answers as the
-  /// first time. Home and Lessons are read again. Throws the API's refusal;
-  /// the page stays as it was.
+  /// first time. Home and Lessons are read again, also when the class turns out
+  /// to have changed. Throws the API's refusal; the page stays as it was.
   Future<ClassAnswer> _send(
     String path,
     Map<String, dynamic> body, {
     bool put = false,
   }) async {
     final api = ref.read(apiClientProvider);
-    final json = put
-        ? await api.put(path, body: body)
-        : await api.post(path, body: body);
+    final Map<String, dynamic> json;
+    try {
+      json = put
+          ? await api.put(path, body: body)
+          : await api.post(path, body: body);
+    } on ApiError catch (e) {
+      if (e.status == 409 && ref.mounted) _readLists();
+      rethrow;
+    }
     final notice = jsonOptString(json, 'notice');
     final now = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
@@ -335,12 +346,14 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
     };
     if (!ref.mounted) return (notice: notice, now: now);
     if (now != null) state = AsyncData(now);
-    ref
-      ..invalidate(studentHomeProvider)
-      ..invalidate(comingUpProvider)
-      ..invalidate(pastLessonsProvider);
+    _readLists();
     return (notice: notice, now: now);
   }
+
+  void _readLists() => ref
+    ..invalidate(studentHomeProvider)
+    ..invalidate(comingUpProvider)
+    ..invalidate(pastLessonsProvider);
 }
 
 /// The cancel sheet of lesson [id], for [scope] (null asks which first).
@@ -1054,6 +1067,7 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
         'starts_on': review.startsOn,
         'ends_on': review.endsOn,
         'learner_ids': review.learnerIds,
+        'shown': ?review.shown,
       },
     ),
   );
@@ -1065,12 +1079,17 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
         'starts_on': review.startsOn,
         'ends_on': review.endsOn,
         ...review.seen,
+        'shown': ?review.shown,
       },
     ),
   );
 
-  Future<String> remove(String id, MyHolidayReview review) =>
-      _change((api) => api.delete('$holidaysPath/$id', body: review.seen));
+  Future<String> remove(String id, MyHolidayReview review) => _change(
+    (api) => api.delete(
+      '$holidaysPath/$id',
+      body: {...review.seen, 'shown': ?review.shown},
+    ),
+  );
 
   Future<MyHolidayReview> _review(
     String path,
@@ -1332,20 +1351,21 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   /// What Pay sends, and the bank's approval after it.
   Map<String, Object> _choice(
     bool autoRenew,
-    int? shownCents,
+    PackageShown shown,
     PackageHad had,
   ) => {
     'auto_renew': autoRenew,
     if (_promo.isNotEmpty) 'promo_code': _promo,
-    'shown_cents': ?shownCents,
+    'shown_cents': ?shown.cents,
+    'shown': ?shown.credit,
     'have_minutes': ?had.minutes,
     'latest_purchase': ?(had.minutes == null ? _latest : had.latest),
   };
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
-  /// [shownCents] is the price the pressed button was drawn with
-  /// ([PackageBuy.shownCents]): the API charges nothing when the price has
+  /// [shown] is the price the pressed button was drawn with, and how long the
+  /// page said the credit lasts: the API charges nothing when either has
   /// changed since. [had] is the page's, or that of [PackageAnother] with a yes.
   /// Sent twice, the API answers as the first time. Home and
   /// "Your packages" are read again. Throws the API's refusal; the link
@@ -1353,14 +1373,14 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   Future<String> buy(
     String apiPath, {
     required bool autoRenew,
-    required int? shownCents,
+    required PackageShown shown,
     required PackageHad had,
   }) async {
     try {
       return _bought(
         await ref
             .read(apiClientProvider)
-            .post(apiPath, body: _choice(autoRenew, shownCents, had)),
+            .post(apiPath, body: _choice(autoRenew, shown, had)),
       );
     } on ApiError catch (e) {
       // The question tells them of it.
@@ -1378,12 +1398,12 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   Future<({CardSession? session, String? notice})> startApproval(
     PackageApproval step, {
     required bool autoRenew,
-    required int? shownCents,
+    required PackageShown shown,
     required PackageHad had,
   }) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(step.setupPath, body: _choice(autoRenew, shownCents, had));
+        .post(step.setupPath, body: _choice(autoRenew, shown, had));
     return json.containsKey('session')
         ? (
             session: CardSession.fromJson(jsonMap(json, 'session')),

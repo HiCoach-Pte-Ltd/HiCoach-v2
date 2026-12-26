@@ -944,7 +944,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             ),
           ),
         if (students.isLoading)
-          const LinearProgressIndicator()
+          const LinearProgressIndicator(semanticsLabel: 'Loading')
         else if (students.hasError)
           Row(
             children: [
@@ -1170,7 +1170,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final c = context.colors;
     final state = _check;
     if (state == null || state.isLoading) {
-      return const LinearProgressIndicator();
+      return const LinearProgressIndicator(semanticsLabel: 'Loading');
     }
     if (state.hasError || check == null) {
       return LinkCheckFailed(error: state.error, onRetry: _runCheck);

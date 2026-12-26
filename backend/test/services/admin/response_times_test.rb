@@ -22,6 +22,23 @@ module Admin
       assert_equal [ coach.user, 4 ], [ busiest, figures[:bookings].count ]
     end
 
+    test "one coach's bookings: a weekly request counts once, its first answer counts, and one that expired is missed" do
+      series = recurring_series(:chloe_saturdays)
+      ask = lambda do |answers, day, **more|
+        lesson = create_request(learner: :marcus, starts_at: t("2027-01-#{day} 07:00"), ends_at: t("2027-01-#{day} 08:00"), created_at: t("2026-12-11 11:00"), **more)
+        answers.each { |kind, at| LessonEvent.record!(lesson, kind, at: t("2026-12-11 #{at}")) }
+      end
+      ask.({ "declined" => "11:20", "accepted" => "11:50" }, "05")
+      ask.({ "expired" => "13:00" }, "06")
+      ask.({}, "07")
+      %w[09 16].each { |day| ask.({ "accepted" => "11:40" }, day, recurring_series: series, series_usual_starts_at: t("2027-01-#{day} 07:00")) }
+
+      times = ResponseTimes.bookings_of(coach, range: t("2026-12-11 00:00")..t("2026-12-12 00:00"), now: t("2026-12-14 12:00"))
+      assert_equal [ 4, 2, 20 * 60, 40 * 60, 1 ], [ times.count, times.answered, times.typical, times.slowest, times.missed ]
+      other = ResponseTimes.bookings_of(coach_profiles(:new_coach), range: t("2026-12-11 00:00")..t("2026-12-12 00:00"), now: t("2026-12-14 12:00"))
+      assert_equal 0, other.count
+    end
+
     test "cancellations: how long until the other side saw it" do
       lesson = create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
       travel_to(t("2026-12-12 11:00")) do

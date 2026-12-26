@@ -122,7 +122,11 @@ class HolidayController extends Notifier<HolidayDraft> {
         .read(apiClientProvider)
         .post(
           '/api/v1/coach/holidays',
-          body: {'starts_on': isoDate(from), 'ends_on': isoDate(to)},
+          body: {
+            'starts_on': isoDate(from),
+            'ends_on': isoDate(to),
+            'shown': ?state.preview?.value?.shown,
+          },
         );
     final done = _parse(json);
     if (done.done == null) throw unexpectedAnswer;

@@ -432,12 +432,37 @@ void main() {
     );
     await app.pump(t);
     app.container.read(routerProvider).go(Routes.priceChange(_tennis));
-    await t.pumpAndSettle();
+    // At once, not after the 40 seconds the app goes on trying by itself.
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
     expect(find.text("Couldn't load your sports."), findsOneWidget);
     down = false;
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(rateBox(), findsOneWidget);
+  });
+
+  testPhone("the class rates offer Try again when the sports can't be read", (
+    t,
+  ) async {
+    var down = true;
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => down
+            ? errorReply(503, 'unavailable')
+            : jsonReply(200, readExample('coach_sports')),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.classRates(_tennis));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text("Couldn't load your sports."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your sports."), findsNothing);
+    expect(find.byType(TextField), findsWidgets);
   });
 
   testPhone('both rate forms, opened by their own address, go to Sports and '

@@ -81,7 +81,7 @@
       <% end %>
     </header>
 
-    <main class="admin-main" id="main">
+    <main class="admin-main" id="main"<%= " data-searched" if flash[:searched] %>>
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
       <% if current_staff && controller_name != "pauses" && (pause = Paused.standing) %>
         <p class="admin-flash admin-flash-error" role="status">HiCoach has been closed since <%= sg_time(pause.started_at) %>. <%= link_to "Open it again", admin_pauses_path %></p>
@@ -150,8 +150,15 @@
             return box.form && box.form.getAttribute("action") + " " + (method ? method.value : "") === sentTo;
           }) || (boxes.length === 1 && boxes[0]);
         }
+        // After a search (Admin::SearchedList) that is the list, or the line that says nothing matches.
+        function found() {
+          var list = document.querySelector("[data-searched] :is(.admin-table-scroll, .admin-empty)");
+          if (list && list.matches(".admin-empty")) list.tabIndex = -1;
+          else if (list) list.setAttribute("aria-label", "Search results: " + list.getAttribute("aria-label"));
+          return list;
+        }
         window.addEventListener("load", function () {
-          var said = document.querySelector("[data-said]");
+          var said = document.querySelector("[data-said]") || found();
           if (!said) return;
           var box = said.dataset.field && boxToPutRight(said.dataset.form, said.dataset.field);
           if (box) {
@@ -167,7 +174,8 @@
           }
           var section = location.hash && document.getElementById(location.hash.slice(1));
           if (section) section.before(said);
-          if (document.activeElement === document.body) said.focus();
+          // A long list would take the search box out of sight.
+          if (document.activeElement === document.body) said.focus({ preventScroll: said.matches(".admin-table-scroll") });
         });
 
         // A form is sent once: a second press on its way would add a second point or send a message twice.

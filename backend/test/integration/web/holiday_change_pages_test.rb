@@ -111,6 +111,32 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a review left open: what it would do by now isn't what it said, so it is asked again with the reason, and nothing is done" do
+    changed = "What happens to your lessons has changed, so nothing is done yet. Check it and press again."
+    fields = -> { css_select("form.web-sheet input[type=hidden]").reject { _1["name"] == "authenticity_token" }.map { [ _1["name"], _1["value"] ] } }
+    ask_again = lambda do |path, date, said|
+      old = fields.call
+      create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("#{date} 07:00"), ends_at: t("#{date} 08:00"))
+      assert_no_difference([ "Cancellation.count", "StudentHoliday.count" ]) { post path, params: URI.encode_www_form(old) }
+      follow_redirect!
+      assert_select ".web-error", changed
+      assert_select ".web-detail", /#{said}, 7:00 am with Daniel/
+      post path, params: URI.encode_www_form(fields.call)
+      assert_redirected_to PATH
+    end
+
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2027-01-11" }
+      ask_again.call("#{PATH}/#{holiday.id}/change", "2027-01-11", "Mon 11 Jan")
+      assert_equal Date.new(2027, 1, 11), holiday.reload.ends_on
+      holiday.destroy!
+
+      get "#{PATH}/review", params: { starts_on: "2027-01-10", ends_on: "2027-01-10", learner_ids: [ holiday.learner_id ] }
+      ask_again.call(PATH, "2027-01-10", "Sun 10 Jan")
+      assert_equal Date.new(2027, 1, 10), StudentHoliday.sole.starts_on
+    end
+  end
+
   test "a lesson that stays cancelled says why" do
     with_holiday do |holiday|
       create_confirmed(learner: :marcus, starts_at: t("2027-01-02 11:00"), ends_at: t("2027-01-02 12:00"))

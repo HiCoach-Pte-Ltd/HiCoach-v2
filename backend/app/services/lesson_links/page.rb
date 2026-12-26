@@ -277,6 +277,13 @@ module LessonLinks
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = rest.card_cents
 
+    # Where the lesson is and who books the court, as the rows say it: sent back the same way (Shown). A place the
+    # student picks has its own (picked_place_name).
+    def shown
+      place = [ @lesson.location_name, @lesson.location_detail ] unless @link.place_chosen_by == "student"
+      Digest::SHA256.hexdigest([ place, @lesson.court_booker ].to_json)
+    end
+
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm. The credit of the login
     # confirming pays first. Not a lesson that money already taken from them pays for: nothing more is asked of a card,
     # also when it is cancelled late. A weekly lesson needs the card whatever money or credit there is: they run out and

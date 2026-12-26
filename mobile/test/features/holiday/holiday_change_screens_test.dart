@@ -661,6 +661,7 @@ void main() {
       'ends_on': '2026-12-31',
       'seen_starts_on': '2026-12-24',
       'seen_ends_on': '2026-12-27',
+      'shown': removePreview()['shown'],
     });
     expect(find.text('Holiday dates changed'), findsOneWidget);
     expect(
@@ -784,9 +785,52 @@ void main() {
     await t.tap(removeButton());
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', christmasPath).map((o) => o.data), [
-      {'seen_starts_on': '2026-12-24', 'seen_ends_on': '2026-12-27'},
-      {'seen_starts_on': '2026-12-24', 'seen_ends_on': '2026-12-28'},
+      {
+        'seen_starts_on': '2026-12-24',
+        'seen_ends_on': '2026-12-27',
+        'shown': removePreview()['shown'],
+      },
+      {
+        'seen_starts_on': '2026-12-24',
+        'seen_ends_on': '2026-12-28',
+        'shown': removePreview()['shown'],
+      },
     ]);
+    expect(find.text('Holiday removed'), findsOneWidget);
+  });
+
+  testPhone('removing would do something else by now: the review says what, '
+      'and one more press sends that', (t) async {
+    var changed = false;
+    final app = changeApp(
+      previewReply: (_) => jsonReply(200, {
+        ...removePreview(),
+        'shown': changed ? 'now' : 'old',
+      }),
+      deleteReply: (_) {
+        if (changed) return jsonReply(200, removedBody());
+        changed = true;
+        return errorReply(409, 'shown_changed');
+      },
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(find.text('test message for shown_changed'), findsOneWidget);
+
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(
+      [
+        for (final sent in app.requestsTo('DELETE', christmasPath))
+          (sent.data as Map)['shown'],
+      ],
+      ['old', 'now'],
+    );
     expect(find.text('Holiday removed'), findsOneWidget);
   });
 

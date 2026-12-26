@@ -133,13 +133,56 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a cancel that costs something else than the sheet said is refused, and the sheet read again says the new cost" do
-    assert_equal "0-0-0", ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
+    assert_equal "0-0-0-60-#{dec_19.starts_at.to_i}", ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
     send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" })
     assert_refused :conflict, "cancel_cost_changed"
     assert_equal "confirmed", today.reload.status
 
     shown = ask(today, "cancel", params: { scope: "this_lesson" })["shown_cost"]
     send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: shown })
+    assert_response :ok
+  end
+
+  test "a lesson moved since isn't cancelled on its new day unseen, and one more press cancels it, also twice" do
+    old = ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
+    moved = Reschedules::Propose.new(daniel, dec_19, times: [ t("2026-12-20 09:00") ], now: Time.current).call
+    Reschedules::Answer.new(moved, by: users(:lisa), accept: true, now: Time.current, starts_at: t("2026-12-20 09:00")).call
+
+    send_it(dec_19, "cancel", params: { scope: "this_lesson", shown_cost: old })
+    assert_refused :conflict, "cancel_cost_changed"
+    assert_equal "This lesson was moved to Sun 20 Dec, 9:00 am, so nothing is cancelled yet. Check it and press again.",
+                 response.parsed_body["error"]["message"]
+    assert_equal "confirmed", dec_19.reload.status
+
+    now = ask(dec_19, "cancel", params: { scope: "this_lesson" })
+    assert_equal "Cancel Sun 20 Dec, 9:00 am?", now["question"]
+    2.times do
+      send_it(dec_19, "cancel", params: { scope: "this_lesson", shown_cost: now["shown_cost"] })
+      assert_response :ok
+    end
+  end
+
+  test "asking to move a lesson that was moved since: nothing is asked, and one more press asks" do
+    ask_to_move = ->(sheet) { send_it(dec_19, "move", params: { times: [ "2026-12-21T09:00:00+08:00" ], scope: "this_lesson", shown: sheet["shown"] }.compact) }
+    old = ask(dec_19, "move", params: { scope: "this_lesson" })
+    dec_19.update!(starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
+
+    ask_to_move.(old)
+    assert_refused :conflict, "shown_changed"
+    assert_equal "This lesson was moved to Sun 20 Dec, 9:00 am, so your request isn't sent yet. Check it and press again.",
+                 response.parsed_body["error"]["message"]
+    assert_empty dec_19.reschedule_requests
+
+    now = ask(dec_19, "move", params: { scope: "this_lesson" })
+    2.times do
+      ask_to_move.(now)
+      assert_response :ok
+    end
+    assert_equal 1, dec_19.reschedule_requests.count
+  end
+
+  test "a sheet opened before the lesson's time was sent along still cancels at the cost it said" do
+    send_it(dec_19, "cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" })
     assert_response :ok
   end
 

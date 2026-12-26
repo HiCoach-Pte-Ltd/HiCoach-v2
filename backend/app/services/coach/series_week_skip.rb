@@ -21,17 +21,22 @@ module Coach
     # away, as for a coach who cancels.
     def self.penalty_reason(lesson, now) = Cancellations::Rules.decide(lesson: lesson, kind: "coach_other", now: now).penalty_reason
 
+    # What skipping this week now does, to compare and never to show: when it is, and the penalty points it gives.
+    def self.shown(starts_at, lesson, now) = [ starts_at.to_i, lesson && penalty_reason(lesson, now) ? 1 : 0 ].join("-")
+
+    # shown: for each date, what the app said with it; when one has changed since, no week is skipped (Shown).
     # dates (or date): the weeks' usual dates, "YYYY-MM-DD", Singapore time.
-    def initialize(coach_profile, series, now:, date: nil, dates: nil)
+    def initialize(coach_profile, series, now:, date: nil, dates: nil, shown: nil)
       @coach = coach_profile
       @series = series
       @dates = Array(dates || date).map(&:to_s).uniq
+      @shown = Array(dates).map(&:to_s).zip(Array(shown)).to_h
       @now = now
     end
 
     # {date:, dates:, line:}, the dates earliest first (date: the first). Every week is checked before
     # any is skipped: one that can't be refuses them all. Raises ::Requests::Refused (invalid_date,
-    # not_skippable).
+    # not_skippable, shown_changed).
     def call
       refuse("invalid_date") if @dates.empty? || @dates.size > MOST_WEEKS
       CoachLock.with(@coach) do
@@ -39,6 +44,10 @@ module Coach
         occurrences = Series::Occurrences.new(@series)
         weeks = @dates.map { week(occurrences, _1) }.sort_by { _1[:date] }
         refuse("not_skippable") unless weeks.all? { skippable?(_1[:occurrence], _1[:lesson]) }
+        weeks.each do |w|
+          said = self.class.shown((w[:lesson] || w[:occurrence]).starts_at, w[:lesson], @now)
+          Shown.check!(@shown[w[:date].iso8601], said, Copy.refusal("skip_changed"))
+        end
 
         points = weeks.count do |w|
           # Before it is cancelled: whether the coach was still asked about its payment counts (Cancellations::Rules).

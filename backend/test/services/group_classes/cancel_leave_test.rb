@@ -145,12 +145,12 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
     whys = [ { detail: "unwell", label: "Sick" }, { detail: "family_emergency", label: "Family emergency" },
              { detail: "cant_make_it", label: "No longer able to make it" } ]
-    other = { reason: "other", label: "I'm not able to make it", penalty_line: nil, details: whys }
+    other = { reason: "other", label: "I'm not able to make it", penalty_line: nil, details: whys, shown: "1-0" }
     assert_equal [ { scope: "this_class", label: "Cancel this class", reasons: [ other ] } ],
                  details(group_class, at: t("2026-12-15 08:00"))[:cancel_choices], "exactly 24 hours before: no point"
     late = "You get 1 penalty point, because the class is less than 24 hours away."
-    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count.", details: [] },
-                   other.merge(penalty_line: late) ],
+    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count.", details: [], shown: "1-0" },
+                   other.merge(penalty_line: late, shown: "1-1") ],
                  details(group_class, at: t("2026-12-16 06:00"))[:cancel_choices].sole[:reasons]
 
     at = t("2026-12-15 08:01")

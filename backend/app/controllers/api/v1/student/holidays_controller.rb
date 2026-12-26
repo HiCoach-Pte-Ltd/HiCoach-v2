@@ -30,11 +30,11 @@ module Api
           render json: ::Student::App::HolidaysScreen.review(::Student::HolidayReview.new(plan, current_user, now: now))
         end
 
-        # POST /api/v1/student/holidays {starts_on, ends_on, learner_ids[]}
+        # POST /api/v1/student/holidays {starts_on, ends_on, learner_ids[], shown}: shown is the preview's
         def create
           return unless (learners = find_learners)
 
-          set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current)
+          set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current, shown: text_param(:shown))
           again = nil
           once(done: -> { again = sent_again.holiday(learners, **dates, now: Time.current) }) { set.call }
           answer(::Student::HolidaysPage.set_notice(again || set.plan), :created)
@@ -58,7 +58,7 @@ module Api
 
         def make_change(new_dates)
           change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates,
-                                                                seen: seen_dates).call
+                                                                seen: seen_dates, shown: text_param(:shown)).call
           answer(::Student::HolidaysPage.changed_notice(change))
         end
 

@@ -72,7 +72,7 @@ module Student
       assert_equal [ "Your 1 h of credit is on lessons you've booked or asked for." ], lines.call
 
       give_credit(users(:sarah_koh), 30)
-      assert_equal [ "30 min of credit until 1 Jan 2030" ], lines.call
+      assert_equal [ "30 min of credit until 1 Jan 2030", "Another 1 h is kept for your coming lessons." ], lines.call
 
       CreditUse.update_all(status: "used")
       CreditBatch.where(minutes: 30).destroy_all

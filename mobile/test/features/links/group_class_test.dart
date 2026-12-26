@@ -132,6 +132,7 @@ const lateCancel = {
     {'counts': true, 'label': r'S$50 each, as if Priya came'},
     {'counts': false, 'label': r'S$60 each, the rate for 2'},
   ],
+  'shown': '2-5000-6000',
 };
 const chosenLine =
     r"Priya cancelled late and pays S$50. You chose that Priya doesn't count "
@@ -1117,6 +1118,70 @@ void main() {
       expect(find.text(said), findsNothing);
     });
 
+    testPhone('a penalty point since: nothing is cancelled, and the sheet '
+        'opens again with it and what was picked', (t) async {
+      var changed = false;
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method == 'POST' && o.path.endsWith('/cancel')) {
+              if (changed) {
+                return jsonReply(200, cancelledAnswer('Class cancelled.'));
+              }
+              changed = true;
+              return errorReply(409, 'shown_changed');
+            }
+            if (o.method != 'GET' || o.path != '$classesPath/$classId') {
+              return null;
+            }
+            final j = classWithStudents();
+            (((j['group_class'] as Map)['cancel_choices'] as List)[0]
+                as Map)['reasons'] = [
+              {
+                ...cantMakeIt,
+                'penalty_line': changed ? lateLine : null,
+                'shown': changed ? '1' : '0',
+              },
+            ];
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      final cancel = find.widgetWithText(OutlinedButton, 'Cancel class').last;
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'Sick');
+      expect(find.text(lateLine), findsNothing);
+      await t.ensureVisible(cancel);
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text(lateLine), findsOneWidget);
+      await t.ensureVisible(cancel);
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(
+        [
+          for (final r in app.requestsTo(
+            'POST',
+            '$classesPath/$classId/cancel',
+          ))
+            r.data,
+        ],
+        [
+          for (final shown in ['0', '1'])
+            {
+              'scope': 'this_class',
+              'reason': 'other',
+              'detail': 'unwell',
+              'shown': shown,
+            },
+        ],
+      );
+      expect(find.text(youCancelled), findsOneWidget);
+    });
+
     testPhone('weather sends no why, even after one was picked', (t) async {
       final app = await open(
         t,
@@ -1369,7 +1434,10 @@ void main() {
       expect(find.text(r'S$50 each, as if Priya came'), findsOneWidget);
 
       await tapText(t, r'S$60 each, the rate for 2');
-      expect(sentBody(app, 'POST', path), {'counts': false});
+      expect(sentBody(app, 'POST', path), {
+        'counts': false,
+        'shown': '2-5000-6000',
+      });
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
     });

@@ -12,6 +12,8 @@ class CancellationPreview {
     required this.lessonsCount,
     required this.noteNeeded,
     required this.outcome,
+    this.startsAt,
+    this.shown,
   });
 
   /// Null for a lesson link being withdrawn, which takes no reason.
@@ -27,6 +29,13 @@ class CancellationPreview {
   /// The "What happens" sentences, shown as given.
   final List<String> outcome;
 
+  /// When the lesson is now: it may have been moved since its page was read.
+  final DateTime? startsAt;
+
+  /// Goes back with the press as it is, so nothing else is done than was
+  /// shown. Null, as [startsAt], from a server from before it.
+  final String? shown;
+
   factory CancellationPreview.fromJson(Map<String, dynamic> json) =>
       CancellationPreview(
         reason: jsonOptString(json, 'reason'),
@@ -34,6 +43,10 @@ class CancellationPreview {
         lessonsCount: jsonInt(json, 'lessons_count'),
         noteNeeded: jsonBool(json, 'note_needed'),
         outcome: jsonStrings(json, 'outcome'),
+        startsAt: json['starts_at'] == null
+            ? null
+            : jsonInstant(json, 'starts_at'),
+        shown: json['shown'] as String?,
       );
 }
 

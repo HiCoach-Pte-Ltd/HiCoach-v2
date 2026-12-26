@@ -13,7 +13,9 @@
 
 **What has to be right before anybody pays** is on one short page: [before-anybody-pays.md](before-anybody-pays.md). Read it before row 17.
 
-Rows 1 to 12 come to about 3 hours and 25 minutes of yours in all, added up from the table. Nobody has timed them.
+**What still stands between you and the opening**, the worst first, is on one page too: [not-seen-yet.md](not-seen-yet.md). It says what nobody has seen the real Apple, Google, Amazon or Airwallex do yet, and which row here settles it.
+
+Rows 1 to 12 come to about 4 hours and 40 minutes of yours in all, added up from the table. Nobody has timed them.
 
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
 On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
@@ -31,7 +33,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Claude, who has to mend it first (25 Dec) | Website |
-| 10 | [**C2**](#c2-six-checks-on-airwallexs-test-site-in-one-command-5-minutes-on-a-computer), then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once): two pastes on the test site | Knowing that nobody is charged twice | 7 minutes | Nothing | Nothing | Live |
+| 10 | [airwallex-tries.md](airwallex-tries.md), "Joshua's part": one paste on Airwallex's test site, with C2 in it. Then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once), and "Ten minutes on the test site" in [not-seen-yet.md](not-seen-yet.md#ten-minutes-on-the-test-site-any-day) | Knowing that nobody is charged, refunded or paid out twice | 50 minutes, and 30 on another day | Nothing | Nothing | Live |
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
 | 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
@@ -712,6 +714,9 @@ real money moves, and nothing changes in the app.
 
    Some lines may start with "For Claude". You don't have to read or choose: paste all of it, whatever the last line says. It holds no key
    and no card.
+
+**The rest of what only Airwallex can tell us** (a payout sent back, a bank's enquiry, a dispute, a refund) is on its own page: [airwallex-tries.md](airwallex-tries.md).
+Its one paste does these six too, so if you do that page you can skip steps 2 and 3 here.
 
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
