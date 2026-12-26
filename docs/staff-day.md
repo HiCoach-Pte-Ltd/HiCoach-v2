@@ -433,6 +433,7 @@ A coach. **Look:** one of the lessons they mean, on **Lessons**, **Money**.
 |---|---|
 | "Paid with credit: 1 h, from the old app" | "This lesson was paid with credit from the old app. That credit adds nothing to the new wallet." |
 | "Paid in the old app" | "This lesson was paid in the old app, so it adds nothing to the new wallet." |
+| "Given back in the old app, or still to be: look there for its payment" | "Thank you. I'm asking about it and will write to you again." Then to Joshua: he looks in Stripe. |
 | "Owed" | "The student's card didn't pay for this lesson yet. It is added to your wallet once they have paid." |
 | "Coach's earning" with an amount | "This lesson added [amount] to your wallet, after HiCoach's fee." |
 
