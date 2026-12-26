@@ -212,6 +212,7 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 - A small suggestion: a setting on GitHub that lets a change in only once its checks are green. The check called "Tests" can't simply be required, because
   a change to the docs alone never starts it. Joshua hasn't been asked yet.
 - "Show more" for the classes in Find a coach. Its first page shows every open class. From about 50 open classes it shows the first ones and a "Show more".
+- Signing up with a code sent to the person's email (Q47, Joshua's yes of 24 Dec). It would also let somebody new sign up inside Instagram and similar apps, where Google and Apple can't (26 Dec, #2156).
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
 - Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
