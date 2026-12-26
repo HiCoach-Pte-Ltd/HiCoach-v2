@@ -345,6 +345,11 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsNothing);
+    // It shows only a turning circle, and is still said.
+    expect(
+      t.getSemantics(button),
+      isSemantics(label: 'Withdrawing', isButton: true),
+    );
     await t.tap(button);
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));

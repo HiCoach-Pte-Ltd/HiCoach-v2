@@ -191,6 +191,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                                 ? Center(
                                     child: CircularProgressIndicator(
                                       color: c.emerald700,
+                                      semanticsLabel: 'Loading',
                                     ),
                                   )
                                 : null,

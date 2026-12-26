@@ -460,6 +460,15 @@ void main() {
     await t.tap(find.byKey(const ValueKey('bank-account-save')));
     await t.pump(const Duration(milliseconds: 400));
     looks(words: HiCoachColors.brand.grey, on: false);
+    expect(
+      t.getSemantics(find.byKey(const ValueKey('bank-account-save'))),
+      isSemantics(
+        label: 'Saving…',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+    );
     answer.complete(errorReply(422, 'bank_account_number'));
     await t.pumpAndSettle();
     looks(words: HiCoachColors.brand.ink, on: true);
