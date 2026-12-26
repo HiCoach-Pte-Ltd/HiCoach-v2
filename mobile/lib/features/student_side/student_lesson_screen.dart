@@ -279,10 +279,10 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   request,
                   sending: _sending,
                   refusal: refusalAt(_At.coachRequest),
-                  onAccept: (startsAt) => _send(
+                  onAccept: (startsAt, shown) => _send(
                     'requests/${request.id}/accept',
                     _At.coachRequest,
-                    body: {'starts_at': startsAt},
+                    body: {'starts_at': startsAt, 'shown': ?shown},
                     button: startsAt,
                   ),
                   onDecline: () => _send(
@@ -465,7 +465,7 @@ class _CoachRequestBox extends StatelessWidget {
   /// page's buttons. Null when nothing is.
   final String? sending;
   final Widget? refusal;
-  final ValueChanged<String> onAccept;
+  final void Function(String startsAt, String? shown) onAccept;
   final VoidCallback onDecline;
 
   @override
@@ -475,7 +475,9 @@ class _CoachRequestBox extends StatelessWidget {
       for (final choice in request.choices)
         if (choice.free)
           FilledButton(
-            onPressed: sending != null ? null : () => onAccept(choice.startsAt),
+            onPressed: sending != null
+                ? null
+                : () => onAccept(choice.startsAt, choice.shown),
             child: _words(choice.label, sending: sending == choice.startsAt),
           ),
     ];

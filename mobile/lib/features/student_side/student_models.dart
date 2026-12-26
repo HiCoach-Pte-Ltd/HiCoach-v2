@@ -1219,6 +1219,7 @@ class CoachRequest {
         'choices',
         (c) => (
           startsAt: jsonString(c, 'starts_at'),
+          shown: c['shown'] as String?,
           free: jsonBool(c, 'free'),
           label: jsonString(c, 'label'),
         ),
@@ -1229,8 +1230,10 @@ class CoachRequest {
   final String title;
   final List<String> lines;
 
-  /// One button each while [free]; [startsAt] goes back as it came.
-  final List<({String startsAt, bool free, String label})> choices;
+  /// One button each while [free]; [startsAt] and [shown] go back as they came
+  /// (null from an older server).
+  final List<({String startsAt, String? shown, bool free, String label})>
+  choices;
   final String declineLabel;
 }
 
