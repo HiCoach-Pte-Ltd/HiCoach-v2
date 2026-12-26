@@ -705,7 +705,7 @@ So wait 10 minutes after "Jobs are running.", look at the admin panel and Airwal
 
 - each price held in Airwallex is the price of a lesson in the next 6 days that a moved card pays for, less any part that credit pays, and no lesson is held twice in it.
   A card its bank says no to, or wants to approve, has no held price: Airwallex shows the try. A few are normal. The lesson stays, and HiCoach asks for another card.
-  Only one that starts later than 48 hours after the import, or that step 7 booked, and whose free cancellation is already over, is cancelled, free. A lesson booked in the
+  Only one that starts later than 48 hours after the import, or that step 7 booked, and whose free cancellation is already over or that starts within 24 hours, is cancelled, free. A lesson booked in the
   old app for those 48 hours is never cancelled for its card: if one is, don't open. If most cards are refused, don't open.
   If Airwallex shows no held price and no try at all, though moved cards pay for lessons in the next 6 days, don't open;
 - no more lessons are cancelled than the first number in the check's last note, beyond those of refused cards;
