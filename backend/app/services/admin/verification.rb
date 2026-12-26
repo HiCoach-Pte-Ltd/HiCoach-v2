@@ -16,7 +16,8 @@ module Admin
     # id, certificate: what staff ticked. An ID checked before counts. A coach with the old app's mark keeps it with the ID
     # alone, which is enough for their first payout (Payouts::IdFirst). Returns what staff read.
     #
-    # The block, if any, runs inside the coach's lock, and may refuse (Admin::IdCheck). The pictures of the ID are deleted.
+    # The block, if any, runs inside the coach's lock, and may refuse (Admin::IdCheck). The pictures of the ID go
+    # (Coach::IdPictures::KEPT_AFTER_CHECK).
     def give!(note, id:, certificate:, &before)
       record!(note, "Write what you checked, for example \"Saw passport and STA certificate\".", before) do
         raise Refused, "#{name} is already verified." if @coach.both_checked?
@@ -27,7 +28,7 @@ module Admin
         @coach.update!(id_checked_at: @coach.id_checked_at || @now, verified_at: @coach.verified_at || (@now if certificate))
         certificate ? "given" : "id_checked"
       end
-      ::Coach::IdPictures.discard(@coach, now: @now)
+      ::Coach::IdPictures.discard(@coach, now: @now, kept: ::Coach::IdPictures::KEPT_AFTER_CHECK)
       certificate ? "#{name} is verified." : "#{name}'s ID is checked."
     end
 

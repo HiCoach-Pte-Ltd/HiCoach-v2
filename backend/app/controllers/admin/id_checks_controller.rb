@@ -20,9 +20,9 @@ module Admin
       head :service_unavailable
     end
 
-    # POST /coaches/:coach_id/id_check {seen}
+    # POST /coaches/:coach_id/id_check {card, seen}: card is one of IdCheck::CARDS.
     def create
-      act { check.fine!(seen: params[:seen]) }
+      act { check.fine!(card: params[:card], seen: params[:seen]) }
     end
 
     # DELETE /coaches/:coach_id/id_check {seen, note}: note is what the coach reads.

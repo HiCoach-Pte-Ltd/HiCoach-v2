@@ -73,8 +73,11 @@ class AdminIdChecksTest < ActionDispatch::IntegrationTest
     sam = sign_in_staff
     paths = picture_paths
     post page, params: { seen: @seen }
+    assert_equal [ "Pick which card it is and who you checked it with.", nil ], [ flash[:alert], coach.reload.id_checked_at ]
+    post page, params: { seen: @seen, card: "pass_mom" }
     assert_equal "Daniel Reyes's ID is checked.", flash[:notice]
     assert_equal [ Time.current, "id_checked", sam.id ], [ coach.reload.id_checked_at, *coach.verifications.sole.values_at(:action, :staff_id) ]
+    assert_equal "Work pass, checked with MOM. The name and the face match.", coach.verifications.sole.note
     assert_equal %w[ids/back.jpg ids/front.jpg], @store.deleted.sort
     get paths.first
     assert_response :not_found

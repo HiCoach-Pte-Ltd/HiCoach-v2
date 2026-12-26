@@ -41,7 +41,7 @@ class StaffWorkTest < ActiveSupport::TestCase
     assert_emails(1) { morning }
     assert_includes words, "1 coach's ID waits to be checked. Open the list: #{WebAddress.base}/admin/payouts"
     assert_not_includes last.to_s, "Mei"
-    IdPicture.update_all(done_at: Time.current)
+    IdPicture.update_all(delete_at: Time.current)
     assert_no_emails { morning }
   end
 

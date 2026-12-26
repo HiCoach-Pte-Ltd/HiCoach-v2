@@ -4,7 +4,7 @@
   "lines": [
     "HiCoach checks your ID before your first payout.",
     "Send a picture of the front and of the back of your NRIC, FIN card or work pass. The date of issue is on the back.",
-    "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card on ICA's website.",
+    "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card with ICA or MOM.",
     "HiCoach deletes the pictures after the check."
   ],
   "asked_again_line": null,

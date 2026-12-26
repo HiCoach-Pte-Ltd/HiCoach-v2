@@ -1,5 +1,5 @@
 # One side of a coach's ID, as a picture in the private bucket for IDs under key (Coach::IdPictures). The row is made when the
-# upload link is given. sent_at: the coach sent it for checking. done_at: nobody needs it any more, and the file is deleted
+# upload link is given. sent_at: the coach sent it for checking. delete_at: staff no longer have to look at it, and the file is deleted from then on
 # (again, by ClearIdPicturesJob, if the bucket couldn't, or while its upload link still worked).
 class IdPicture < ApplicationRecord
   SIDES = %w[front back].freeze
@@ -13,5 +13,5 @@ class IdPicture < ApplicationRecord
   validates :key, presence: true
 
   # What staff still have to look at.
-  scope :waiting, -> { where(done_at: nil).where.not(sent_at: nil) }
+  scope :waiting, -> { where(delete_at: nil).where.not(sent_at: nil) }
 end

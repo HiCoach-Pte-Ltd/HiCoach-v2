@@ -10,7 +10,8 @@
   <ol class="admin-list">
     <li>The name on the card is <strong><%= user.name %></strong>, and the face is the one in the profile photo.</li>
     <li>On <%= link_to "ICA's website", Admin::IdCheck::ICA_PAGE, target: "_blank", rel: "noopener noreferrer" %>, open
-      "<%= Admin::IdCheck::ICA_ENQUIRY %>". Type what it asks for from the card, such as the number and the date of issue. It should say that the card is valid.</li>
+      "<%= Admin::IdCheck::ICA_ENQUIRY %>". Type what it asks for from the card, such as the number and the date of issue. It should say that the card is valid.
+      A work pass can be checked with MOM instead.</li>
   </ol>
 </section>
 
@@ -36,6 +37,10 @@
   <h2 class="admin-subtitle">What did you find?</h2>
   <%= form_with url: admin_coach_id_check_path(@coach), method: :post, class: "admin-inline-form" do %>
     <% @pictures.each do |picture| %><%= hidden_field_tag "seen[]", picture.id, id: nil %><% end %>
+    <fieldset class="admin-field">
+      <legend class="admin-label">Which card, and who confirmed it?</legend>
+      <% Admin::IdCheck::CARDS.each do |value, words| %><label><input type="radio" name="card" value="<%= value %>" required> <%= words %></label><% end %>
+    </fieldset>
     <button type="submit" class="admin-button">The ID is fine</button>
   <% end %>
   <% if Identity::Access.refused?(user) %>

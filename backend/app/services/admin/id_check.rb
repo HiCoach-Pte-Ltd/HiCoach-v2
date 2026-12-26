@@ -1,5 +1,5 @@
 module Admin
-  # Staff look at the pictures of a coach's ID (Coach::IdPictures), check the card on ICA's own page, and press one of two
+  # Staff look at the pictures of a coach's ID (Coach::IdPictures), check the card with ICA or MOM, and press one of two
   # buttons. Each is recorded with who and when (CoachVerification), and deletes the pictures. seen: the ids of the pictures
   # the page showed, so that nobody decides about others.
   #
@@ -8,7 +8,12 @@ module Admin
   class IdCheck
     ICA_PAGE = "https://ienquiry.ica.gov.sg/home.do".freeze
     ICA_ENQUIRY = "Enquiry on Validity of NRIC or Immigration Pass".freeze
-    NOTE = "Checked the pictures of the ID, and the card with ICA.".freeze
+    # Which card it was and who confirmed it, as staff pick it: what is left on record once the pictures are gone.
+    CARDS = {
+      "nric" => "NRIC, checked with ICA",
+      "pass_ica" => "FIN card or work pass, checked with ICA",
+      "pass_mom" => "Work pass, checked with MOM"
+    }.freeze
 
     def initialize(coach_profile, by:, now: Time.current)
       @coach = coach_profile
@@ -17,7 +22,10 @@ module Admin
     end
 
     # Returns what staff read. The pictures go with every ID that is ticked (Verification#give!).
-    def fine!(seen:) = @verification.give!(NOTE, id: true, certificate: false) { still_these!(seen) }
+    def fine!(card:, seen:)
+      what = CARDS[card.to_s] or raise Refused.new("Pick which card it is and who you checked it with.", field: :card)
+      @verification.give!("#{what}. The name and the face match.", id: true, certificate: false) { still_these!(seen) }
+    end
 
     # reason: what the coach reads.
     def ask_again!(reason, seen:) = @verification.refuse_id!(reason) { still_these!(seen) }

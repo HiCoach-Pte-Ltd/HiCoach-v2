@@ -52,7 +52,7 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     assert_equal [ 1, [ mei.id ] ], [ Coach::IdPictures.waiting_count, Coach::IdPictures.waiting.keys ]
 
     sent = keys
-    assert_equal "Mei Tan's ID is checked.", check.fine!(seen: waiting)
+    assert_equal "Mei Tan's ID is checked.", check.fine!(card: "nric", seen: waiting)
     assert_equal sent.sort, @store.deleted.sort
     assert_equal [ t(NOW), nil ], mei.reload.values_at(:id_checked_at, :verified_at)
     assert_equal [ "id_checked", nina.id ], mei.verifications.sole.values_at(:action, :staff_id)
@@ -76,7 +76,7 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     old = waiting
     check.ask_again!("Blurred", seen: old)
     send_both
-    [ -> { check.fine!(seen: old) }, -> { check.fine!(seen: nil) }, -> { check.ask_again!("Blurred", seen: old) } ].each do |press|
+    [ -> { check.fine!(card: "nric", seen: old) }, -> { check.fine!(card: "nric", seen: nil) }, -> { check.ask_again!("Blurred", seen: old) } ].each do |press|
       assert_match "These pictures are gone", assert_raises(Admin::Refused, &press).message
     end
     assert_equal [ nil, 2 ], [ mei.reload.id_checked_at, waiting.size ]
@@ -134,7 +134,7 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     Coach::IdPictures.clear!(now: Time.current)
     assert_equal 2, waiting.size
     assert_match "The pictures are on their page.", Coach::CloseAccount.new(mei.reload, now: Time.current).unpaid.sole.line
-    check.fine!(seen: waiting)
+    check.fine!(card: "nric", seen: waiting)
     assert_equal 2, @store.deleted.size
   end
 
@@ -160,11 +160,24 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     send_both
     travel 1.hour
     @store.define_singleton_method(:delete) { |_| raise MediaStore::Unavailable, "down" }
-    check.fine!(seen: waiting)
+    check.fine!(card: "nric", seen: waiting)
     assert_equal [ 0, 2 ], [ waiting.size, keys.size ]
     @store.singleton_class.remove_method(:delete)
     assert_equal 2, Coach::IdPictures.clear!(now: Time.current)
     assert_empty keys
+  end
+
+  test "kept for a time after the check, should Joshua want that: out of sight at once, deleted after it, and closing changes nothing" do
+    send_both
+    Coach::IdPictures.discard(mei, now: Time.current, kept: 30.days)
+    assert_empty waiting
+    close
+    travel 29.days
+    Coach::IdPictures.clear!(now: Time.current)
+    assert_equal [ 2, [] ], [ keys.size, @store.deleted ]
+    travel 2.days
+    assert_equal 2, Coach::IdPictures.clear!(now: Time.current)
+    assert_equal 2, @store.deleted.size
   end
 
   test "pictures that wait are never deleted for their age" do

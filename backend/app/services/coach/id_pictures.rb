@@ -5,13 +5,17 @@ module Coach
   # and names both files when it sends them (send!).
   #
   # Only staff can open them, through HiCoach's own server (Admin::IdChecksController): no link to a file is ever given out.
-  # They are deleted once staff have pressed a button (discard; D133, not Joshua's yet), and when the account closes or the coach
+  # They are deleted once staff have pressed a button (discard; D133, Joshua, 26 Dec 2026), and when the account closes or the coach
   # is removed, unless a first payout waits for them (leave).
   #
   # Refused (Requests::Refused): id_checked, id_waiting (sent already), id_sides, id_tries, file_type, file_size, media_missing
   # and media_unavailable.
   class IdPictures
     UPLOAD_LINK = 15.minutes
+    # How long pictures are kept after staff said that the ID is fine: not at all (D133, Joshua, 26 Dec 2026, unless
+    # Airwallex or a lawyer says that HiCoach must keep them). When this changes, so
+    # do the words that say they are deleted: DELETED, Coach::CloseAccount, the staff's page and handbook, docs/requirements.md.
+    KEPT_AFTER_CHECK = 0.seconds
     # An upload that was never sent is deleted after this long.
     UNSENT_KEPT = 1.day
     # Upload links a coach can ask for in a day: both sides, ten times.
@@ -19,7 +23,7 @@ module Coach
 
     LABELS = { "front" => "Front", "back" => "Back" }.freeze
     WHAT = "Send a picture of the front and of the back of your NRIC, FIN card or work pass. The date of issue is on the back.".freeze
-    WHO = "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card on ICA's website.".freeze
+    WHO = "Only HiCoach's staff see the pictures. They compare them with your name and profile photo, and check the card with ICA or MOM.".freeze
     DELETED = "HiCoach deletes the pictures after the check.".freeze
     SENT = "HiCoach has your pictures and is checking them. You don't need to do anything.".freeze
     CHECKED = "HiCoach has checked your ID.".freeze
@@ -29,12 +33,13 @@ module Coach
     def self.waiting?(coach) = IdPicture.waiting.exists?(coach_profile_id: coach.id)
     def self.waiting_count = IdPicture.waiting.distinct.count(:coach_profile_id)
 
-    # Nobody needs this coach's pictures any more: they stop showing at once, and the files are deleted. Never inside a lock:
-    # it asks the bucket.
-    def self.discard(coach, now:)
+    # Staff no longer have to look at this coach's pictures: they stop showing at once, and the files are deleted, those that
+    # were sent after `kept`. Never inside a lock: it asks the bucket.
+    def self.discard(coach, now:, kept: 0.seconds)
       pictures = IdPicture.where(coach_profile_id: coach.id)
-      pictures.where(done_at: nil).update_all(done_at: now)
-      pictures.to_a.each { delete(_1, now: now) }
+      pictures.waiting.update_all(delete_at: now + kept)
+      pictures.where(delete_at: nil).update_all(delete_at: now)
+      pictures.where(delete_at: ..now).to_a.each { delete(_1, now: now) }
     end
 
     # The coach closed their account or was removed. They can't send pictures again, so those that a first payout waits for
@@ -52,7 +57,7 @@ module Coach
       CoachProfile.where(id: IdPicture.waiting.select(:coach_profile_id)).includes(:user).each do |coach|
         leave(coach, now: now) if coach.removed_at || Identity::Access.closed?(coach.user)
       end
-      IdPicture.where.not(done_at: nil).or(IdPicture.where(sent_at: nil, created_at: ..now - UNSENT_KEPT)).find_each { delete(_1, now: now) }
+      IdPicture.where(delete_at: ..now).or(IdPicture.where(sent_at: nil, created_at: ..now - UNSENT_KEPT)).find_each { delete(_1, now: now) }
       before - IdPicture.count
     end
 
@@ -133,7 +138,7 @@ module Coach
       return call if ids.any? && waiting.pluck(:id).sort == ids.sort
 
       refuse_unless_open!
-      pictures = IdPicture.where(coach_profile: @coach, sent_at: nil, done_at: nil, id: ids).to_a
+      pictures = IdPicture.where(coach_profile: @coach, sent_at: nil, delete_at: nil, id: ids).to_a
       refuse("media_missing") if pictures.size < ids.size
       refuse("id_sides") unless pictures.map(&:side).sort == IdPicture::SIDES.sort
       # It asks the bucket, so before the lock.
@@ -141,7 +146,7 @@ module Coach
       CoachLock.with(@coach) do
         @coach.reload
         refuse_unless_open!
-        refuse("media_missing") unless IdPicture.where(id: ids, done_at: nil).update_all(sent_at: @now) == ids.size
+        refuse("media_missing") unless IdPicture.where(id: ids, delete_at: nil).update_all(sent_at: @now) == ids.size
       end
       call
     end

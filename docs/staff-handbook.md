@@ -584,12 +584,13 @@ for it: no certificate.
 
 1. Open the coach there. The name on the card is the one on the page, and the face is the one in the profile photo.
 2. Press "ICA's website" and open "Enquiry on Validity of NRIC or Immigration Pass". Type what it asks for from the card, such as
-   the number and the date of issue. It should say that the card is valid. (Nobody has tried ICA's page for HiCoach yet.)
-3. Press "The ID is fine". Or write what is wrong and press "Ask again": the coach reads your words in the app, but gets no message, so
-   write to them too.
+   the number and the date of issue. It should say that the card is valid. A work pass can be
+   checked with MOM instead. (Nobody has tried ICA's or MOM's page for HiCoach yet.)
+3. Pick which card it is and who confirmed it, and press "The ID is fine". Or write what is wrong and press "Ask again": the coach
+   reads your words in the app, but gets no message, so write to them too.
 
 Either button deletes the pictures. Don't save them, and **never write down the number, the date of birth or the address**. Not sure
-about a card, or ICA says that it isn't valid? Press nothing, and ask Joshua.
+about a card, or ICA or MOM says that it isn't valid? Press nothing, and ask Joshua.
 
 **The certificate, for the Verified Coach mark:**
 

@@ -851,7 +851,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_000000) do
     t.string "key", null: false
     t.string "content_type", null: false
     t.datetime "sent_at"
-    t.datetime "done_at"
+    t.datetime "delete_at"
     t.datetime "created_at", null: false
     t.index ["coach_profile_id"], name: "index_id_pictures_on_coach_profile_id"
   end
