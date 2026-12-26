@@ -2329,10 +2329,89 @@ void main() {
       await _tap(t, find.text(tile));
       await _tap(t, find.text('Yes, report it'));
       expect(_at(phone), Routes.studentClassNoShow(_id, _chloe));
+      expect(find.text('test message for internal'), findsOneWidget);
       answer = errorReply(409, 'not_reportable');
       await _tap(t, find.text('Yes, report it'));
       expect(_at(phone), Routes.studentClass(_id));
       expect(find.text(late), findsOneWidget);
+    });
+
+    testPhone("a form that didn't load can be tried again", (t) async {
+      var fails = true;
+      await _open(
+        t,
+        app(
+          ask: () => fails
+              ? errorReply(500, 'internal')
+              : jsonReply(200, _example('class_no_show')),
+        ),
+      );
+      await _tap(t, find.text(tile));
+      expect(find.text('Yes, report it'), findsNothing);
+      fails = false;
+      await _tap(t, find.text('Try again'));
+      expect(find.text('Yes, report it'), findsOneWidget);
+    });
+
+    testPhone('of two children in the class, the report is for the one '
+        'pressed, also on the page a link opened', (t) async {
+      const tile = "My coach didn't show up for Ethan";
+      const byCode = '/api/v1/student/group_classes/K7QM4-XP2RD';
+      final both = _class({
+        'report_no_show': [
+          {
+            'learner_id': _chloe,
+            'label': "My coach didn't show up for Chloe",
+            'api_path': noShow,
+          },
+          {'learner_id': _ethan, 'label': tile, 'api_path': noShow},
+        ],
+      });
+      var sent = false;
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path == noShow && o.method == 'GET') {
+              return jsonReply(200, _example('class_no_show'));
+            }
+            if (o.path == noShow) {
+              sent = true;
+              return jsonReply(200, {'notice': said, 'group_class': reported});
+            }
+            return o.path == byCode || o.path == _path
+                ? jsonReply(200, sent ? reported : both)
+                : null;
+          },
+        ),
+        at: Routes.studentClassLink('K7QM4-XP2RD'),
+      );
+      await _tap(t, find.text(tile));
+      await _tap(t, find.text('Yes, report it'));
+      expect(phone.requestsTo('POST', noShow).single.data, {
+        'learner_id': _ethan,
+      });
+      expect(find.text(waiting), findsOneWidget);
+      expect(find.text(tile), findsNothing);
+    });
+
+    testPhone('of two children reported, the report taken back is the one '
+        'pressed', (t) async {
+      final both = _class({
+        'take_back_no_show': [
+          for (final (id, name) in [(_chloe, 'Chloe'), (_ethan, 'Ethan')])
+            {
+              'learner_id': id,
+              'label': "Take back $name's report",
+              'api_path': '$noShow/take_back',
+            },
+        ],
+      });
+      final phone = await _open(t, _app(reply: _page(both)));
+      await _tap(t, find.text("Take back Ethan's report"));
+      expect(phone.requestsTo('POST', '$noShow/take_back').single.data, {
+        'learner_id': _ethan,
+      });
     });
 
     testPhone('a double tap reports once', (t) async {
