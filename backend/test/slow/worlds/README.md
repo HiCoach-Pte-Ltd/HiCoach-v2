@@ -39,6 +39,7 @@ ruby test/slow/worlds/run.rb usual 1
 | `landing_classes` | `landing`, with many more group classes | 30 min, 4 at once |
 | `rare_money` | 40 days in which the rare money is certain to come: HiCoach makes up a refund that was too much, for a lesson and for a place in a class, and the bank then takes the payment (M140, M265); a weekly lesson whose hold fails 3 times; a dispute taken and won before HiCoach hears of it; credit with more time that ends unused; accounts closed with credit left (M60); automatic renewal off and on again (M263). Each story has people of its own and is compared to the cent (`rare_money.rb`) | 20 min |
 | `old_screens` | 28 days in which people keep a screen open while the world changes behind it (a lesson moved, a price raised, free cancelling over, another card), and then press. A press must do what the screen said, or nothing (`old_screens.rb`) | 15 min, 4 at once |
+| `early_money` | 28 days in which the bank takes money that was only to be held, for lessons a coach sent and lessons a student asked for. Then the lesson doesn't go ahead: declined, taken back, turned down, or days off. What each screen said about the money is compared with what became of it (`early_money.rb`) | 15 min, 4 at once |
 | `real_size` | 58 coaches and 1,500 students with a year behind them (57,000 lessons), then one usual week, with the clock of every job | 65 min |
 
 Two at the same time need two databases: `DATABASE_URL=postgresql:///hicoach_sim_2 ruby ...`. Any setting can be changed
@@ -85,6 +86,8 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
   stopped halfway is a finding.
 - `OLD` (`old_screens`) has a line for each screen and each change: how often the press did what was shown, did nothing, or did
   something else. Something else is a finding, told once for each kind. `OLD never met` names the pairs this seed didn't reach.
+- `MONEY` (`early_money`) counts, for each screen, what it said about the money, what became of it, and whether the student is told of
+  the credit. `late` is money taken after the lesson was called off (M277, open): counted, never a finding.
 - `CLOSE` has pairs, Airwallex's sum and HiCoach's: `taken 5767274/5767274`, in cents. The two must be equal.
 - The whole story is in `tmp/worlds/seed-<number>-<world>.log`. Search it for the lesson's or the person's name.
 - A finding can be the check's own mistake. Decide by `docs/requirements.md`, then write the smallest story as a normal test.
