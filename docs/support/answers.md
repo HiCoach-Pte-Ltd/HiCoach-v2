@@ -310,11 +310,11 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 36. My bank wants me to approve the payment.
 
-> Please open Home. Under "1 payment to approve", tap "Approve the payment", then "Approve with your bank", and follow your bank's steps. Your bank may ask in its own app or by text message. If it didn't open, or you closed it, you can start again from Home. Please do it soon, because the lesson can't go ahead without it. If your bank says no, add another card under Account, "Your card", or ask your bank why.
+> Please open Home. Under "1 payment to approve", tap "Approve the payment", then "Approve with your bank", and follow your bank's steps. Your bank may ask in its own app or by text message. If it didn't open, or you closed it, you can start again from Home. If you were buying a package, or accepting a lesson your coach sent you as a link, open that link again instead. Please do it soon: the lesson's page says by when, and most lessons are cancelled without it. If your bank says no, add another card under Account, "Your card", or ask your bank why.
 
 - **They tap:** Home, Approve the payment, Approve with your bank.
-- **You look first:** the lesson on **Lessons**, "Money". "Waiting for the bank's approval" means that they still have to do it. "Held, not taken" means that it is done.
-- **Good to know:** for a lesson the money is only held once they approve, and taken when the lesson ends. For a package it is taken at once.
+- **You look first:** the lesson on **Lessons**, "Money". "Waiting for the bank's approval" means that they still have to do it. "Held on the card" means that it is done.
+- **Good to know:** for a lesson the money is only held once they approve, and taken when the lesson ends. For a package it is taken at once. A package that couldn't renew for this is on Home too, under their coach, with its own "Approve the payment".
 - **Never ask for** the code their bank sent them.
 
 ### 37. My coach sent me a link. What do I do?
