@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M276, P61, P62, Text 16, Q86, Q94, Q95, Q96, D69 and D110 to D131 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M276, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, D69 and D110 to D131 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 67 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 68 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -142,6 +142,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | P54 | You said yes to staff changing the email of somebody who lost their Google account. Which proof do staff ask for, is one person enough, and how long is the record kept? | None: only you can say |
 | P61 | Is your company registered for GST? Somebody asks for a tax invoice, and nothing here says it | None: only you know |
 | P62 | Shall HiCoach delete, after each month, how many travel distances it looked up for each account? | Yes, and the two privacy documents name it |
+| P63 | The list of what HiCoach keeps says that finished background jobs stay 7 days. In truth it is 1 day. Correct the list? | Yes, it says 1 day |
 | P53 (details) | Which proof do staff ask for before they remove a parent, who of them may do it, and how long are the note about it and the reason they type kept? Shall staff cancel the lessons which that parent booked? How long is a child's profile kept after the last parent's account has closed? Until then staff ask you each time | None: only you can say |
 | Q58 (Text 15 on the page) | hicoach.app's privacy page still says that all-day events don't count. In HiCoach one that is marked Busy now does. May the page say so? The words are under Q58 | None: read the sentence first |
 | Text 16 | The terms don't say yet that an amount a bank takes back comes off the coach's wallet. Shall they? The words are on the page | None: read the sentence first |
@@ -2130,6 +2131,8 @@ Still open, and on the page where you tap:
   number, not the places. Once the month is over nothing uses the number, but it isn't deleted, and neither the list of what HiCoach keeps nor the notes for the stores' privacy forms name it.
   Recommended: yes, delete it within a day after its month, and add these words. To the list of what HiCoach keeps: "How many travel distances were looked up for each account, by month", kept "Until the month is over". To the notes for the stores,
   after "When the person last used HiCoach": "and how many travel distances were looked up for them this month". Other way: keep it until the account closes, and name it all the same. Not built, and neither document is changed.
+- **P63 (privacy). Finished background jobs.** A background job is work HiCoach does by itself, like sending an email. `docs/data-retention.md` says that finished ones are kept 7 days. In truth they go after 1 day, which is the standard setting of the part that runs them. Failed ones stay 30 days, as written.
+  Recommended: the document says 1 day. HiCoach then keeps less than it said, and nothing in the app changes. Other way: keep them 7 days, as written, which is a small change of the setting. The document is yours, so nothing is changed.
   - Not registered: staff answer "HiCoach isn't registered for GST, so we can't give a tax invoice. Under Account, Payments, you can print a list of everything you paid." Nothing has to be built.
   - Registered: before anybody is charged, ask your accountant what an invoice for a lesson must show, and whether the GST is on the whole lesson or only on HiCoach's fee. Then the invoice gets built.
   Until you answer, staff send whoever asks to you.
