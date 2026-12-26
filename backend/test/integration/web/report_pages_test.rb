@@ -123,4 +123,36 @@ class WebReportPagesTest < ActionDispatch::IntegrationTest
       assert_select "a.web-head-back[href='/ada-low']"
     end
   end
+
+  test "a review's form, refused and sent again, still reports that review and goes back to the page it came from" do
+    theirs = make_review(@ada, name: "Ana Lim", stars: 1, words: "Rude words.")
+    sign_in_as(lisa)
+    send_form = lambda do |reason|
+      form = css_select("main form.web-form").sole
+      hidden = form.css("input[type=hidden]").reject { _1["name"] == "authenticity_token" }.to_h { [ _1["name"], _1["value"] ] }
+      post form["action"], params: { **hidden, reason: reason }
+    end
+    get "/ada-low/report", params: { review: theirs.id, return_to: "/ada-low/reviews" }
+    send_form.("a" * 301)
+    assert_response :unprocessable_entity
+    assert_select "h1", "Report this review"
+    assert_select ".web-review-words", "Rude words."
+    assert_select "a.web-head-back[href='/ada-low/reviews']"
+    send_form.("Not about Ada.")
+    assert_redirected_to "/ada-low/reviews"
+    assert_equal [ [ theirs.id, "Not about Ada." ] ], ReviewReport.pluck(:review_id, :reason)
+    assert_equal 0, ProfileReport.count
+  end
+
+  test "the form opened again after a report says that it was sent, with the way back and no form" do
+    theirs = make_review(@ada, name: "Ana Lim", stars: 1, words: "Rude words.")
+    sign_in_as(lisa)
+    { {} => "You reported this coach. HiCoach will look at it.", { review: theirs.id } => "You reported this review. HiCoach will look at it." }.each do |what, said|
+      post "/ada-low/report", params: { **what, reason: "Not right." }
+      get "/ada-low/report", params: { **what, return_to: "/ada-low/reviews" }
+      assert_select ".web-detail > p", said
+      assert_select "textarea", 0
+      assert_select "a.web-button[href='/ada-low/reviews']", "Back"
+    end
+  end
 end

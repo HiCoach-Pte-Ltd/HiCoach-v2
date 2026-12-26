@@ -204,4 +204,24 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_includes response.body, "Signed in as Social Only"
   end
+
+  test "the page she came from is kept through every step, a refusal and a new code, to the end" do
+    lesson = "/home/lessons/#{lessons(:chloe_today).id}"
+    send_form = lambda do |button, **typed|
+      form = css_select("main form").find { _1.at_css("button").text.squish == button }
+      hidden = form.css("input[type=hidden]").reject { _1["name"] == "authenticity_token" }.to_h { [ _1["name"].to_sym, _1["value"] ] }
+      perform_enqueued_jobs { post form["action"], params: { **hidden, **typed } }
+    end
+    get "/auth/forgot", params: { return_to: lesson }
+    assert_select "header.web-head a[href='#{lesson}']", "Back"
+    send_form.("Email me a code", email: LISA)
+    follow_redirect!
+    assert_select "header.web-head a[href=?]", "/auth/forgot?return_to=#{CGI.escape(lesson)}", text: "Use another email"
+    send_form.("Send a new code")
+    follow_redirect!
+    send_form.("Set password and sign in", code: emailed_code, password: "short")
+    follow_redirect!
+    send_form.("Set password and sign in", code: emailed_code, password: "new-horse-battery")
+    assert_redirected_to lesson
+  end
 end

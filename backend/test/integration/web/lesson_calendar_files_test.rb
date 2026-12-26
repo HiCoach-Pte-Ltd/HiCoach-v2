@@ -28,4 +28,10 @@ class WebLessonCalendarFilesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_includes response.body, "Open the lesson in HiCoach again, then tap Add to calendar."
   end
+
+  test "a link to a class's file that has ended says to open the class" do
+    get "/calendar/class?t=nonsense"
+    assert_response :not_found
+    assert_includes response.body, "Open the class in HiCoach again, then tap Add to calendar."
+  end
 end
