@@ -259,7 +259,9 @@ module Student
     def unpaid = (@subject.unpaid_charge if charged.nil? || charged.status == "returned")
 
     # "S$40 couldn't be sent back", for each reason, the oldest refund first, less what HiCoach refunded instead for the bank's enquiry.
+    # Not one whose money the payer has from their bank: "S$80 taken back by the bank" says it.
     def not_sent(failed)
+      failed = failed.reject(&:bank_gave_all?) if yours?
       failed.sort_by { [ _1.created_at, _1.id ] }.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
         sum = those.sum(&:without_enquiry_cents)
         "#{Copy.money(sum)} #{why}" if sum.positive?
@@ -318,7 +320,8 @@ module Student
     end
 
     def nothing_recorded
-      if !to_pay? then nothing_charged
+      if lesson? && @subject.money_unclear_in_old_app? then Copy::OLD_APP_HANDLED
+      elsif !to_pay? then nothing_charged
       elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"

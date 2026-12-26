@@ -79,7 +79,7 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     [ "pay a coach from HiCoach's money", "Mark whether a class was held, and what a coach told HiCoach about the weather", "left-over payments",
       "Record the refund for a bank's enquiry, or end the enquiry",
       "Make a copy of somebody's data", "Move a student's old account to the email they use now",
-      "Mark money of the old app as given back", "Close and open HiCoach", "switch off another approver's account" ].each { assert_includes rules, _1 }
+      "Mark money of the old app as given back", "Close and open HiCoach", "Turn automatic renewal of packages on and off", "switch off another approver's account" ].each { assert_includes rules, _1 }
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
     assert_redirected_to "/admin/staff"
@@ -143,6 +143,29 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     get "/admin/coaches/#{lee.id}", headers: from_the_page
     assert_response :not_found
+  end
+
+  test "only the staff list opens the panel: a row taken off it any other way, and an address of another domain, don't" do
+    lee = StaffMember.new(email: "lee@elsewhere.example")
+    lee.save!(validate: false)
+    google_sign_in(staff_claims(lee.email))
+    assert_response :unprocessable_entity
+    assert_equal "Sign in with your @hicoach.app Google account.", response.parsed_body["error"]
+    assert_nil lee.reload.user_id
+
+    get "/admin/staff"
+    assert_response :ok
+    StaffMember.active.find_by!(user: @sam).update_columns(removed_at: Time.current)
+    get "/admin/staff"
+    assert_redirected_to "/admin/sign_in"
+  end
+
+  test "someone taken off the list in the same moment isn't named to approve payouts" do
+    StaffMember.active.find_by!(user: @sam).update!(approves_payouts: true)
+    lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam, removed_at: Time.current)
+    error = assert_raises(Admin::Refused) { Admin::StaffList.new(by: @sam).approves_payouts!(lee, true) }
+    assert_equal "lee@hicoach.app is no longer on the staff list.", error.message
+    assert_not lee.reload.approves_payouts?
   end
 
   test "nobody can remove themselves" do

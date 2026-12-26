@@ -227,7 +227,7 @@ module Payments
     def self.tell_coach(charge)
       return if charge.reason == SwitchedOff::REASON
 
-      Notification.transaction(requires_new: true) { record_for_coach(charge, "lesson_not_paid_yet") }
+      Notification.transaction(requires_new: true) { record_for_coach(charge, "lesson_not_paid_yet", no_card: (true if charge.reason == UnpaidCharge::NO_CARD)) }
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { coach_not_told_unpaid: "UnpaidCharge #{charge.id}" })
     end

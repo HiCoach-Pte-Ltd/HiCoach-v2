@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/left_early.dart';
@@ -439,7 +440,6 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
             if (_rateNow != null)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: HiCoachShape.space8,
                 children: [
                   HcTextField(
                     label: 'S\$ an hour',
@@ -454,10 +454,17 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                       setState(() => _rateError = null);
                     },
                   ),
+                  RateAdvice(
+                    controller: _rate,
+                    lessonId: widget.details.card.id,
+                  ),
                   if (widget.details.edit?.priceHint case final hint?)
-                    Text(
-                      hint,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    Padding(
+                      padding: const EdgeInsets.only(top: HiCoachShape.space8),
+                      child: Text(
+                        hint,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
                     ),
                 ],
               ),

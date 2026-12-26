@@ -25,6 +25,7 @@
     <link rel="icon" href="/icon.png" type="image/png">
     <%= stylesheet_link_tag "brand", "web" %>
     <%= stylesheet_link_tag "web_large_text", id: "web-large-text", media: "(max-width: 17em)" %>
+    <%= render "web/shared/inside_app_script" %>
     <%= render "web/shared/popover_script" %>
     <%= yield :head %>
   </head>

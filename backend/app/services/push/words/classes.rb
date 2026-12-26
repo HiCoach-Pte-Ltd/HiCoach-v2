@@ -78,7 +78,7 @@ module Push
         parent = Copy.first_name(@data.fetch("parent_name"))
         child = Family.first_name(@data.fetch("learner_name"), user)
         everyone = " #{child} started the class, so it is cancelled for everyone." if @data["for_everyone"]
-        nothing = " Nothing is charged." unless @data["charged"]
+        nothing = " #{@data['checking'] ? CardPayment::STILL_CHECKING : 'Nothing is charged.'}" unless @data["charged"]
         [ "#{parent} cancelled #{child}'s class", "#{parent} cancelled #{child}'s place in #{class_title} #{class_dates}.#{everyone}#{nothing}", "/my/home" ]
       end
 

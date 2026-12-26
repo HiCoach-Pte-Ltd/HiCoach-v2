@@ -50,6 +50,7 @@ module Student
     def starts_on = @plan.starts_on.iso8601
     def ends_on = @plan.ends_on.iso8601
     def learner_ids = @plan.learners.map(&:id)
+    def shown = @plan.shown
 
     private
 
@@ -89,8 +90,9 @@ module Student
 
     def booking_lines
       @plan.bookings.map do |lesson|
+        money = Payments::TakenEarly.back_clause(lesson, now: @now, for_payer: lesson.payer_id == @user.id)&.upcase_first || "Nothing is charged"
         [ lesson.starts_at, Line.new(title: title_for(lesson.starts_at, lesson.coach_profile, lesson.learner),
-                                     detail: "The request is taken back. Nothing is charged.", charged: false) ]
+                                     detail: "The request is taken back. #{money}.", charged: false) ]
       end
     end
 

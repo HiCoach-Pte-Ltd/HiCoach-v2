@@ -9,7 +9,7 @@
       <a class="web-button web-button-secondary" href="<%= offer.app_store_url %>" target="_blank" rel="noopener"><%= Student::AppOffer::APP_STORE_LABEL %></a>
       <a class="web-button web-button-secondary" href="<%= offer.play_url %>" target="_blank" rel="noopener"><%= Student::AppOffer::PLAY_LABEL %></a>
     </div>
-    <%# It is about iPhones, so an Android phone doesn't show it. %>
-    <% if offer.again_line && !request.user_agent.to_s.include?("Android") %><p class="web-hint"><%= offer.again_line %></p><% end %>
+    <%# It is about iPhones, so only an iPhone shows it. %>
+    <% if offer.again_line && request.user_agent.to_s.include?("iPhone") %><p class="web-hint"><%= offer.again_line %></p><% end %>
   </div>
 </section>

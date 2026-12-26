@@ -104,7 +104,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       @bank.intent_becomes(lesson(:adam_1).card_payments.sole.intent_id, "CANCELLED")
       @bank.decline_with = "insufficient_funds"
       after_lesson "2026-12-17 17:36"
-      told "S$90 for Adam's lesson with Mei on Thu 17 Dec, 4:00 pm isn't paid for yet.", email: true
+      told "S$90 for Adam's lesson with Mei on Thu 17 Dec, 4:00 pm isn't paid yet.", email: true
       @costs[:adam_1] = [ "S$90 to pay", "S$90 not paid yet", "S$90 owed" ]
       everyone_reads spent: 4000, owed: "S$90 for Adam's lesson on Thu 17 Dec, 4:00 pm isn't paid: your card was declined."
       @bank.decline_with = nil
@@ -213,7 +213,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       everyone_reads spent: 57_000, ahead: 6000, held: 6000
 
       # Chloe leaves the class in time: what was held is let go, not taken.
-      on_the_web(weekly) { post "#{weekly}/leave", params: { learner_id: @chloe.id, scope: "every_week" } }
+      on_the_web(weekly) { post "#{weekly}/leave", params: { learner_id: @chloe.id, scope: "every_week", class_id: @class.group_class_series.class_to_show(Time.current).id } }
       jobs
       everyone_reads spent: 57_000, ahead: 6000
       after_lesson "2027-01-17 11:06"

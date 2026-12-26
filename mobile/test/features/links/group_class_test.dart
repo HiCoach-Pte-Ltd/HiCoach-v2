@@ -132,6 +132,7 @@ const lateCancel = {
     {'counts': true, 'label': r'S$50 each, as if Priya came'},
     {'counts': false, 'label': r'S$60 each, the rate for 2'},
   ],
+  'shown': '2-5000-6000',
 };
 const chosenLine =
     r"Priya cancelled late and pays S$50. You chose that Priya doesn't count "
@@ -648,6 +649,32 @@ void main() {
       expect((body['listed'], body['prerequisite']), (true, 'Can serve'));
     });
 
+    testPhone('the weeks left out go back as shown, and when they have changed '
+        'the form shows the new ones', (t) async {
+      var weeks = 0;
+      final app = await openClassForm(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method == 'POST') return errorReply(409, 'shown_changed');
+            if (o.path != '$classesPath/check') return null;
+            weeks++;
+            return jsonReply(200, {
+              'refusal': null,
+              'warnings': ['Week $weeks is skipped.'],
+              'shown': 'weeks $weeks',
+            });
+          },
+        ),
+      );
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      final had = weeks;
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['shown'], 'weeks $had');
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text('Week ${had + 1} is skipped.'), findsOneWidget);
+    });
+
     testPhone('a first class needs a place and a rate for every size', (
       t,
     ) async {
@@ -1069,6 +1096,27 @@ void main() {
       expect(find.text('Share the link'), findsNothing);
     });
 
+    testPhone('Schedule is read again once a class opened from it is '
+        'cancelled', (t) async {
+      const schedule = '/api/v1/coach/schedule';
+      final app = classApp(
+        reply: (o) => o.method == 'POST' && o.path.endsWith('/cancel')
+            ? jsonReply(200, cancelledAnswer('Class cancelled.'))
+            : null,
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).push(Routes.groupClass(classId));
+      await t.pumpAndSettle();
+      final had = app.requestsTo('GET', schedule).length;
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'Cancel this class');
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', schedule).length, greaterThan(had));
+    });
+
     testPhone('a class with students asks why, with an optional detail', (
       t,
     ) async {
@@ -1115,6 +1163,70 @@ void main() {
       });
       expect(find.text(youCancelled), findsOneWidget);
       expect(find.text(said), findsNothing);
+    });
+
+    testPhone('a penalty point since: nothing is cancelled, and the sheet '
+        'opens again with it and what was picked', (t) async {
+      var changed = false;
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method == 'POST' && o.path.endsWith('/cancel')) {
+              if (changed) {
+                return jsonReply(200, cancelledAnswer('Class cancelled.'));
+              }
+              changed = true;
+              return errorReply(409, 'shown_changed');
+            }
+            if (o.method != 'GET' || o.path != '$classesPath/$classId') {
+              return null;
+            }
+            final j = classWithStudents();
+            (((j['group_class'] as Map)['cancel_choices'] as List)[0]
+                as Map)['reasons'] = [
+              {
+                ...cantMakeIt,
+                'penalty_line': changed ? lateLine : null,
+                'shown': changed ? '1' : '0',
+              },
+            ];
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      final cancel = find.widgetWithText(OutlinedButton, 'Cancel class').last;
+      await tapText(t, 'Cancel class');
+      await tapText(t, 'Sick');
+      expect(find.text(lateLine), findsNothing);
+      await t.ensureVisible(cancel);
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text(lateLine), findsOneWidget);
+      await t.ensureVisible(cancel);
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(
+        [
+          for (final r in app.requestsTo(
+            'POST',
+            '$classesPath/$classId/cancel',
+          ))
+            r.data,
+        ],
+        [
+          for (final shown in ['0', '1'])
+            {
+              'scope': 'this_class',
+              'reason': 'other',
+              'detail': 'unwell',
+              'shown': shown,
+            },
+        ],
+      );
+      expect(find.text(youCancelled), findsOneWidget);
     });
 
     testPhone('weather sends no why, even after one was picked', (t) async {
@@ -1369,7 +1481,10 @@ void main() {
       expect(find.text(r'S$50 each, as if Priya came'), findsOneWidget);
 
       await tapText(t, r'S$60 each, the rate for 2');
-      expect(sentBody(app, 'POST', path), {'counts': false});
+      expect(sentBody(app, 'POST', path), {
+        'counts': false,
+        'shown': '2-5000-6000',
+      });
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
     });
@@ -1487,12 +1602,12 @@ void main() {
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
         'rates': [
           {'students': 2, 'hourly_rate_cents': 7000},
-          {'students': 3, 'hourly_rate_cents': 5000},
-          {'students': 4, 'hourly_rate_cents': 5500},
         ],
         'location_name': 'Kallang Tennis Centre',
         'location_detail': 'Court 3',
         'starts_on': '2026-12-27',
+        // Not the place: another phone may have changed it since.
+        'changed': ['rates'],
       });
       expect(find.text('Save and tell students'), findsNothing);
     });

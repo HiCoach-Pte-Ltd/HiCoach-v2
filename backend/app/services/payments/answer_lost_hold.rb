@@ -4,7 +4,7 @@ module Payments
   #
   # Teach it: the lesson stays, and the card is tried again at its end (CardChargesJob).
   # Call it off: the lesson is cancelled as a failed hold (HoldFailed): nothing is charged, the coach
-  # gets no penalty point, and it counts towards the 3 that end a series, unless it is only that Airwallex can't be reached.
+  # gets no penalty point, and it counts towards the 3 that end a series, unless Airwallex couldn't be reached in time.
   # No answer by the start: the lesson stays on, as if the coach had chosen to teach it.
   #
   # Refused (Requests::Refused): not_waiting (answered already, held again, or started).

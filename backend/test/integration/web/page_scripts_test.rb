@@ -181,6 +181,60 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "the credit lasts shorter by now: the PayNow button and the bank's step take nothing, and each goes on when pressed again" do
+    changed = "How long the credit lasts has changed, so nothing is bought yet. Check it and press again."
+    lisa_with_a_card
+    with_paynow do |fake|
+      open_page(package_page)
+      @package.update!(expiry_weeks: 4)
+      next_page { find("#paynow-start").click }
+      assert_text changed
+      assert_text "9 Jan 2027"
+      assert_no_selector "#bank-form"
+
+      fake.needs_action = true
+      next_page { find("#buy-pay").click }
+      fake.needs_action = false
+      @package.update!(expiry_weeks: 8)
+      next_page { find("#pay-start").click }
+      assert_text changed
+      assert_empty PackagePurchase.where(payer: lisa, status: %w[starting paid])
+      find("#pay-start").click
+      assert_selector "#bank-form"
+      assert_equal 8, PackagePurchase.find_by!(payer: lisa, status: "starting").expiry_weeks
+    end
+  end
+
+  test "a place picked on the booking page: a distance charge that is now also charged with no trip is said before anything is booked" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home, surcharge_when_no_trip: false)
+    lisa_with_a_card
+    with_places do
+      with_trips do
+        open_page(BOOKING)
+        find("[data-day='day-2026-12-13']").click
+        find("label:has(#{PICKED.first})").click
+        find("details:has(#book-place) > summary").click
+        pick = lambda do |says|
+          find("#book-place").set("")
+          find("#book-place").set("kallang tennis")
+          find(".web-place-option", text: "Kallang Tennis Centre").send_keys(:enter)
+          assert_text says
+        end
+        pick.("It isn't charged if the lesson is cancelled.")
+        daniel.update!(surcharge_when_no_trip: true)
+        next_page { find("[data-book-form] [type=submit]").click }
+        assert_text "Pick the place again to see it, then ask."
+        assert_not Lesson.exists?(payer: lisa, created_via: "student_booking")
+
+        find("details:has(#book-place) > summary").click if has_no_selector?("#book-place", wait: 0)
+        pick.("It is still charged if you cancel late")
+        next_page { find("[data-book-form] [type=submit]").click }
+        assert Lesson.find_by!(payer: lisa, created_via: "student_booking").surcharge_when_no_trip
+      end
+    end
+  end
+
   test "a new card: what the bank refuses is said and the same form takes another, and a card saved is asked for once" do
     signed_in(lisa)
     with_payments do |fake|
@@ -276,6 +330,125 @@ class WebPageScriptsTest < BrowserTest
     assert_empty boxes & TYPED.values
   end
 
+  def press(*keys) = page.driver.browser.action.then { |to| keys.size > 1 ? to.key_down(keys.first).send_keys(keys.last).key_up(keys.first) : to.send_keys(keys.first) }.perform
+  def focus_in?(css) = evaluate_script("!!document.activeElement.closest(arguments[0])", css)
+
+  test "Tab stays in an open pop-up, forwards and back, and Escape goes back to what opened it" do
+    open_page(BOOKING)
+    first("a[href='#sign-in']").send_keys(:enter)
+    assert_selector "#sign-in"
+    find("#sign-in .web-popover-close").send_keys(:tab)
+    assert focus_in?("#sign-in summary"), "from the last button to the first"
+    press(:shift, :tab)
+    assert focus_in?("#sign-in .web-popover-close"), "and back"
+    press(:escape)
+    assert_no_selector "#sign-in"
+    assert focus_in?("a[href='#sign-in']")
+    press(:tab)
+    assert_not focus_in?("#sign-in"), "closed, it keeps nothing"
+  end
+
+  test "on a computer, a click on the box behind an open pop-up closes it, and what is typed next goes in that box" do
+    was = current_window.size
+    current_window.resize_to(1280, 900)
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    find("#chat-text").set("See you at 5")
+    next_page { find(".web-chat-send").click } # The menu is there once there is a chat.
+    find(".web-chat-menu").click
+    find("#chat-menu .web-popover-close").send_keys(:tab)
+    page.driver.browser.action.move_to(find("#chat-text").native, -270, 0).click.send_keys("hello").perform # its end, beside the pop-up
+    assert_no_selector "#chat-menu"
+    assert_equal "hello", find("#chat-text").value
+  ensure
+    current_window.resize_to(*was)
+  end
+
+  test "Buy by card that the bank wants to approve: the focus is on the line that says so, with its button next" do
+    lisa_with_a_card
+    with_payments do |fake|
+      fake.needs_action = true
+      open_page(package_page)
+      next_page { find("#buy-pay").click }
+      assert focus_in?("#pay-lead")
+      press(:tab)
+      assert focus_in?("#pay-start")
+    end
+  end
+
+  test "a place picked on a lesson link: the page opens again with the focus on it" do
+    lisa_with_a_card
+    with_places do
+      params = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60,
+                                                repeats: false, place_chosen_by: "student", court_booker: "student")
+      open_page("/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}")
+      find("#place-input").set("kallang tennis")
+      next_page { find(".web-place-option", text: "Kallang Tennis Centre").send_keys(:enter) }
+      assert focus_in?(".web-place-picked")
+      assert_equal "Change", (press(:tab); evaluate_script("document.activeElement.textContent"))
+    end
+  end
+
+  INSTAGRAM = "Mozilla/5.0 (Linux; Android 14; SM-S918B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android".freeze
+  # What each app's own browser calls itself, and the phones' own browsers.
+  INSIDE = [ INSTAGRAM, "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.10.0" ].freeze
+  OUTSIDE = [ "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+              "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" ].freeze
+
+  def calls_itself(name) = page.driver.browser.execute_cdp("Network.setUserAgentOverride", userAgent: name)
+
+  def with_google_and_apple
+    was = ENV["APPLE_WEB_CLIENT_ID"]
+    ENV["APPLE_WEB_CLIENT_ID"] = "web-apple"
+    with_google { yield }
+  ensure
+    ENV["APPLE_WEB_CLIENT_ID"] = was
+  end
+
+  test "inside another app, such as Instagram, the sign-in says how to open the page in the phone's browser, and email works" do
+    with_google_and_apple do
+      INSIDE.zip(%w[Chrome Safari Safari]).each do |name, browser|
+        calls_itself(name)
+        open_page(BOOKING)
+        first("a[href='#sign-in']").click
+        assert_selector "#sign-in .web-outside", text: "choose to open this page in #{browser}"
+        assert_no_selector "#google-sign-in, #apple-sign-in, #sign-in-new, .web-or"
+      end
+      execute_script("Object.defineProperty(navigator, 'clipboard', { value: undefined })")
+      find("#outside-copy").click
+      assert_selector "#outside-link a", text: BOOKING
+      find("#sign-in summary").click
+      find("#sign-in [name=email]").set(lisa.email)
+      find("#sign-in [name=password]").set("correct-horse")
+      next_page { find("#sign-in form [type=submit]").click }
+      assert_link "Account"
+
+      # A new tab may never open there.
+      link = find("footer a", text: "Terms")
+      execute_script("arguments[0].addEventListener('click', function (event) { event.preventDefault(); })", link)
+      link.click
+      assert_nil link["target"].presence
+    end
+  end
+
+  test "in a phone's or computer's own browser both buttons stand, and Apple's says so when no window can open" do
+    with_google_and_apple do
+      OUTSIDE.each do |name|
+        calls_itself(name)
+        open_page(BOOKING)
+        first("a[href='#sign-in']").click
+        assert_selector "#google-sign-in"
+        assert_selector "#apple-sign-in"
+        assert_no_selector ".web-outside"
+      end
+      execute_script("window.open = function () { return null; }")
+      find("#apple-sign-in").click
+      assert_selector "#sign-in-error", text: "Apple's window didn't open."
+    end
+  end
+
   # Google says who pressed its button: Lisa, by her address.
   def with_google
     was = ENV["GOOGLE_WEB_CLIENT_ID"]
@@ -306,6 +479,27 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "while Google's sign-in waits the box is dimmed and sends nothing more, and no answer is said after a while" do
+    with_google do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      page.execute_script("var usual = AbortSignal.timeout; AbortSignal.timeout = function () { return usual.call(AbortSignal, 1500); };")
+      between.hold = "POST /auth/google"
+      press_place("#google-sign-in")
+      assert_selector ".web-sign-in[aria-busy]"
+      assert_equal "One moment", find("#web-sending", visible: :all).text(:all)
+      page.execute_script("hicoachGoogle({ credential: 'x' })")
+      assert_selector "#sign-in-error", text: "No answer yet. Check your connection, then try again."
+      assert_no_selector ".web-sign-in[aria-busy]"
+      assert_equal 1, times_sent("POST /auth/google")
+
+      between.hold = nil
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Enter its password once"
+      assert_no_selector ".web-sign-in[aria-busy]"
+    end
+  end
+
   test "Google can't be reached: its button goes, the page says why, and the email row still signs in" do
     between.google_blocked = true
     with_google do
@@ -314,6 +508,95 @@ class WebPageScriptsTest < BrowserTest
       assert_selector "#sign-in-new", text: "Signing in with Google didn't load."
       assert_no_selector "#google-sign-in"
       sign_in_in_the_box(lisa)
+    end
+  end
+
+  test "an ad blocker that puts empty scripts in the place of Google's and Apple's: their buttons go, and the page says why" do
+    between.empty = true
+    with_google_and_apple do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      assert_selector "#sign-in-new", text: "Signing in with Google or Apple didn't load. Check your connection, or turn off your ad blocker"
+      assert_no_selector "#google-sign-in, #apple-sign-in"
+      sign_in_in_the_box(lisa)
+    end
+  end
+
+  test "Google's and Apple's buttons pressed before their scripts are there say so" do
+    with_google_and_apple do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      execute_script("document.querySelector('.g_id_signin').innerHTML = ''; delete window.AppleID")
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Google's sign-in is still loading. Try again in a moment."
+      find("#apple-sign-in").click
+      assert_selector "#sign-in-error", text: "Apple's sign-in is still loading. Try again in a moment."
+    end
+  end
+
+  test "a browser that blocks every cookie: the sign-in says that it can't work, and any other says nothing" do
+    open_page("/home")
+    assert_no_selector "#sign-in-error"
+    assert_not_includes evaluate_script("document.cookie"), "cookies_work"
+    page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument",
+                                    source: "Object.defineProperty(document, 'cookie', { get: function () { return ''; }, set: function () {} })")
+    open_page("/home")
+    assert_selector "#sign-in-error", text: "Your browser blocks cookies, so you can't sign in."
+  end
+
+  # Fifteen seconds without the form pass in half a second.
+  def hurry
+    execute_script("var later = window.setTimeout; window.setTimeout = function (run, ms) { return later(run, ms === 15000 ? 500 : ms); }")
+  end
+
+  test "an ad blocker that puts an empty script in the place of Airwallex's: card, PayNow and the bank's step say so" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      between.empty = true
+      page = package_page
+      fake.needs_action = true
+      open_page("/account/card")
+      find("#card-start").click
+      assert_selector "#card-error", text: Payments::PageBand::BLOCKED
+      open_page(page)
+      find("#paynow-start").click
+      assert_selector "#paynow-error", text: Payments::PageBand::BLOCKED
+      next_page { find("#buy-pay").click }
+      find("#pay-start").click
+      assert_selector "#pay-error", text: Payments::PageBand::BLOCKED
+
+      # The blocker is off: the same button opens the form.
+      between.empty = false
+      find("#pay-start").click
+      assert_selector "#bank-form"
+      assert_no_selector "#pay-error"
+    end
+  end
+
+  test "PayNow and the bank's step that never open give their button back, and a form that comes late is used once" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      [ [ "paynow", "POST #{page}/paynow" ], [ "pay", "POST #{page}/setup" ] ].each do |id, asked|
+        between.start
+        open_page(page)
+        if id == "pay"
+          fake.needs_action = true
+          next_page { find("#buy-pay").click }
+        end
+        hurry
+        between.hold = asked
+        find("##{id}-start").click
+        assert_selector "##{id}-error", text: "This is taking too long to open."
+        between.hold = nil
+        find("##{id}-start:not([disabled])").click
+        assert_selector "#bank-form"
+        between.let_go
+        assert_no_selector "##{id}-error"
+        assert_no_selector "##{id}-start"
+        assert_selector "#bank-form", count: 1
+      end
+      assert_equal 0, fake.captured.size
     end
   end
 

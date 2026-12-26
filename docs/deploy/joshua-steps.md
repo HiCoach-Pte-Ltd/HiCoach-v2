@@ -13,7 +13,9 @@
 
 **What has to be right before anybody pays** is on one short page: [before-anybody-pays.md](before-anybody-pays.md). Read it before row 17.
 
-Rows 1 to 12 come to about 3 hours and 25 minutes of yours in all, added up from the table. Nobody has timed them.
+**What still stands between you and the opening**, the worst first, is on one page too: [not-seen-yet.md](not-seen-yet.md). It says what nobody has seen the real Apple, Google, Amazon or Airwallex do yet, and which row here settles it.
+
+Rows 1 to 12 come to about 4 hours and 40 minutes of yours in all, added up from the table. Nobody has timed them.
 
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
 On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
@@ -31,9 +33,9 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Claude, who has to mend it first (25 Dec) | Website |
-| 10 | [**C2**](#c2-six-checks-on-airwallexs-test-site-in-one-command-5-minutes-on-a-computer), then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once): two pastes on the test site | Knowing that nobody is charged twice | 7 minutes | Nothing | Nothing | Live |
+| 10 | [airwallex-tries.md](airwallex-tries.md), "Joshua's part": one paste on Airwallex's test site, with C2 in it. Then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once), and "Ten minutes on the test site" in [not-seen-yet.md](not-seen-yet.md#ten-minutes-on-the-test-site-any-day) | Knowing that nobody is charged, refunded or paid out twice | 50 minutes, and 30 on another day | Nothing | Nothing | Live |
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
-| 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
+| 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** The page to tick off is [two-phones.md](two-phones.md) | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
 | 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | The sentence about crash reports on hicoach.app/privacy, for items 6 and 7. You said yes to it on 24 Dec (Q23). It goes there once you have read the texts (row 6). The live half of item 6 needs row 15 | Live |
 | 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Claude's line in the list of what is kept (Q9, your yes of 24 Dec). The live half, at its end, needs row 15 | Live |
@@ -410,7 +412,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 
 ### A. A test build on your phones (about an hour)
 
-**Start here:** the build is done, so steps 1 to 3 are behind you. Read "Before you start", then go to "The try over the old app". It sends you to steps 4 and 5 at the right moment.
+**Start here:** the build is done, so steps 1 to 3 are behind you. Read "Before you start", then open [two-phones.md](two-phones.md). It sends you to the other steps at the right moment.
 
 The test app goes to you through TestFlight on the iPhone and Google Play's internal testing on Android. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
@@ -439,6 +441,68 @@ Codemagic's and Google's were compared with extracts of their help pages.
   `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone, except as B says.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
 
+**The next build (from 1 January, when Codemagic's minutes start again)**
+
+Everything for it is ready. It is **2.0.1**, and its number comes by itself: 29, unless a store has had a higher one. You press one button (step 2 below), or say "start the test build" to Claude. It needs the same
+names in Codemagic's settings as build 28. One check is new: a wrong `APPLE_REDIRECT_URI` now stops the build in its first minutes and prints the right address ("The step that checks the settings" below). Then steps 4 and 5, where it says 2.0.1 and 29 in place of 2.0.0 and 28, and N1 to N15 in
+[two-phones.md](two-phones.md#the-next-build-201-what-is-new-and-only-a-phone-can-show).
+
+**Before you press the button, look at two values (2 minutes),** because a wrong one costs minutes of the month. In Codemagic: **Teams → Global variables and secrets**, group `hicoach_app_config`. `APPLE_REDIRECT_URI` must be
+exactly this, with nothing before or after it:
+
+```text
+https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/api/v1/sessions/apple/callback
+```
+
+`API_BASE_URL` must be the same address up to `.run.app`. If Codemagic hides a value, type it in again from here.
+
+**What Claude checked on 26 Dec 2026,** on a fresh copy of `main` (`34220899d2`), with Codemagic's own steps and made-up settings:
+
+- **Android: built.** All 4,641 tests pass, and both files were made: 2.0.1, build 29. Against build 28 it asks for the same permissions, and still needs Android 7 or later. On a pretend Android 15 phone it was put over build 28,
+  opened, was left and opened again, and showed the email sign-in. Nobody was signed in, and the key was a test one, so Google Play's own signing wasn't tried.
+- **iPhone: only read, because it needs a Mac.** The permissions and their sentences are those of build 28, and it still needs iOS 15 or later. Two places in `AppDelegate.swift` are new, and Codemagic will be the first to build them. If the
+  iPhone's step is red, look there first.
+- **Packages:** four are newer. Two of them (`firebase_core` 5.3.0, `firebase_messaging` 17.2.0) bring newer code of Google's for notices on both phones, and ask for no new setting. That is why notices are second in the list.
+- **Not looked at:** Codemagic itself, its values and its minutes. By extracts of its news page it builds with Xcode 27.2 since 29 Nov, so build 28 had that one too, and 27.3 is there but not used by itself yet. Apple asks for Xcode 27 from April 2027.
+
+**The words for the testers.** For Apple: App Store Connect → **TestFlight** → the build → **Test Details**, the box **What to Test**. For Google: step 5.1, the box **Release notes**; it has a line
+like `<en-SG>` above and below, and the words go between them. The names of these boxes weren't checked on the screen. Both boxes may stay as they are: only you read them.
+
+```text
+HiCoach 2.0.1, for the test site: made-up people, no real money. Never type a real card.
+
+Please try, in this order:
+N1. Update without deleting the app first. You should still be signed in.
+N2. A booking request on a locked phone: the notice, and on Android the alarm.
+N3. iPhone: an all-day event marked Busy in Apple Calendar closes that day for students.
+N4. Continue with Google or Apple as somebody new: HiCoach asks if you are 18 or over.
+N5. Sign out: HiCoach's notices leave the phone's list.
+N6. Buy the same package twice: HiCoach asks first.
+N7. Android with the largest text: no word is broken in two.
+N10. The phone's time zone set to London: lessons keep their Singapore times, and the page says so.
+N11. Change a coach's weekly hours without saving, close the app, and open it again: the change is still there.
+
+Tell us the number with its N, what you saw, and which phone. A picture helps.
+```
+
+For Google, which takes 500 characters:
+
+```text
+For the test site: made-up people, no real money. Never type a real card.
+Try:
+N1 update without deleting the app: still signed in
+N2 a request on a locked phone: the alarm shows
+N4 Google sign-in as somebody new: asks if you are 18
+N5 sign out: HiCoach's notices are gone
+N6 the same package twice: HiCoach asks first
+N7 largest text: no broken words
+N10 time zone London: times stay Singapore's
+N11 weekly hours changed, app closed: still there
+Tell us the number, what you saw, which phone.
+```
+
+**Claude, once this build is made:** raise the version name in `mobile/pubspec.yaml` to 2.0.2, for the store (`releases.md`, rule 7), and write the build's commit at the top of A.
+
 **The steps**
 
 **Steps 1 to 3 are done for build 28.** They are here for a next build. Claude can do them: tell it "start the test build", in a session that runs in the Default environment.
@@ -466,7 +530,7 @@ Look first whether Codemagic has minutes left (the end of this step).
       can't be installed. If you aren't sure, send Claude a screenshot of the choices before you answer.
    3. In the menu on the left, under **Internal Testing**, open the group. Your Apple Account's email must be in its list. If it
       isn't, press **Invite Testers**, tick yourself and press **Add**. The new build should be in the group's list too. If it
-      isn't, press **Add Builds**, choose it, press **Next**, type "Test build" as what to test, and press **Add**.
+      isn't, press **Add Builds**, choose it, press **Next**, paste the words for the testers above, and press **Add**.
    4. On the iPhone, install **TestFlight** from the App Store, sign in with that same Apple Account and open it. Press
       **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number, 28.
 5. **The Android phone.**
@@ -479,7 +543,7 @@ Look first whether Codemagic has minutes left (the end of this step).
       link to the phone.
    4. On the phone, open the link, accept, and follow it to Google Play. Press **Install** or **Update**. The test version
       can take some minutes to show. If Play offers only **Open**, wait and look again.
-6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
+6. Do the tries: [two-phones.md](two-phones.md), one page to tick off. It takes about an hour, with "The try over the old app" in it. Send Claude what you saw.
 7. **Listen to a booking once (5 minutes, with the next build: in build 28 some buttons and prices are still read badly).** Only a real phone says how a
    blind person hears HiCoach. Use the iPhone.
    1. Open HiCoach, signed in as Lisa (`lisa.moh@example.sg`, the sample people's password).
@@ -518,15 +582,8 @@ HiCoach back first ("Before you start" says how).
      deleted. Sign out there (the photo at the top of Home, then the bottom of the page), and go on.
    - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude. To get today's
      HiCoach back, see "Before you start".
-6. Press **Sign in with email** and sign in as `daniel@example.sg`, with the sample people's password.
-   - The first time can take half a minute. If it asks for a WhatsApp number, type your own and press **Continue**.
-   - You should see: Daniel's Home. If you allowed notices in the old app, "Turn on notifications" doesn't come again. Tell Claude if it
-     does. If you said no there, allow HiCoach's notices in the phone's own Settings now, or tries 2 and 3 can't work.
-   - Android may ask something else, once: "Show requests over the lock screen". Press **Open settings** and allow it. Try 3
-     needs it, and it doesn't come a second time.
-7. Swipe the app away and open it again. You are still signed in as Daniel. Both phones are Daniel now: the first of the tries
-   says who signs out.
-8. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
+6. Go on with try 2 in [two-phones.md](two-phones.md).
+7. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
    Claude a picture of any that comes.
 
 **If a step turns red**
@@ -712,6 +769,9 @@ real money moves, and nothing changes in the app.
 
    Some lines may start with "For Claude". You don't have to read or choose: paste all of it, whatever the last line says. It holds no key
    and no card.
+
+**The rest of what only Airwallex can tell us** (a payout sent back, a bank's enquiry, a dispute, a refund) is on its own page: [airwallex-tries.md](airwallex-tries.md).
+Its one paste does these six too, so if you do that page you can skip steps 2 and 3 here.
 
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
@@ -927,6 +987,7 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
 6. **Not before 30 days after the night:** the old app's servers at Amazon are shut down. They cost money until then. Whoever runs v1 does it. Ask Claude first what has to be
    kept: a copy of the old records stays for some years (`docs/data-retention.md`). Keep the old Stripe account open (Q).
 7. **The old app's passwords and keys are changed**, as the plan says (`docs/requirements.md`, "Cutover plan", 4). Ask Claude for the list first: some of them are still in use.
+   It includes two things for whoever runs the old app: take the old upload key file out of the old app's repository, and change the old admin panel's passwords.
 
 ### J. Airwallex: five emails (15 minutes)
 

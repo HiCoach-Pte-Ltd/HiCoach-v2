@@ -223,6 +223,7 @@ class PackagePreview {
     required this.termsLine,
     required this.receiveLine,
     required this.suggestion,
+    this.shown,
   });
 
   final String title;
@@ -240,6 +241,10 @@ class PackagePreview {
   /// that would pass the most the package can cost.
   final PriceSuggestion? suggestion;
 
+  /// The price, to send back with the package ([shownChanged]). Null from an
+  /// older server.
+  final String? shown;
+
   factory PackagePreview.fromJson(Map<String, dynamic> json) => PackagePreview(
     title: jsonString(json, 'title'),
     priceCents: jsonInt(json, 'price_cents'),
@@ -248,6 +253,7 @@ class PackagePreview {
     termsLine: jsonString(json, 'terms_line'),
     receiveLine: jsonString(json, 'receive_line'),
     suggestion: PriceSuggestion.fromJson(json),
+    shown: json['shown'] as String?,
   );
 }
 

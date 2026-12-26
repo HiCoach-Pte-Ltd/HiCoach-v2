@@ -28,7 +28,7 @@ module Api
           render json: ::Prices::Preview.new(coach_profile, coach_sport, params, now: Time.current).call
         end
 
-        # PATCH /api/v1/coach/sports/:id {hourly_rate_cents, applies_to, series_ids, starts_on}
+        # PATCH /api/v1/coach/sports/:id {hourly_rate_cents, applies_to, series_ids, starts_on, shown}
         def update
           lines = ::Prices::Change.new(coach_profile, params[:id], params, now: Time.current).call
           render json: sports.call.merge(lines: lines)

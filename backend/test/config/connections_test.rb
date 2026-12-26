@@ -5,7 +5,8 @@ class ConnectionsTest < ActiveSupport::TestCase
   LIVE_LIMIT = 200
   # Three for its owner and a few for Google's own checks.
   KEPT_BACK = 10
-  WEB_SERVERS = 4
+  # The most the release lets Google start.
+  WEB_SERVERS = Rails.root.join("../docs/deploy/live-workflow.yml").read[/--max-instances (\d+)/, 1].to_i
   # The jobs worker is several processes. Tried with 10 jobs running and the timed ones starting, 23 Dec 2026.
   WORKERS_QUEUE_CONNECTIONS = 16
 
@@ -13,6 +14,12 @@ class ConnectionsTest < ActiveSupport::TestCase
     web = pools.values.sum
     worker = pools("JOBS_WORKER" => "1").except("primary", "queue").values.sum + jobs + WORKERS_QUEUE_CONNECTIONS
     assert_operator 2 * (WEB_SERVERS * web + worker), :<=, LIVE_LIMIT - KEPT_BACK
+  end
+
+  test "the servers made ready for the opening are no more than the release allows, and the way back is beside them" do
+    lines = Rails.root.join("../docs/deploy/live.md").read.scan(/^gcloud run services update hicoach-live-web .* --min (\w+)$/).flatten
+    assert_equal %w[3 default], lines
+    assert_includes 1..WEB_SERVERS, lines.first.to_i
   end
 
   test "every job that runs at the same time can have a connection, and the queue two of its own" do

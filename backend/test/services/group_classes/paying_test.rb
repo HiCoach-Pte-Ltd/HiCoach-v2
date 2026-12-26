@@ -682,7 +682,13 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       Children.add(users(:marcus), name: "Max", birth_year: 2018, now: t("2026-12-18 09:00"))
       parent = GroupClasses::Page.new(weeks.second, User.find(users(:marcus).id), now: t("2026-12-18 09:00"))
       assert_not parent.myself_ticked?, "with children nobody starts ticked"
-      assert_includes lost.intro, "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks."
+      # Also when the card wasn't what stopped it: the student never cancelled.
+      GroupClassPlace::LOST.each do |reason|
+        place_of(weeks.second, :marcus).update!(cancelled_reason: reason)
+        page = GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:00"))
+        assert_includes page.intro, "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks.", reason
+      end
+      place_of(weeks.second, :marcus).update!(cancelled_reason: "card")
       run_job(t("2026-12-25 09:00"))
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))
@@ -701,6 +707,34 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       run_job(week.starts_at - 5.days)
       assert_equal "card", place_of(week, :marcus).cancelled_reason
       assert series.members.confirmed.exists?(learner: learners(:marcus))
+    end
+  end
+
+  # Two places of his given up before, and then his card is declined for a third week.
+  { "two weeks not approved in time" => [ "not_approved", false ],
+    "two weeks nobody could approve while HiCoach was closed" => [ "approval_shut", false ],
+    "two weeks the other parent paid for" => [ "card", true, { payer: :lisa } ],
+    "two weeks of another weekly class" => [ "card", true, { starts_at: "2026-12-16T11:00:00+08:00" } ] }.each do |before, (reason, stays, other)|
+    test "#{before}, then a declined card: #{stays ? 'they stay in' : 'out of'} the weekly class" do
+      series = make_class(repeats: true).group_class_series
+      give_card(users(:marcus))
+      with_payments do |fake|
+        join(series.group_classes.order(:starts_at).first, :marcus)
+        lost_in = series
+        if other&.key?(:starts_at)
+          lost_in = make_class(repeats: true, **other).group_class_series
+          join(lost_in.group_classes.order(:starts_at).first, :marcus)
+        end
+        lost_in.group_classes.order(:starts_at)[1..2].each do |week|
+          place_of(week, :marcus).update!(status: "cancelled", cancelled_reason: reason, cancelled_at: now + 1.day,
+                                          **(other&.key?(:payer) ? { payer: users(other[:payer]) } : {}))
+        end
+        fake.decline_with = "issuer_declined"
+        run_job(t("2027-01-01 09:00"))
+
+        assert_equal "card", place_of(series.group_classes.order(:starts_at).fourth, :marcus).cancelled_reason
+        assert_equal stays, series.members.confirmed.exists?(learner: learners(:marcus))
+      end
     end
   end
 

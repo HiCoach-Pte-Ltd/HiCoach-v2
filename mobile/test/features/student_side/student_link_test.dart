@@ -343,7 +343,10 @@ void main() {
       await t.pumpAndSettle();
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(_sent(app), {'shown_cents': 8000});
+      expect(_sent(app), {
+        'shown_cents': 8000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
+      });
       // Said once, by the page, and not again in the bar at the bottom.
       expect(find.words(_accepted), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
@@ -355,6 +358,21 @@ void main() {
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
       expect(_at(app), Routes.studentLink(_code));
+    });
+
+    testPhone('a double tap accepts once', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/accept'
+              ? jsonReply(200, {'notice': _accepted, 'lesson_link': _booked})
+              : null,
+        ),
+      );
+      await t.tap(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
     });
 
     testPhone('asks for a new child and a typed place, and sends them', (
@@ -398,6 +416,7 @@ void main() {
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
         'shown_cents': 8000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
         'shown_place': '',
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
@@ -451,8 +470,43 @@ void main() {
         'learner_name': 'Chloe',
         'birth_year': 2016,
         'shown_cents': 8000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
         'shown_place': 'Kallang Tennis Centre',
       });
+    });
+
+    testPhone('Accept with no place asks for one; once it is picked, that line '
+        'is gone', (t) async {
+      const line = 'Pick the place from the suggestions.';
+      await _open(
+        t,
+        _app(
+          reply: (o) =>
+              placesReply(o) ??
+              switch ((o.method, o.path)) {
+                ('GET', _path) => jsonReply(200, _asking(search: true)),
+                ('POST', '$_path/place') => jsonReply(200, {
+                  'lesson_link': _asking(search: true, picked: true),
+                }),
+                ('POST', '$_path/accept') => jsonReply(422, {
+                  'error': {
+                    'code': 'place_pick',
+                    'message': line,
+                    'details': <String, dynamic>{},
+                  },
+                }),
+                _ => null,
+              },
+        ),
+      );
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      await typeIn(t, 'Where would you like the lesson?', 'kall');
+      await pause(t);
+      await tapText(t, 'Kallang Tennis Centre');
+      expect(find.text(line), findsNothing);
     });
 
     testPhone('another place typed over the picked one and not picked: Accept '
@@ -707,6 +761,7 @@ void main() {
         'accept': {
           ..._example('lesson_link')['accept'] as Map<String, dynamic>,
           'shown_cents': cents,
+          'shown': 'as with $cents',
         },
       });
       var refused = false;
@@ -745,9 +800,12 @@ void main() {
       expect(
         [
           for (final sent in app.requestsTo('POST', '$_path/accept'))
-            (sent.data as Map)['shown_cents'],
+            [(sent.data as Map)['shown_cents'], (sent.data as Map)['shown']],
         ],
-        [0, 8000],
+        [
+          [0, 'as with 0'],
+          [8000, 'as with 8000'],
+        ],
       );
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });
@@ -880,6 +938,10 @@ void main() {
     await t.pumpAndSettle();
 
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
+    // What the sheet said, sent back as it came.
+    expect(app.requestsTo('POST', '$_path/decline').single.data, {
+      'shown': '0',
+    });
     expect(find.text(_notice), findsOneWidget);
     expect(_at(app), Routes.studentHome);
     expect(find.text('Accept this lesson?'), findsNothing);

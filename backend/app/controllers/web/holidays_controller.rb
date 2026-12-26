@@ -35,13 +35,17 @@ module Web
     # POST /account/holidays {starts_on, ends_on, learner_ids[]}
     def create
       dates = { starts_on: date(:starts_on), ends_on: date(:ends_on) }
-      set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current)
+      set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current, shown: params[:shown]&.to_s)
       again = nil
       once(done: -> { again = sent_again.holiday(learners, **dates, now: Time.current) }) { set.call }
       flash[:notice] = ::Student::HolidaysPage.set_notice(again || set.plan)
       redirect_to PATH
     rescue Requests::Refused => e
-      back_with(e)
+      return back_with(e) unless e.code == Shown::CODE
+
+      # The review again, with what it does now, so one more press is enough.
+      flash[:review_error] = e.message
+      redirect_to "#{PATH}/review?#{{ starts_on: params[:starts_on], ends_on: params[:ends_on], learner_ids: ticked }.to_query}"
     end
 
     # GET /account/holidays/:id/remove: asks first, and says which lessons come back.
@@ -87,10 +91,16 @@ module Web
 
     def make_change(dates)
       change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates,
-                                                       seen: params.values_at(:seen_starts_on, :seen_ends_on)).call
+                                                       seen: params.values_at(:seen_starts_on, :seen_ends_on),
+                                                       shown: params[:shown]&.to_s).call
       flash[:notice] = ::Student::HolidaysPage.changed_notice(change)
       redirect_to PATH
     rescue Requests::Refused => e
+      if e.code == Shown::CODE
+        flash[:review_error] = e.message
+        return redirect_to("#{request.path}?#{params.permit(:starts_on, :ends_on).to_query}")
+      end
+
       flash[:holiday_error] = e.message
       flash[:holiday_error_id] = @holiday.id
       redirect_to "#{PATH}#row-#{@holiday.id}"

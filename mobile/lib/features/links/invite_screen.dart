@@ -17,9 +17,11 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart' show bringIntoView;
+import '../../core/widgets/told.dart';
 import '../../core/widgets/typed_text.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/label_and_value.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../settings/settings_controller.dart';
 import '../settings/settings_sheets.dart' show PickTripsStart;
@@ -164,6 +166,8 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   }
 
   Future<void> _add() async {
+    // The keyboard's Done asks too, while the button waits.
+    if (_adding) return;
     final name = _name.text.trim();
     final mobile = _mobile.text.trim();
     if (name.isEmpty || mobile.isEmpty) {
@@ -184,8 +188,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
         () => list.add(name, mobile),
       );
       if (!mounted) return;
-      _name.clear();
-      _mobile.clear();
+      // The next student may be half typed by now.
+      if (_name.text.trim() == name) _name.clear();
+      if (_mobile.text.trim() == mobile) _mobile.clear();
       if (first) _showFirstRow();
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -270,21 +275,29 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       fill: value != null
           ? null
           : list.hasError
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: HiCoachShape.space16,
-              children: [
-                Text(
-                  "Couldn't load your invite list.",
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                OutlinedButton(
-                  onPressed: () => ref.invalidate(inviteListProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
+          ? Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: HiCoachShape.margin,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: HiCoachShape.space16,
+                children: [
+                  HcTold(
+                    child: Text(
+                      "Couldn't load your invite list.",
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => ref.invalidate(inviteListProvider),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       children: [if (value != null) _body(context, value)],
     );
   }

@@ -97,6 +97,7 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen>
         final (:notice, :renewed) = await control.send(
           path,
           shownCents: package.shownCents,
+          shown: package.shown,
         );
         // The package's own line says it now is off or on. Money taken, or a
         // screen that was left, needs the bar.

@@ -208,6 +208,16 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal @class.id, Notification.find_by!(user: users(:daniel), kind: "class_taken").data["group_class_id"]
   end
 
+  test "Daniel accepts a lesson at the time of a class nobody has joined: the class closes at once and he is told" do
+    request = create_request(learner: :marcus, starts_at: t("2026-12-16 09:00"), ends_at: t("2026-12-16 10:00"))
+    at_sample_time do
+      Requests::AcceptBooking.new(coach, request, now: Time.current).call
+      get path
+    end
+    assert_includes response.body, "This time has been taken"
+    assert_equal @class.id, Notification.find_by!(user: users(:daniel), kind: "class_taken").data["group_class_id"]
+  end
+
   test "more people than places are refused whole; a full class says so to everyone else" do
     small = make_class(capacity: 2, min_students: 1, starts_at: "2026-12-17T08:00:00+08:00")
     small_path = "/g/#{small.display_code}"
@@ -414,8 +424,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       end
 
       get "#{weekly_path}?week=2026-12-23"
-      assert_includes CGI.unescapeHTML(response.body), "Just this class is Wed 23 Dec. The entire series is every Wednesday from Wed 16 Dec."
-      post "#{weekly_path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class", week: "2026-12-23" }
+      assert_includes CGI.unescapeHTML(response.body), "Just this class is Wed 23 Dec, 8:00 am. The entire series is every Wednesday from Wed 16 Dec."
+      post "#{weekly_path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class",
+                                             class_id: first.group_class_series.group_classes.order(:starts_at).second.id }
       assert_equal [ 1, 0, 1, 1 ], first.group_class_series.group_classes.order(:starts_at).map(&:joined)
 
       get "#{weekly_path}?week=2026-12-16"
@@ -458,10 +469,10 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       week_path = "#{weekly_path}?week=2026-12-30"
       get week_path
       shown = CGI.unescapeHTML(response.body)
-      [ "You have a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec?" ].each { assert_includes shown, _1 }
+      [ "You have a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec, 8:00 am?" ].each { assert_includes shown, _1 }
       assert_not_includes shown, "The entire series"
 
-      post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", week: "2026-12-30" }
+      post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", class_id: third.id }
       assert_equal 1, third.joined
       gone = "You don't have a place on Wed 30 Dec, so this page shows the class on Wed 16 Dec."
       follow_redirect!
@@ -510,20 +521,20 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/join", params: { child_names: [ "Chloe" ] }
       get weekly_path
       [ "Cancel Chloe&#39;s place", "popovertarget=\"leave-#{chloe.id}\"", "Do you want to cancel just this class, or the entire series?",
-        "Just this class is Wed 16 Dec. The entire series is every Wednesday from then on.", "Just this class", "The entire series",
+        "Just this class is Wed 16 Dec, 8:00 am. The entire series is every Wednesday from then on.", "Just this class", "The entire series",
         "Keep the place", "You aren&#39;t charged for cancelling. Daniel is told." ].each { assert_includes response.body, _1 }
 
-      post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
+      post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class", class_id: series.group_classes.order(:starts_at).first.id }
       assert_redirected_to weekly_path
       get weekly_path
       assert_select ".web-head h1", text: "No place on Wed 16 Dec"
       assert_select ".web-head", text: /Booked/, count: 0
-      [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the other weeks.",
+      [ "The place on Wed 16 Dec is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the other weeks.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
       assert_equal 1, response.body.scan("Daniel has been told.").size
       assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
 
-      post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "every_week" }
+      post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "every_week", class_id: series.group_classes.order(:starts_at).first.id }
       get weekly_path
       assert_includes response.body, "The entire series is cancelled. Daniel has been told."
       assert_includes response.body, "Join the class"
@@ -634,7 +645,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
     shown = WebAddress.shown(@class.url)
     message = "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis " \
-              "Centre. 3 places are left. See the details and join here: #{shown}"
+              "Centre. See the details and join here: #{shown}"
     [ "Bring a friend", "3 places are left. Send your friends the link and they can join the class themselves.",
       "Invite a friend", "Wed 16 Dec, 8:00 am · Kallang Tennis Centre", ERB::Util.html_escape(message),
       "https://wa.me/?text=#{ERB::Util.url_encode(message)}", "Copy link", "More ways to send", ">#{shown}</a>" ]
@@ -650,7 +661,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get weekly_path
     end
     assert_includes response.body, "I&#39;ve booked a place in Daniel&#39;s weekly tennis group class: every Wednesday, " \
-                                   "8:00 am at Kallang Tennis Centre. 3 places are left."
+                                   "8:00 am at Kallang Tennis Centre. See the details and join here: "
     assert_includes response.body, "Every Wednesday, 8:00 am · Kallang Tennis Centre"
   end
 

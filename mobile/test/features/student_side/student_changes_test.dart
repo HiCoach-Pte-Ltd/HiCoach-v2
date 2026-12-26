@@ -65,6 +65,7 @@ const _request = {
     },
     {
       'starts_at': '2026-12-14T17:00:00.000+08:00',
+      'shown': 'free',
       'free': true,
       'label': 'Accept Mon 14 Dec, 5:00 pm',
     },
@@ -220,6 +221,7 @@ void main() {
       await _tap(t, find.words('Accept Mon 14 Dec, 5:00 pm'));
       expect(_posts(app, 'requests/r1/accept').single.data, {
         'starts_at': '2026-12-14T17:00:00.000+08:00',
+        'shown': 'free',
       });
       expect(
         find.words(
@@ -253,6 +255,52 @@ void main() {
       await _tap(t, find.text('Decline'));
       expect(_posts(app, 'requests/r1/decline'), hasLength(1));
       expect(find.textContaining('The lesson stays on'), findsOneWidget);
+    });
+
+    testPhone('what the card said has changed: it shows the new words, and '
+        'the next press sends them back', (t) async {
+      const late =
+          'The new time is less than 24 hours away: once you accept, you pay '
+          'for the lesson even if you cancel.';
+      const changed = 'test message for shown_changed';
+      Map<String, dynamic> asked(List<String> lines, String shown) => _lesson({
+        'coach_request': {
+          ..._request,
+          'lines': lines,
+          'choices': [
+            {
+              'starts_at': '2026-12-13T09:00:00.000+08:00',
+              'shown': shown,
+              'free': true,
+              'label': 'Accept',
+            },
+          ],
+        },
+      });
+      var pressed = false;
+      final app = await _openLesson(
+        t,
+        _app(
+          lesson: asked(['Moving a lesson is free.'], 'free'),
+          reply: (o) {
+            if (o.path == '$_lessonPath/requests/r1/accept') {
+              pressed = true;
+              return errorReply(409, 'shown_changed');
+            }
+            return pressed && o.path == _lessonPath
+                ? jsonReply(200, asked([late], 'late'))
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.words('Accept'));
+      expect(find.text(changed), findsOneWidget);
+      expect(find.text(late), findsOneWidget);
+      await _tap(t, find.words('Accept'));
+      expect(
+        [for (final o in _posts(app, 'requests/r1/accept')) o.data['shown']],
+        ['free', 'late'],
+      );
     });
 
     testPhone('says a refusal there, and can be tried again', (t) async {
@@ -312,6 +360,48 @@ void main() {
     });
   });
 
+  testPhone('a double tap on Accept accepts once', (t) async {
+    final app = await _openLesson(
+      t,
+      _app(
+        lesson: _lesson({'coach_request': _request}),
+        reply: (o) => o.path == '$_lessonPath/requests/r1/accept'
+            ? jsonReply(200, _changed('The lesson is now Sun 13 Dec.'))
+            : null,
+      ),
+    );
+    final accept = find.words('Accept Sun 13 Dec, 9:00 am');
+    await t.tap(accept);
+    await t.tap(accept);
+    await t.pumpAndSettle();
+    expect(_posts(app, 'requests/r1/accept'), hasLength(1));
+  });
+
+  testPhone(
+    'cancelled from a lesson opened on Lessons, Lessons is read again',
+    (t) async {
+      const lessons = '/api/v1/student/lessons';
+      final app = _app(
+        reply: (o) => o.method == 'POST'
+            ? jsonReply(200, _changed('The lesson is cancelled.', _cancelled))
+            : null,
+      );
+      await app.pump(t);
+      final router = app.container.read(routerProvider)
+        ..go(Routes.studentLessons);
+      await t.pumpAndSettle();
+      unawaited(router.push(Routes.studentLesson(_id)));
+      await t.pumpAndSettle();
+      final read = app.requestsTo('GET', lessons).length;
+      await _tap(t, find.text('Cancel lesson'));
+      await _tap(t, _button<OutlinedButton>('Cancel lesson'));
+      expect(_posts(app, 'cancel'), hasLength(1));
+      router.pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', lessons).length, greaterThan(read));
+    },
+  );
+
   group('Taking a request back', () {
     testPhone('one whose answer was lost is gone once it is read again', (
       t,
@@ -368,6 +458,7 @@ void main() {
           lesson: _lesson({
             'status': 'Waiting for Daniel',
             'buttons': {..._noButtons, 'take_back': 'Take back request'},
+            'take_back_shown': '8000',
           }),
           reply: (o) => o.path == '$_lessonPath/take_back'
               ? jsonReply(
@@ -387,7 +478,7 @@ void main() {
       );
       expect(find.text('Move lesson'), findsNothing);
       await _tap(t, find.text('Take back request'));
-      expect(_posts(app, 'take_back'), hasLength(1));
+      expect(_posts(app, 'take_back').single.data, {'shown': '8000'});
       expect(find.text('Your request is taken back.'), findsOneWidget);
       expect(find.text('Take back request'), findsNothing);
     });
@@ -453,7 +544,7 @@ void main() {
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
       expect(_posts(app, 'cancel').single.data, {
         'scope': 'this_lesson',
-        'shown_cost': '0-0-0',
+        'shown_cost': '0-0-0-60-1797649200',
         'note': 'Chloe is unwell.',
       });
       expect(question, findsNothing);
@@ -642,7 +733,7 @@ void main() {
       await _tap(t, find.text('Cancel lessons'));
       expect(_posts(app, 'cancel').single.data, {
         'scope': 'all_later',
-        'shown_cost': '0-0-0',
+        'shown_cost': '0-0-0-60-1797649200',
       });
       expect(find.textContaining('3 lessons are cancelled'), findsOneWidget);
     });
@@ -848,6 +939,7 @@ void main() {
       expect(_posts(app, 'move').single.data, {
         'times': ['2026-12-16T08:00:00+08:00', '2026-12-13T09:00:00+08:00'],
         'scope': 'this_lesson',
+        'shown': '1797649200',
         'note': 'After school is best.',
       });
       expect(told.single.$2, isTrue, reason: "takes the form's place");
@@ -971,6 +1063,7 @@ void main() {
         'times': ['2026-12-20T10:00:00+08:00'],
         'scope': 'until',
         'until_on': '2027-01-02',
+        'shown': '1797649200',
       });
     });
 
@@ -1166,6 +1259,44 @@ void main() {
       expect(find.textContaining('Could not reach HiCoach'), findsNothing);
     });
 
+    testPhone('a lesson moved since is asked about again, on its new day', (
+      t,
+    ) async {
+      const moved =
+          'This lesson was moved to Sun 20 Dec, 9:00 am, so your request '
+          "isn't sent yet. Check it and press again.";
+      var asked = 0;
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path != '$_lessonPath/move') return null;
+            if (o.method == 'POST') {
+              return asked++ == 0
+                  ? jsonReply(409, {
+                      'error': {'code': 'shown_changed', 'message': moved},
+                    })
+                  : jsonReply(200, _example('lesson_change'));
+            }
+            return jsonReply(200, {
+              ..._example('move'),
+              if (asked > 0) 'shown': '1797728400',
+            });
+          },
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      await _tap(t, find.words('Sun 13 Dec, 9:00 am'));
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect(find.words(moved), findsOneWidget);
+
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect(
+        [for (final p in _posts(app, 'move')) (p.data as Map)['shown']],
+        ['1797649200', '1797728400'],
+      );
+    });
+
     testPhone('the suggested times come first, and are picked once', (t) async {
       final app = await _openLesson(
         t,
@@ -1278,6 +1409,7 @@ void main() {
       expect(_posts(app, 'move').last.data, {
         'times': ['2026-12-16T08:00:00+08:00'],
         'scope': 'this_lesson',
+        'shown': '1797649200',
         'note': 'After school is best.',
       });
     });

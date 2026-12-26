@@ -34,6 +34,12 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     assert_match %r{Pick another time: https://hicoach\.app/daniel-reyes\?length=60&wanted=2026-12-15T18}, words(lost.first)
   end
 
+  test "email back a day later: nobody reads that a lesson is booked once it is over" do
+    accept
+    travel_to t("2026-12-15 19:01")
+    assert_empty(emails { perform_enqueued_jobs(only: SendEmailJob) })
+  end
+
   test "declined, and no answer in time" do
     mails = emails { Requests::DeclineBooking.new(coach, lessons(:james_wu_request), now: Time.current).call }
     assert_equal [ "Lesson on Tue 15 Dec not booked" ], mails.map(&:subject)

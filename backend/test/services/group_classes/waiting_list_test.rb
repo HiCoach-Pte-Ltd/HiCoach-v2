@@ -209,6 +209,24 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "in line and owing for a lesson: no change to joining automatically, and no place for who had picked that" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      %i[lisa nina].zip(%i[chloe_dec_19 marcus_today]).each do |user, lesson|
+        UnpaidCharge.create!(lesson: lessons(lesson), payer: users(user), amount_cents: 8000, reason: "issuer_declined")
+      end
+      assert_equal "payment_owed", refusal { change_way(group_class, :nina, "automatic", at: now + 3.minutes) }
+
+      held = fake.held.size
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_equal [ false, "missed", held ], [ in_class?(group_class, :lisa), wait_of(:lisa).status, fake.held.size ]
+      assert_equal "owed", told(:lisa, "class_place_missed").sole.data["reason"]
+    end
+  end
+
   test "automatic joining stops 3 hours before: after that everyone in line is told, nothing is held, and whoever joins first has it" do
     with_payments do |fake|
       group_class = full_class
@@ -562,6 +580,10 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       message = Emails::Urgent.message(note)
       assert_equal "You didn't get the place in the class on Wed 16 Dec", message.subject
       assert_includes message.lines.first, "There's no card on your account that can be charged, so you didn't get it."
+      # The email can wait for the mail server until the class has begun, or whoever missed it has joined.
+      assert_equal [ false, true ], [ group_class.starts_at - 1.minute, group_class.starts_at ].map { |time| Emails::Urgent.settled?(note, time) }
+      group_class.places.create!(learner: wait_of(:lisa).learner, payer: users(:lisa), status: "confirmed")
+      assert Emails::Urgent.settled?(note, group_class.starts_at - 1.minute)
     end
   end
 

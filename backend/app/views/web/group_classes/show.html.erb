@@ -56,10 +56,13 @@
       <%= form_with url: "/g/#{@group_class.shared_code}/wait_way", method: :post do %>
         <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
         <%= hidden_field_tag :way, row.other_way, id: nil %>
+        <%= hidden_field_tag :shown, @page.shown, id: nil %>
+        <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
         <button type="submit" class="web-button web-button-secondary"><%= row.other_button %></button>
       <% end %>
       <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
         <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+        <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
         <button type="submit" class="web-button web-button-secondary"><%= row.button %></button>
       <% end %>
     </div>
@@ -162,10 +165,12 @@
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
         <% end %>
+        <%= hidden_field_tag :shown, @page.shown_to_join, id: nil %>
         <% @page.one_week_ids.each do |id| %><%= hidden_field_tag "one_week[]", id, id: nil %><% end %>
         <%= hidden_field_tag :one_week_class, @group_class.id, id: nil if @page.one_week_ids.any? %>
         <p class="web-money"><%= @page.payment_line %></p>
         <% if @page.paying_with %>
+          <%= hidden_field_tag :shown_card, @page.shown_card, id: nil %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.join_button %></button>
@@ -231,7 +236,8 @@
       </div>
       <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
         <%= hidden_field_tag :learner_id, learner.id, id: nil %>
-        <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
+        <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
+        <% learner.choices.each do |scope, _| %><%= hidden_field_tag "shown_cost[#{scope}]", learner.shown_cost[scope], id: nil %><% end %>
         <% learner.choices.each do |scope, label| %>
           <button type="submit" name="scope" value="<%= scope %>" class="web-button web-button-danger"><%= label %></button>
         <% end %>

@@ -284,6 +284,8 @@ void main() {
       expect(_sent(app), {
         'auto_renew': true,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.words(_notice), findsOneWidget);
@@ -309,6 +311,8 @@ void main() {
       expect(_sent(app), {
         'auto_renew': false,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -440,6 +444,8 @@ void main() {
       expect(_sent(app), {
         'auto_renew': true,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.text(message), findsOneWidget);
@@ -450,8 +456,64 @@ void main() {
       expect(app.requestsTo('POST', _buyPath).last.data, {
         'auto_renew': true,
         'shown_cents': 150000,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
+    });
+
+    testPhone('the credit lasts shorter since the screen was read: the '
+        'sentence, the new last day, and the next press buys', (t) async {
+      const message =
+          'How long the credit lasts has changed, so nothing is bought yet. '
+          'Check it and press again.';
+      var now = '52+0';
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) when now != '52+0' => jsonReply(
+              200,
+              _link({
+                'rows': [
+                  {'label': 'Use it by', 'value': '9 Jan 2027'},
+                ],
+                'buy': {..._buy, 'shown': now},
+              }),
+            ),
+            ('POST', _buyPath) when (o.data as Map)['shown'] != '4' => () {
+              now = '4';
+              return _refusal(409, 'shown_changed', message);
+            }(),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, _pay);
+      expect(_sent(app), containsPair('shown', '52+0'));
+      expect(find.text(message), findsOneWidget);
+      expect(find.words('9 Jan 2027'), findsOneWidget);
+      await _tap(t, _pay);
+      expect(
+        app.requestsTo('POST', _buyPath).last.data,
+        containsPair('shown', '4'),
+      );
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('a server that doesn\'t say how long is sent nothing', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: _page(
+            _link({
+              'buy': {..._buy}..remove('shown'),
+            }),
+          ),
+        ),
+      );
+      await _tap(t, _pay);
+      expect(_sent(app), isNot(contains('shown')));
     });
 
     testPhone('a card turned down says the sentence and Pay stays', (t) async {
@@ -679,6 +741,8 @@ void main() {
       expect(_sent(app), {
         'auto_renew': true,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -716,6 +780,8 @@ void main() {
         'auto_renew': true,
         'promo_code': 'SUMMER',
         'shown_cents': 91500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
@@ -742,6 +808,8 @@ void main() {
       expect(_sent(app), {
         'auto_renew': true,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
     });
@@ -780,6 +848,8 @@ void main() {
         'auto_renew': true,
         'promo_code': 'FREE',
         'shown_cents': 0,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
@@ -1112,6 +1182,8 @@ void main() {
       expect(app.requestsTo('POST', _buyPath).last.data, {
         'auto_renew': false,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'have_minutes': 420,
         'latest_purchase': '00000000-0000-4000-8000-000000000071',
       });
@@ -1287,6 +1359,8 @@ void main() {
       expect(app.requestsTo('POST', '$_path/setup').single.data, {
         'auto_renew': false,
         'shown_cents': 95500,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
       expect(form.sessions.single.kind, 'payment');

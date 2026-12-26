@@ -36,6 +36,16 @@ class WeatherReportTest < ActiveSupport::TestCase
     assert_equal "Weather stopped play at 9:20 am: 30 min played.", Coach::LessonDetailLines.weather(r, payer: "Marcus")
   end
 
+  test "once HiCoach decided what goes back, the report gives no credit of its own and has nothing to waive" do
+    r = report.tap(&:save!)
+    assert_equal 30, r.rules_credit_back_minutes
+    Disagreement.create!(lesson: r.lesson, side: "student", opened_by: r.lesson.payer, opened_at: t("2026-12-12 10:30"), reason: "It rained all hour.",
+                         outcome: "refunded", refunded_minutes: 60, refunded_cents: 8000, decided_at: t("2026-12-12 11:00"))
+    r = WeatherReport.find(r.id)
+    assert_equal [ 0, false ], [ r.rules_credit_back_minutes, r.waivable?(now: t("2026-12-12 09:30")) ]
+    assert_equal "Weather stopped play at 9:20 am: 30 min played.", Coach::LessonDetailLines.weather(r, payer: "Marcus")
+  end
+
   test "nothing played leaves nothing to waive" do
     r = report(played: 0, unplayed: 60, stopped_at: t("2026-12-12 09:00"))
     assert_not r.waivable?(now: t("2026-12-12 09:30"))

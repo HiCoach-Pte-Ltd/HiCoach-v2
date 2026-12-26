@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Where one small value is kept on the phone: the sign-in token, and the side
@@ -25,9 +26,10 @@ class InMemoryTokenStore implements TokenStore {
 /// Keeps the value in the platform's secure storage (Keychain on iOS,
 /// Keystore-backed storage on Android) so it survives app restarts.
 class SecureTokenStore implements TokenStore {
-  const SecureTokenStore([this._key = _signInKey]);
+  const SecureTokenStore([this._key = _signInKey, this._inBrowser = kIsWeb]);
 
   final String _key;
+  final bool _inBrowser;
 
   static const _signInKey = 'hicoach_session_token';
   static const _storage = FlutterSecureStorage();
@@ -40,8 +42,18 @@ class SecureTokenStore implements TokenStore {
   bool get _isSignIn => _key == _signInKey;
 
   @override
-  Future<String?> read() async =>
-      (_isSignIn ? _refusedSignIn : null) ?? await _storage.read(key: _key);
+  Future<String?> read() async {
+    if (_isSignIn && _refusedSignIn != null) return _refusedSignIn;
+    try {
+      return await _storage.read(key: _key);
+    } on Object {
+      // A browser that blocks cookies has no storage at all, and every request
+      // reads the sign-in first: nothing is kept, so they can still sign in. A
+      // phone may only be locked, and must not take that for being signed out.
+      if (_isSignIn && _inBrowser) return null;
+      rethrow;
+    }
+  }
 
   @override
   Future<void> write(String token) async {

@@ -48,6 +48,16 @@ class CoachConfirmedLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 1, 60 ], [ booked.count, CreditUse.sum(:minutes) ]
   end
 
+  test "a lesson whose price changed since the form isn't booked, and one that is booked answers the same when sent again" do
+    book(shown: "7000")
+    assert_equal [ 409, "shown_changed", 0 ], [ response.status, error_code, booked.count ]
+    book(shown: "8000")
+    assert_response :created
+    coach.coach_sports.sole.update!(hourly_rate_cents: 9000)
+    book(shown: "8000")
+    assert_equal [ 200, 1 ], [ response.status, booked.count ]
+  end
+
   test "refusals come back with their code and sentence, and nothing is booked" do
     book(duration_minutes: 180)
     assert_response :conflict

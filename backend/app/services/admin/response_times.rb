@@ -62,14 +62,16 @@ module Admin
     # Lessons made waiting in the window, one per weekly series: from made to the first answer.
     def waiting_lessons(status, answers:)
       made = LessonEvent.where(kind: "made", at: @from..@now).where("data->>'status' = ?", status)
-                        .joins(:lesson).select("lesson_events.*, lessons.coach_profile_id, lessons.recurring_series_id")
+                        .joins(:lesson)
       made = made.where(lessons: { coach_profile_id: @coach.id }) if @coach
-      made = made.to_a.uniq { _1.recurring_series_id || _1.lesson_id }
-      later = LessonEvent.where(lesson_id: made.map(&:lesson_id), kind: answers + %w[expired]).in_order.group_by(&:lesson_id)
-      made.map do |event|
-        answer = later[event.lesson_id]&.first
-        missed = answer&.kind == "expired"
-        [ event.coach_profile_id, (ResponseClock.seconds(event.at, answer.at) if answer && !missed), missed ]
+      # Only these columns: a coach's "All time" is thousands of lessons.
+      made = made.pluck(:lesson_id, :at, "lessons.coach_profile_id", "lessons.recurring_series_id").uniq { |lesson_id, _, _, series_id| series_id || lesson_id }
+      first = LessonEvent.where(lesson_id: made.map(&:first), kind: answers + %w[expired]).in_order.pluck(:lesson_id, :kind, :at)
+                         .each_with_object({}) { |(lesson_id, *answer), found| found[lesson_id] ||= answer }
+      made.map do |lesson_id, asked_at, coach_id, _|
+        kind, answered_at = first[lesson_id]
+        missed = kind == "expired"
+        [ coach_id, (ResponseClock.seconds(asked_at, answered_at) if kind && !missed), missed ]
       end
     end
 

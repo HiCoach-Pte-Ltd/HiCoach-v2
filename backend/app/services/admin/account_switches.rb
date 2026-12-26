@@ -80,13 +80,16 @@ module Admin
         user.update_columns(switched_off_at: nil, updated_at: now)
         # A removed coach who comes back is a coach again: nothing more is paid back (CoachRemovals).
         CoachProfile.where(user_id: user.id).update_all(removed_at: nil)
-        PhoneCalendars.tell_off(user) if AccountSwitch.where(user: user, action: "switched_off").order(:created_at).last&.apple_calendar_was_on
+        PhoneCalendars.tell_off(user) if calendar_was_on?(user)
         AccountSwitch.create!(user: user, staff: by, action: "switched_on", created_at: now)
       end
       # Their Google Calendar wasn't read while the account was off: what they were busy with may have changed.
       CalendarBusyJob.perform_later(user_id: user.id)
       user
     end
+
+    # Whether Apple Calendar was on when the account was last switched off: they are told that it is off once it is on again.
+    def self.calendar_was_on?(user) = !!AccountSwitch.where(user: user, action: "switched_off").order(:created_at).last&.apple_calendar_was_on
 
     def self.closed(user) = "#{user.name}'s account is closed, so it can't be switched off or on."
     private_class_method :closed

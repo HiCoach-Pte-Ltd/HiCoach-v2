@@ -48,10 +48,11 @@ module Web
       redirect_to card_page_path(return_to: page_with(text_param(:promo_code)))
     end
 
-    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, latest_purchase, have_minutes}: the one click. The saved card pays, or on a site with
+    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, shown, shown_card, latest_purchase, have_minutes}: the one click. The saved card pays, or on a site with
     # payments off nothing does. promo_code is the code that was applied and shown_cents the price the page was drawn
     # with, so the price paid is the price the button showed: what is typed in the code's box (promo_typed) and not
-    # applied is not read here, and a price that changed since is refused (the page opens again with the new one).
+    # applied is not read here, and a price that changed since is refused (the page opens again with the new one). So is
+    # a change in how long the credit lasts (shown), and another card than the page named (shown_card).
     # have_minutes is only there once the box has asked "Buy another?" (Packages::Buy::HAVE_SOME).
     def buy
       return redirect_to(page_path) unless current_user
@@ -75,15 +76,17 @@ module Web
       flash[:buy_error] = e.message
       flash[:buy_card_declined] = true if e.code == "package_card_declined"
       # A code that can't be used is taken out, so the button says what the next press pays.
+      # What renewing takes may be what changed: a ticked box is then as on a new page (Page#auto_renew_starts_on?).
+      params.delete(:auto_renew) if e.code == Shown::CODE && auto_renew?
       redirect_to page_with(e.code == "promo_code" ? nil : text_param(:promo_code))
     end
 
-    # POST /p/:code/setup {promo_code, auto_renew, shown_cents}: what Airwallex's form needs to start. When the price
+    # POST /p/:code/setup {promo_code, auto_renew, shown_cents, shown}: what Airwallex's form needs to start. When the price
     # is no longer the one the step was drawn with, reload says to open the page again: it comes back at this step
     # with the new price and why.
     def setup = open_form(purchase) { approve_next }
 
-    # POST /p/:code/paynow {promo_code, auto_renew, shown_cents}: as setup, for the PayNow code in the buy box.
+    # POST /p/:code/paynow {promo_code, auto_renew, shown_cents, shown}: as setup, for the PayNow code in the buy box.
     def paynow = open_form(purchase(Packages::PayNow), sorry: "paynow_unavailable")
 
     # POST /p/:code/pay {intent_id}: the form finished; check with Airwallex, take the money, give the credit. When the
@@ -110,15 +113,15 @@ module Web
 
     def purchase(service = Packages::Buy)
       service.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                       shown_cents: params[:shown_cents], have_minutes: params[:have_minutes],
+                                       shown_cents: params[:shown_cents], shown: text_param(:shown), shown_card: text_param(:shown_card), have_minutes: params[:have_minutes],
                                        latest_purchase: params[:latest_purchase])
     end
 
-    # The block runs before a page whose price changed opens again.
+    # The block runs before a page whose price, or how long the credit lasts, changed opens again.
     def open_form(buy, sorry: "card_hold_unavailable")
       render json: buy.start
     rescue Requests::Refused => e
-      changed = e.code == "package_price_changed"
+      changed = [ "package_price_changed", Shown::CODE ].include?(e.code)
       ask_next if (ask = e.code == Packages::Buy::HAVE_SOME)
       if changed
         flash[:buy_error] = e.message

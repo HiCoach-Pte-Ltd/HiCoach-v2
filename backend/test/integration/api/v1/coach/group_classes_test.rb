@@ -265,11 +265,11 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     weekly = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true }
     at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly, headers: auth(:daniel) }
     assert_response :ok
-    assert_equal({ "refusal" => nil, "warnings" => [ "Wed 23 Dec is taken, so that week is skipped." ], "ends_on" => nil, "too_few_check" => "8 pm the night before" },
+    assert_equal({ "refusal" => nil, "warnings" => [ "Wed 23 Dec is taken, so that week is skipped." ], "ends_on" => nil, "shown" => t("2026-12-23 08:00").to_i.to_s, "too_few_check" => "8 pm the night before" },
                  response.parsed_body)
 
     at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(ends_on: "2026-12-16"), headers: auth(:daniel) }
-    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil, "too_few_check" => "8 pm the night before" }, response.parsed_body)
+    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil, "shown" => "", "too_few_check" => "8 pm the night before" }, response.parsed_body)
 
     at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(ends_on: "2026-12-01"), headers: auth(:daniel) }
     assert_response :unprocessable_entity
@@ -345,7 +345,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
              { "detail" => "cant_make_it", "label" => "No longer able to make it" } ]
     assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil, "pays_monthly" => false, "unpaid_line" => nil, "dispute_line" => nil } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
-                       "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys } ] } ],
+                       "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys, "shown" => "1-0" } ] } ],
                    "Its student is told, and nobody is charged.", nil ],
                  body.values_at("students", "can_cancel", "cancel_choices", "cancel_line", "cancelled_line")
 
@@ -524,7 +524,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90 }, headers: auth(:daniel)
     end
     assert_response :ok
-    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil, "too_few_check" => "8 pm the night before" }, response.parsed_body)
+    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil, "shown" => "", "too_few_check" => "8 pm the night before" }, response.parsed_body)
 
     at_sample_time do
       get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T13:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
@@ -591,6 +591,34 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     create_class(duration_minutes: 60)
     GroupClass.find(response.parsed_body.dig("group_class", "id")).tap do |group_class|
       at_sample_time { %i[marcus priya sarah_koh].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call } }
+    end
+  end
+
+  test "somebody joined since the question about a late cancel: nothing is saved, and one more press answers what it says now" do
+    with_payments do
+      group_class = class_of_three
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(group_class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
+        ask = -> { get("/api/v1/coach/requests", headers: auth(:daniel)); response.parsed_body["late_class_cancels"].sole }
+        old = ask.call
+        answer = "/api/v1/coach/group_classes/#{group_class.id}/late_cancels/#{old['id']}"
+        send_choice = ->(asked) { post(answer, params: { counts: false, shown: asked["shown"] }, headers: auth(:daniel), as: :json) }
+        give_card(users(:lisa))
+        GroupClasses::Join.new(group_class.reload, users(:lisa), now: Time.current, myself: true).call
+
+        send_choice.call(old)
+        assert_response :conflict
+        assert_equal [ "shown_changed", "What the other students pay has changed, so nothing is saved yet. Check it and choose again." ],
+                     response.parsed_body["error"].values_at("code", "message")
+        assert_nil group_class.places.find(old["id"]).still_counts
+
+        now = ask.call
+        assert_not_equal old["choices"], now["choices"]
+        send_choice.call(now)
+        assert_response :ok
+        assert_same_when_sent_again
+        assert_equal false, group_class.places.find(old["id"]).still_counts
+      end
     end
   end
 

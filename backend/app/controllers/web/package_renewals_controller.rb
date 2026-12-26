@@ -16,7 +16,7 @@ module Web
     # Refused, it does nothing: home shows "Add a card to turn it on", or no switch at all. shown_cents: what the
     # button said is paid now. When that isn't what it would take, nothing is turned on and home says the price.
     def on
-      done(buying_cents: ::Packages::AutoRenew.on(@purchase, current_user, now: Time.current, shown_cents: params[:shown_cents]))
+      done(buying_cents: ::Packages::AutoRenew.on(@purchase, current_user, now: Time.current, shown_cents: params[:shown_cents], shown: text_param(:shown)))
     rescue ::Requests::Refused => e
       flash[:notice] = e.message if e.code == "renew_price_not_shown"
       redirect_to "/home"

@@ -277,6 +277,15 @@ module LessonLinks
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = rest.card_cents
 
+    # Where the lesson is and who books the court, as the rows say it, then for a weekly lesson the weeks it leaves out
+    # (weeks_off) and its last one: sent back the same way (Shown). A place the student picks has its own
+    # (picked_place_name).
+    def shown
+      place = [ @lesson.location_name, @lesson.location_detail ] unless @link.place_chosen_by == "student"
+      weeks = [ *taken_weeks, ending&.last_at ].map(&:to_i) if @link.recurring_series
+      [ Digest::SHA256.hexdigest([ place, @lesson.court_booker ].to_json), *weeks ].join("-")
+    end
+
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm. The credit of the login
     # confirming pays first. Not a lesson that money already taken from them pays for: nothing more is asked of a card,
     # also when it is cancelled late. A weekly lesson needs the card whatever money or credit there is: they run out and
@@ -381,6 +390,9 @@ module LessonLinks
       "You can't undo this, and #{coach_first_name} is told. #{comes_back}"
     end
 
+    # Which of the two decline_line says, to send back with Decline and never to show: the cents already taken.
+    def decline_shown = (paid_early.charged_cents if paid_early&.held?).to_i.to_s
+
     # Said once the person declined it, on the page and in the app.
     def declined_notice = with_money_back("You declined this #{noun}. Nothing is charged.")
     def message_label = "Message #{coach_first_name}"
@@ -450,7 +462,8 @@ module LessonLinks
     # words with what became of that money, once this isn't their lesson: in place of "Nothing is charged.", or after
     # them. A lesson's own page says it already for one they had accepted (cancelled_intro).
     def with_money_back(words)
-      return words if words.nil? || paid_early.nil? || %i[waiting confirmed yours other_account].include?(state)
+      return words if words.nil? || %i[waiting confirmed yours other_account].include?(state)
+      return Payments::TakenEarly.checked(words, @lesson) if paid_early.nil?
       # The lesson is over and the timer hasn't closed the link yet.
       return Payments::TakenEarly.in_place(words, comes_back) if paid_early.held?
       return words if words.include?("already taken from")
@@ -521,8 +534,10 @@ module LessonLinks
 
     # The starts of the first 4 weeks someone else, a class or a holiday has. The link's own lessons take nothing.
     def taken_weeks
+      return @taken_weeks if @taken_weeks
+
       weeks = Series::Occurrences.new(@link.recurring_series).between(@now, @lesson.starts_at + Check::WEEKS_CHECKED.weeks)
-      weeks.reject { free_week?(_1) }.map(&:starts_at)
+      @taken_weeks = weeks.reject { free_week?(_1) }.map(&:starts_at)
     end
 
     def free_week?(week)

@@ -96,6 +96,8 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     sign_in_on_web(sarah)
     get PATH
     assert_select "form[action='/account/close'] label[for=close-word]", "Type CLOSE to confirm"
+    # A browser that translates the page leaves the word they must type.
+    assert_select "label[for=close-word] [translate=no]", "CLOSE"
     assert_select "form[action='/account/close'] button", "Close my account"
     assert_select "h2", text: "Finish these first", count: 0
 

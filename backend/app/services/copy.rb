@@ -13,6 +13,8 @@ module Copy
   REFUSALS = {
     "invalid_date" => "That date isn't one of the weekly lesson's weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    # invalid_reason, for a link accepted since the coach asked to take it back
+    "link_accepted" => "This lesson was accepted, so it's booked now and nothing is cancelled. To cancel it, choose Cancel again and say why.",
     # invalid_reason, for Weather
     "weather_all_later" => "Weather cancels one lesson, not all future lessons. Pick another reason, or cancel this lesson only.",
     "weather_too_early" => "A lesson can be cancelled for weather from 2 hours before it starts.",
@@ -45,7 +47,12 @@ module Copy
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
     # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
     "already_cancelled" => "This lesson is already cancelled.",
+    # cancel_cost_changed too, when "this and all future lessons" would cancel other lessons than the page listed
+    "cancel_lessons_changed" => "The lessons this cancels have changed, so nothing is cancelled yet. Check them and press again.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
+    # shown_changed (Shown), for the coach's cancel sheets and "Skip weeks"
+    "cancel_changed" => "What happens when you cancel has changed, so nothing is cancelled yet. Check it and press again.",
+    "skip_changed" => "Something about these weeks has changed, so nothing is skipped yet. Check them and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
@@ -65,6 +72,8 @@ module Copy
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: it's cancelled, you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
+    # shown_changed, for the same choice
+    "late_cancel_changed" => "What the other students pay has changed, so nothing is saved yet. Check it and choose again.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
@@ -82,12 +91,15 @@ module Copy
     "file_type" => "Pick a JPG or PNG photo, or a PDF.",
     "file_size" => "A file can be up to 10 MB.",
     "file_count" => "You can add up to 5 files.",
+    "file_tries" => "You've tried 10 times, the most in a day. Try again tomorrow, or email the file to hello@hicoach.app.", # sent as file_count
     "not_waivable" => "There's nothing to waive on that lesson: it wasn't charged, nothing is left to give back, or it ended more than 2 weeks ago.",
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
     "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
+    # shown_changed: what the holiday, or removing it or changing its dates, would do is not what the review said.
+    "holiday_does_other" => "What happens to your lessons has changed, so nothing is done yet. Check it and press again.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
     "student_not_found" => "That student hasn't booked with you.",
@@ -127,9 +139,13 @@ module Copy
     "class_over" => "This class is over or was cancelled, so it can't be changed now.",
     "class_change_too_late" => "The class ends before then, so no class would have the new price or place.",
     "class_no_place" => "You don't have a place in this class.",
+    # A press on a weekly class's page that doesn't say which week it was about.
+    "class_page_old" => "This page was out of date, so nothing is changed. Check the day of the class and press again.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
     "class_reason" => "That isn't a reason a class can be cancelled for.",
+    # invalid_reason, for a class somebody joined since the coach asked to cancel it empty
+    "class_joined" => "Somebody has joined by now, so nothing is cancelled. To cancel, choose Cancel class again and say why.",
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
@@ -138,6 +154,12 @@ module Copy
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
+    # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
+    "new_time_card" => "The new time is now too soon to put your card right afterwards, so nothing is moved yet. Put your card right first.",
+    "new_time_late" => "The new time can no longer be cancelled free, so nothing is moved yet. Check it and press again.",
+    "class_changed" => "Something about this class has changed, so no place is booked yet. Check it and press again.",
+    "class_wait_changed" => "Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again.",
+    "class_way_changed" => "Something about this class has changed, so your choice for the waiting list isn't changed yet. Check it and press again.",
     "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Choose who is joining, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
@@ -272,6 +294,10 @@ module Copy
     # Packages (slice 5)
     "package_sport" => "Pick one of the sports you teach.",
     "package_hours" => "A package is 2 to 100 hours.",
+    # shown_changed (Shown), for a package priced as a discount, a new rate, and a lesson the coach sends or books
+    "package_does_other" => "Your rate has changed, so this package has another price and isn't saved yet. Check it and press again.",
+    "price_does_other" => "What the new rate does to your weekly lessons has changed, so nothing is changed yet. Check it and press again.",
+    "lesson_costs_other" => "The price of this lesson has changed, so it isn't sent or booked yet. Check it and press again.",
     "package_expiry" => "Credit can last from 4 to 104 weeks.",
     "package_payout" => "Pick Paid per lesson or Paid upfront.",
     "package_status" => "A package is on offer or paused.",
@@ -313,6 +339,9 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
+    "decline_money_changed" => "What happens to the money for this lesson has changed, so it isn't declined yet. Check it and press again.",
+    "take_back_money_changed" => "What happens to the money for this lesson has changed, so your request isn't taken back yet. Check it and press again.",
+    "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
     "book_price_changed" => "The price changed. Check the new price and try again.",
@@ -333,12 +362,29 @@ module Copy
     "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
   end
 
+  # shown_changed (Shown), when another card pays than the one the screen named.
+  def self.card_changed(card) = "The card that pays is now #{card.label}, so nothing is done yet. Check it and press again."
+
+  # shown_changed (Shown), when a student buys or books. things: what isn't as their screen said any more, nil for what
+  # still is. undone: "bought". "The price and how long the credit lasts have changed, so nothing is bought yet. Check
+  # them and press again."
+  def self.shown_changed(things, undone)
+    things = things.compact
+    has, them = things.one? ? %w[has it] : %w[have them]
+    "#{things.to_sentence.upcase_first} #{has} changed, so nothing is #{undone} yet. Check #{them} and press again."
+  end
+
   def self.refusal(code)
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
 
   # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
   def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
+
+  # For a lesson moved since the page to cancel it, or to ask to move it, was opened. not_yet: what the press didn't do.
+  def self.moved_since(starts_at, not_yet: "nothing is cancelled yet")
+    "This lesson was moved to #{day_time(starts_at)}, so #{not_yet}. Check it and press again."
+  end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
@@ -582,6 +628,12 @@ module Copy
       "Pick the place again to see it, then ask."
   end
 
+  # Asking was refused because the coach now charges it when no trip is made too, and the page said they don't.
+  def self.book_charge_no_trip(coach_profile)
+    "#{first_name(coach_profile.user.name)}'s distance charge for this place is now also charged if you cancel late or the lesson is " \
+      "cancelled for bad weather, so nothing is booked yet. Pick the place again to see it, then ask."
+  end
+
   # "5 km or more from where your trips start", "... where Daniel's trips start".
   def self.surcharge_band(km, whose)
     "#{km} km or more from where #{whose} trips start"
@@ -689,6 +741,8 @@ module Copy
   def self.old_app_paid(lesson)
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
   end
+  # On the page of a finished lesson where the import had nothing to say (Lesson#money_unclear_in_old_app?).
+  OLD_APP_HANDLED = "Handled in the old app".freeze
 
   # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
   # HiCoach gives that money back (Lesson.old_app_money_back).
@@ -876,6 +930,9 @@ module Copy
   def self.initial(name) = name.to_s[/\p{L}\p{M}*/] || name.to_s.grapheme_clusters.first.to_s
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
+
+  # A weekly lesson or class now leaves out other weeks, or stops at another one, than the screen said (Shown).
+  def self.other_weeks(noun) = "The weeks of this weekly #{noun} have changed, so nothing is done yet. Check them and press again."
 
   # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
   def self.hi(name) = name == LessonLinks::Create::NEW_STUDENT ? "Hi" : "Hi #{first_name(name)}"

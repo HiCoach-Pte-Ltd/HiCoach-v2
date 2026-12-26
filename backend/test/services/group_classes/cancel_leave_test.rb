@@ -51,6 +51,15 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
   def page(group_class, user) = GroupClasses::Page.new(group_class.reload, user && users(user), now: now)
 
+  test "a class somebody joined since the coach asked to cancel it empty: nothing is cancelled, and the coach reads why" do
+    group_class = make_class
+    join(group_class, :marcus)
+    r = assert_raises(Requests::Refused) { cancel(group_class, reason: nil, detail: nil) }
+    assert_equal [ "invalid_reason", "Somebody has joined by now, so nothing is cancelled. To cancel, choose Cancel class again and say why." ],
+                 [ r.code, r.message ]
+    assert_equal "open", group_class.reload.status
+  end
+
   test "a student leaves a class before it starts: the place goes, Daniel is told, and they can join again" do
     group_class = make_class
     join(group_class, :marcus)
@@ -145,12 +154,12 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
     whys = [ { detail: "unwell", label: "Sick" }, { detail: "family_emergency", label: "Family emergency" },
              { detail: "cant_make_it", label: "No longer able to make it" } ]
-    other = { reason: "other", label: "I'm not able to make it", penalty_line: nil, details: whys }
+    other = { reason: "other", label: "I'm not able to make it", penalty_line: nil, details: whys, shown: "1-0" }
     assert_equal [ { scope: "this_class", label: "Cancel this class", reasons: [ other ] } ],
                  details(group_class, at: t("2026-12-15 08:00"))[:cancel_choices], "exactly 24 hours before: no point"
     late = "You get 1 penalty point, because the class is less than 24 hours away."
-    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count.", details: [] },
-                   other.merge(penalty_line: late) ],
+    assert_equal [ { reason: "weather", label: "Weather", penalty_line: "No penalty point: weather cancellations don't count.", details: [], shown: "1-0" },
+                   other.merge(penalty_line: late, shown: "1-1") ],
                  details(group_class, at: t("2026-12-16 06:00"))[:cancel_choices].sole[:reasons]
 
     at = t("2026-12-15 08:01")
@@ -327,7 +336,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     GroupClasses::Cancel.new(coach, series.group_classes.find_by!(starts_at: t("2026-12-23 08:00")), scope: "all_later", reason: "other", now: now).call
     last = page(first.reload, :marcus)
     mine = last.my_learners.sole
-    assert_equal [ "Cancel your place on Wed 16 Dec?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ], [ mine.question, mine.note, mine.choices ]
+    assert_equal [ "Cancel your place on Wed 16 Dec, 8:00 am?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ], [ mine.question, mine.note, mine.choices ]
     assert_equal "Wed 16 Dec is the last class.", page(first, :priya).weekly_line
   end
 
@@ -650,7 +659,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     join(first, :marcus)
     learner = page(first, :marcus).my_learners.sole
     assert_equal [ "Do you want to cancel just this class, or the entire series?",
-                   "Just this class is Wed 16 Dec. The entire series is every Wednesday from then on.",
+                   "Just this class is Wed 16 Dec, 8:00 am. The entire series is every Wednesday from then on.",
                    [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ],
                  [ learner.question, learner.note, learner.choices ]
 
@@ -686,6 +695,6 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     leave(first, :priya, learners(:priya))
     invite = page(first, :marcus).invite
     assert_match(/\A2 places are left every week\. /, invite.line)
-    assert_includes invite.message, "2 places are left every week."
+    assert_no_match(/left/, invite.message, "read later, in a chat, a count would no longer be true")
   end
 end

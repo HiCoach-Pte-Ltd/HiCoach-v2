@@ -15,7 +15,10 @@ module GroupClasses
   # however many students are in it (Cancellations::Rules.class_penalty_reason). Weather gives none.
   # A class nobody is in is taken back like a lesson link nobody accepted: no reason and no point.
   #
-  # Refused (Requests::Refused): class_started once the class has started, or when it isn't open;
+  # The app sends back what the sheet said (shown: Details' cancel_choices). When the penalty points, or how many classes
+  # are cancelled, have changed since, nothing is cancelled.
+  #
+  # Refused (Requests::Refused): shown_changed; class_started once the class has started, or when it isn't open;
   # class_scope for a scope that isn't one of these (all_later on a one-off class too);
   # invalid_reason for a reason this class and scope can't be cancelled for now, or a detail that
   # isn't one; reason_needed for a note over 300 characters or with a word
@@ -67,6 +70,9 @@ module GroupClasses
       classes.select { Cancellations::Rules.class_penalty_reason(_1, kind: kind, joined: joined[_1.id], set_at: now) }
     end
 
+    # What cancelling for this reason now does, to compare and never to show: how many classes, and the penalty points.
+    def self.shown(classes, joined, kind:, now:) = [ classes.size, with_point(classes, joined, kind: kind, now: now).size ].join("-")
+
     # What the sheet says about penalty points under a reason, or nil when there is nothing to say.
     def self.penalty_line(classes, joined, reason:, now:)
       return "No penalty point: weather cancellations don't count." if reason == "weather"
@@ -79,13 +85,14 @@ module GroupClasses
       "You get 1 penalty point, because #{which} is less than 24 hours away."
     end
 
-    def initialize(coach_profile, group_class, scope:, now:, reason: nil, note: nil, detail: nil)
+    def initialize(coach_profile, group_class, scope:, now:, reason: nil, note: nil, detail: nil, shown: nil)
       @coach = coach_profile
       @class = group_class
       @scope = scope.to_s.presence || "this_class"
       @reason = reason.to_s
       @note = note.to_s.squish.presence
       @detail = detail.to_s.presence
+      @shown = shown
       @now = now
     end
 
@@ -100,6 +107,7 @@ module GroupClasses
         classes = self.class.classes_for(@class, @scope)
         joined = Card.joined_counts(classes)
         kind = kind_for(joined.values.sum)
+        Shown.check!(@shown, self.class.shown(classes, joined, kind: kind, now: @now), Copy.refusal("cancel_changed")) if kind
         note = note_for(kind)
         detail = detail_for(kind)
         late = kind ? self.class.with_point(classes, joined, kind: kind, now: @now) : []
@@ -121,7 +129,8 @@ module GroupClasses
       return if offered.empty?
       return KINDS.fetch(@reason) if offered.include?(@reason)
 
-      message = if @reason != "weather" then "class_reason"
+      message = if @reason.empty? then "class_joined"
+      elsif @reason != "weather" then "class_reason"
       elsif @scope == "all_later" then "class_weather_all_later"
       else "class_weather_too_early"
       end

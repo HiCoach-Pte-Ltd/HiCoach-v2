@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../home/earnings_trend.dart';
 import 'earnings_models.dart';
@@ -80,7 +81,7 @@ class _InsightsFrameState<T> extends ConsumerState<InsightsFrame<T>> {
         onRetry: () => ref.invalidate(provider),
       );
     } else if (page == null) {
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = const Center(child: HcWaiting());
     } else {
       body = AnimatedOpacity(
         opacity: state.value == null ? 0.5 : 1,

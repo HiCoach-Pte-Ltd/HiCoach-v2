@@ -111,6 +111,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       if (p != null && place.detailText.isNotEmpty)
         'location_detail': place.detailText,
       'shown_cents': ?accept.shownCents,
+      'shown': ?accept.shown,
       if (p != null) 'shown_place': p.picked?.name ?? '',
     };
   }
@@ -126,7 +127,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
           message:
               'Pick the place from the suggestions, or clear what you typed to '
               'keep ${picked.name}.',
-          code: null,
+          code: 'place_pick',
           webUrl: null,
         ),
       );
@@ -175,6 +176,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       throw const ApiError('unexpected_response', unreadableAnswer, 0);
     }
     await ref.read(_provider.notifier).place(ticket, session);
+    // Put right: the line that asked for it goes.
+    if (mounted && _refusal?.code == 'place_pick') {
+      setState(() => _refusal = null);
+    }
     return ticket;
   }
 
@@ -584,7 +589,7 @@ class _DeclineSheet extends ConsumerStatefulWidget {
   const _DeclineSheet({required this.code, required this.decline});
 
   final String code;
-  final ({String question, String line, String button, String keep}) decline;
+  final DeclineQuestion decline;
 
   @override
   ConsumerState<_DeclineSheet> createState() => _DeclineSheetState();
@@ -609,7 +614,11 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
     final page = router.state.uri.path;
     final link = ref.read(provider.notifier);
     try {
-      final notice = await keepUntilDone(context, provider, link.decline);
+      final notice = await keepUntilDone(
+        context,
+        provider,
+        () => link.decline(widget.decline.shown),
+      );
       if (mounted) closeLessonSheet<String>(context);
       sayNotice(messenger, notice);
       goBackFrom(router, page);

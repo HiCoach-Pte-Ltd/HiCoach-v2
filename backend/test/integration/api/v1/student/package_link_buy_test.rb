@@ -336,7 +336,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
     with_payments do |fake|
       step = refused_by_the_bank(fake, { promo_code: "summer", shown_cents: 91_500 })
-      assert_match(/S\$915 is taken from your card once you have/, step["line"])
+      assert_match(/S\$915 \(S\$40 off with SUMMER\) is taken from your card once you have/, step["line"])
       send_setup({ promo_code: "summer", shown_cents: 91_500 })
       session = body["session"]
       assert_equal 91_500, session["amount_cents"]
@@ -488,9 +488,14 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
         send_buy({}, headers: headers)
         assert_response :not_found
         assert_equal "not_found", body.dig("error", "code")
+        assert_no_match(/S\$|hours of/, response.body, "nothing of the package")
       end
+      get path, headers: tom_headers
+      assert_equal "This link is for another account. Daniel sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to.",
+                   body.dig("error", "message")
       get "/api/v1/student/package_links/AAAAA-BBBBB", headers: auth(:lisa)
       assert_response :not_found
+      assert_equal "That link isn't right. Check it was copied in full, or ask your coach to send it again.", body.dig("error", "message")
       assert_empty purchases
       assert_empty fake.captured
     end
@@ -525,7 +530,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
 
     get path, headers: auth(:lisa)
     assert_response :not_found
-    assert_equal "That link isn't right. Check it was copied in full, or ask your coach to send it again.", response.parsed_body.dig("error", "message")
+    assert_equal [ "not_found", "This package has been bought. Sign in with the account that bought it to see the details." ], body["error"].values_at("code", "message")
     send_buy
     assert_response :not_found
     assert_empty credit

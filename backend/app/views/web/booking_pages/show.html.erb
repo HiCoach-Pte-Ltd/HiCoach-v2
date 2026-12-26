@@ -10,7 +10,7 @@
 <% content_for :main_class, "web-main-detail" if current_user %>
 
 <%# The coach at the top (design/student, Book-times): in the Ink band with the way back to Home for someone
-    signed in; signed out, in a Paper box with what signing in does, as there are no tabs to go back to. %>
+    signed in; signed out, in a Paper box with the way to sign in, as there are no tabs to go back to. %>
 <% if current_user %>
   <header class="web-head web-book-head">
     <div class="web-head-top">
@@ -22,7 +22,6 @@
   <section class="web-box web-book-welcome">
     <%= render "coach", page: @page %>
     <% if state == :signed_out %>
-      <p class="web-book-welcome-line"><%= @page.welcome_line %></p>
       <a class="web-button" href="#sign-in"><%= @page.sign_in_label %></a>
     <% end %>
   </section>
@@ -191,6 +190,7 @@
                 </div>
                 <input type="hidden" name="place_ticket" id="book-place-ticket" value="<%= kept["place_ticket"] %>">
                 <input type="hidden" name="place_charge_cents" id="book-place-cents" value="<%= kept["place_charge_cents"] %>">
+                <input type="hidden" name="place_shown" id="book-place-shown" value="<%= kept["place_shown"] %>">
                 <input type="hidden" name="place_session" id="book-place-session" value="<%= kept["place_session"] %>">
               <% end %>
               <span class="web-hint" data-place-for="lesson"><%= @page.place_hint %></span>
@@ -266,6 +266,8 @@
           <%= render "money", line: @page.money_line %>
           <%# What that line says the card pays, once it is about what is picked (_details_script). %>
           <%= hidden_field_tag :shown_cents, nil, id: nil, autocomplete: "off" %>
+          <%# The coach's rules this page was drawn with, for cancelling and for weather (Requests::Book.shown). %>
+          <%= hidden_field_tag :shown, Requests::Book.shown(@page.coach), id: nil, autocomplete: "off" %>
           <% if @page.no_card? %><p class="web-hint" data-card-line<%= " hidden" unless @page.card_needed? %>><%= Student::BookingPage::CARD_LINE %></p><% end %>
           <%# autocomplete off: Firefox otherwise keeps the button turned off when the page is read again. %>
           <button type="submit" class="web-button" autocomplete="off"><%= @page.button %></button>
@@ -300,6 +302,7 @@
             var input = document.getElementById("book-place");
             var ticket = document.getElementById("book-place-ticket");
             var cents = document.getElementById("book-place-cents");
+            var shown = document.getElementById("book-place-shown");
             var sessionField = document.getElementById("book-place-session");
             var picked = document.getElementById("book-place-picked");
             var address = document.getElementById("book-place-address");
@@ -311,7 +314,7 @@
             function charged() { ticket.dispatchEvent(new Event("change", { bubbles: true })); }
             function unpick() {
               var had = ticket.value;
-              ticket.value = ""; cents.value = ""; picked.hidden = true;
+              ticket.value = ""; cents.value = ""; shown.value = ""; picked.hidden = true;
               if (had) charged();
             }
 
@@ -339,6 +342,7 @@
                     search.say("");
                     ticket.value = suggestion.ticket;
                     cents.value = answer.body.charge_cents;
+                    shown.value = answer.body.shown;
                     sessionField.value = session;
                     address.textContent = answer.body.address || "";
                     charge.textContent = answer.body.charge_line || "";
@@ -408,7 +412,7 @@
     <p class="web-hint"><%= Student::Reports::PROFILE_REPORTED %></p>
   <% end %>
 
-  <% unless state == :own %>
+  <% unless state == :own || (current_user && told_on_phone?) %>
     <%= render "web/shared/app_offer", offer: Student::AppOffer.booking_page(@page.coach.slug) %>
   <% end %>
 </div>

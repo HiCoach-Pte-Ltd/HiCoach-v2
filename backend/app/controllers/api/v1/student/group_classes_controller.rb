@@ -8,6 +8,9 @@ module Api
       # card, paying what is owed and the bank's approval carry web_url, hicoach.app's page for it, which the app opens
       # as its own screen (piece A5).
       class GroupClassesController < StudentController
+        # About a place the family has, or had: the class is the one its id names.
+        GIVES_UP = %w[leave stop_waiting wait_way].freeze
+
         before_action :find_class
 
         # GET /api/v1/student/group_classes/:id {week}
@@ -18,13 +21,13 @@ module Api
           render json: screen
         end
 
-        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: [], one_week: [], one_week_class}: as hicoach.app's
+        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: [], one_week: [], one_week_class, shown, shown_card}: as hicoach.app's
         # join (Web::GroupClassesController#join), paying for each class. Sent again (a double tap, or an answer lost),
         # nobody is in it twice, so it answers as the first time did: nothing more is held and the coach isn't told again.
         def join
           result = ::GroupClasses::Join.new(class_to_join, current_user, now: Time.current, myself: params[:myself],
                                             child_names: params[:child_names], child_birth_years: params[:child_birth_years],
-                                            one_week: params[:one_week], one_week_class: params[:one_week_class]).call
+                                            one_week: params[:one_week], one_week_class: params[:one_week_class], shown: text_param(:shown), shown_card: text_param(:shown_card)).call
           return answer(nil) unless result.status == :needs_approval
 
           approval_url = WebAddress.url("account/pay/class/#{result.place.id}?#{{ return_to: page_path }.to_query}")
@@ -34,13 +37,14 @@ module Api
           refused(e)
         end
 
-        # POST /api/v1/student/group_classes/:id/wait {way, myself, child_names: [], child_birth_years: []}: as
-        # hicoach.app's wait, way "automatic" or "tell", and what is open already is given at once, or told of. Sent
+        # POST /api/v1/student/group_classes/:id/wait {way, myself, child_names: [], child_birth_years: [], one_week_class, shown, shown_card}:
+        # as hicoach.app's wait, way "automatic" or "tell", and what is open already is given at once, or told of. Sent
         # again for those in line already, or given their place from it, it answers the same.
         def wait
           now = Time.current
           joining = ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
-                                                        child_names: params[:child_names], child_birth_years: params[:child_birth_years])
+                                                        child_names: params[:child_names], child_birth_years: params[:child_birth_years],
+                                                        one_week_class: text_param(:one_week_class), shown: text_param(:shown), shown_card: text_param(:shown_card))
           joining.call
           ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
           answer(nil)
@@ -52,20 +56,21 @@ module Api
         # weekly class. Sent again for a place the family gave up already (a double tap, or an answer lost on a bad
         # connection), it answers as the first time did: nothing more is charged and the coach isn't told again.
         def leave
-          leave = ::GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current)
+          leave = ::GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope],
+                                                                         shown_cost: text_param(:shown_cost), now: Time.current)
           answer(left_notice(leave, leave.call))
         rescue ::Requests::Refused => e
           left = leave.given_up
           left ? answer(left_notice(leave, left)) : render_error(e.http_status, e.code, e.message)
         end
 
-        # POST /api/v1/student/group_classes/:id/wait_way {learner_id, way}: someone in line changes to the other way,
+        # POST /api/v1/student/group_classes/:id/wait_way {learner_id, way, shown}: someone in line changes to the other way,
         # as hicoach.app's wait_way. Sent again, nothing changes and it answers the same; so it does once
         # "automatic" has given them the place.
         def wait_way
           now = Time.current
           way = params[:way].to_s
-          ::GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: way, now: now)
+          ::GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: way, now: now, shown: text_param(:shown))
           ::GroupClasses::GivePlaces.new(@group_class, now: now).call
           answer(way_notice(way))
         rescue ::Requests::Refused => e
@@ -92,8 +97,10 @@ module Api
         # coach hid from this login says only that it is no longer available, as its link does on hicoach.app.
         def find_class
           now = Time.current
-          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: now, had: %w[leave stop_waiting wait_way].include?(action_name))
+          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: now, had: GIVES_UP.include?(action_name))
           return if @group_class
+          # A weekly class's code opens whichever week is next, so giving something up takes that week's own id.
+          return render_error(:conflict, "class_page_old", Copy.refusal("class_page_old")) if GIVES_UP.include?(action_name) && GroupClassSeries.find_by_code(params[:id])
 
           @group_class = ::GroupClasses::Linked.find(params[:id], current_user, week: params[:week], now: now)
           # A notice, or a screen left open, for a class whose place was given up since.
@@ -126,7 +133,7 @@ module Api
 
         def screen = ::Student::App::ClassScreen.new(@group_class.reload, current_user, now: Time.current).call
 
-        def left_notice(leave, left) = leave.notice(left, page_shown: readable?)
+        def left_notice(leave, left) = leave.notice(left, shown: (@group_class if readable?))
 
         def readable? = ::Student::App::ClassScreen.readable?(@group_class, current_user)
 

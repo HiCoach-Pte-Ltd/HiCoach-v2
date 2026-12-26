@@ -11,6 +11,10 @@
       table { border-collapse: collapse; width: 100%; }
       th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid; overflow-wrap: anywhere; }
       th { overflow-wrap: normal; }
+      /* Beside a long name, a short word such as "Badminton" keeps its line. */
+      td { min-width: 5rem; }
+      tr { break-inside: avoid; }
+      h2, dt { break-after: avoid; }
       td, dd { white-space: pre-line; overflow-wrap: anywhere; }
       dt { font-weight: 600; }
       dd { margin: 0 0 0.75rem; }

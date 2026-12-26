@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart' show unreadMessagesProvider;
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
@@ -55,6 +56,7 @@ TestApp _app({
   FakePushPhone? phone,
   FutureOr<ResponseBody> Function(String? page)? list,
   int Function()? unread,
+  int? unreadMessages,
   int left = 2,
   bool readFails = false,
   Map<String, dynamic>? home,
@@ -90,7 +92,10 @@ TestApp _app({
       200,
       readExample('student_lesson'),
     ),
-    ('GET', _unread) => jsonReply(200, {'unread': unread?.call() ?? 3}),
+    ('GET', _unread) => jsonReply(200, {
+      'unread': unread?.call() ?? 3,
+      'unread_messages': ?unreadMessages,
+    }),
     ('GET', _list) =>
       list?.call(o.queryParameters['page'] as String?) ??
           jsonReply(200, _notices()),
@@ -217,7 +222,7 @@ void main() {
         'not for a chat message, which is no notice', (t) async {
       var count = 3;
       final phone = FakePushPhone(asked: true);
-      final app = _app(phone: phone, unread: () => count);
+      final app = _app(phone: phone, unread: () => count, unreadMessages: 7);
       await app.pump(t);
       final asked = app.requestsTo('GET', _unread).length;
 
@@ -239,6 +244,10 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', _unread).length, asked + 1);
       expect(find.bySemanticsLabel('Notifications, 4 unread'), findsOneWidget);
+      // The messages that come with it are the login's student side's.
+      unawaited(app.container.read(unreadNoticesProvider.notifier).refresh());
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadMessagesProvider), 0);
     });
   });
 
@@ -283,12 +292,12 @@ void main() {
       await t.tap(_bell);
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
-      expect(find.bySemanticsLabel('Loading notifications'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
 
       answer.complete();
       app.adapter.hold = null;
       await t.pumpAndSettle();
-      expect(find.bySemanticsLabel('Loading notifications'), findsNothing);
+      expect(find.bySemanticsLabel('Loading'), findsNothing);
       expect(_dots, findsNWidgets(3));
     });
 

@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/short_name.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/left_early.dart';
@@ -120,6 +121,9 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
   /// The call is on its way: every button is off until it lands.
   bool _sending = false;
 
+  /// Why the last press did nothing: what it does had changed.
+  String? _changed;
+
   String get _id => widget.details.card.id;
 
   /// The whys [_reason] offers: none for weather.
@@ -130,7 +134,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
   Future<void> _cancel() async {
     if (_sending) return;
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _changed = null;
+    });
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
     try {
@@ -142,6 +149,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
               'reason': ?_reason,
               'scope': widget.scope.wire,
               if (_details.containsKey(_detail)) 'detail': _detail,
+              'shown': ?ref
+                  .read(cancellationPreviewProvider(_key))
+                  .value
+                  ?.shown,
             },
           );
       final details = LessonDetails.fromJson(json);
@@ -155,6 +166,16 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       if (mounted) closeLessonSheet(context, details);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      if (e.code == shownChanged && mounted) {
+        // The sheet stays, reads what happens now and says it.
+        container
+          ..invalidate(lessonDetailsProvider(_id))
+          ..invalidate(cancellationPreviewProvider(_key));
+        return setState(() {
+          _sending = false;
+          _changed = e.message;
+        });
+      }
       _failed(messenger, container, e.message);
     } on FormatException {
       _failed(messenger, container, unreadableAnswer);
@@ -171,7 +192,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-    container.invalidate(lessonDetailsProvider(_id));
+    container
+      ..invalidate(lessonDetailsProvider(_id))
+      ..invalidate(scheduleProvider)
+      ..invalidate(homeControllerProvider);
     if (mounted) closeLessonSheet<LessonDetails>(context);
   }
 
@@ -179,13 +203,15 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final card = widget.details.card;
-    final start = SgFormat.toSingapore(card.startsAt);
     // Cancelled or started since: the lesson's page is as old.
     ref.listen(cancellationPreviewProvider(_key), (_, next) {
       if (refused(next.error)) ref.invalidate(lessonDetailsProvider(_id));
     });
     final preview = ref.watch(cancellationPreviewProvider(_key));
     final ready = preview.hasValue && !preview.isLoading;
+    final start = SgFormat.toSingapore(
+      preview.value?.startsAt ?? card.startsAt,
+    );
     final details = _details;
     return LessonSheetBody(
       page: [
@@ -221,6 +247,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                       : () => setState(() {
                           if (_reason != code) _detail = null;
                           _reason = code;
+                          _changed = null;
                         }),
                 ),
             ],
@@ -232,6 +259,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
             caption: 'Your student and HiCoach see this.',
             onChanged: _sending ? null : (why) => setState(() => _detail = why),
           ),
+        if (_changed case final changed?) HcRefusal(changed),
         _WhatHappens(
           preview: preview,
           onRetry: () => ref.invalidate(cancellationPreviewProvider(_key)),

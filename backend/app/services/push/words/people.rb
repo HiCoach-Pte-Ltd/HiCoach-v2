@@ -50,12 +50,16 @@ module Push
       # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
       # "Nothing is charged.", as a notice about one lesson says it (Words#message). days: only the lessons on these, for a
       # holiday that was changed: the others were told of before.
-      def holiday_money(body, days: nil)
-        holiday_lessons(days).reduce(body) do |words, lesson|
+      def holiday_money(body, days: nil, lessons: holiday_lessons(days))
+        said = lessons.reduce(body) do |words, lesson|
           next Payments::TakenEarly.said(words, lesson) unless lesson.old_app_money_back?
 
           "#{words} #{Copy.old_app_money_back("#{named(lesson.learner.name).upcase_first} lesson on #{Copy.day(lesson.starts_at)}")}"
         end
+        # Another lesson's money can have the place of "Nothing is charged." already.
+        return said if said.include?(CardPayment::STILL_CHECKING) || lessons.none? { Payments::TakenEarly.unsure?(_1) }
+
+        "#{said} #{CardPayment::STILL_CHECKING}"
       end
 
       # Their lessons the holiday cancelled; none once it is removed.
@@ -177,7 +181,7 @@ module Push
       def student_holiday_set
         by = Copy.first_name(@data.fetch("set_by_name"))
         line = [ "#{by} set a holiday#{holiday_for(@data.fetch('set_by_name'))}, #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                 holiday_changes_line(back: []), late_line ]
+                 holiday_changes_line(back: []), late_line, *free_lines ]
         [ "Holiday set", line.compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
@@ -217,6 +221,20 @@ module Push
         cancelled = Array(@data["lessons"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date } + dates("skipped_dates") +
                     Array(@data["classes"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date }
         Coach::HolidayLines.changed(back: back.sort, cancelled: cancelled.sort)
+      end
+
+      # To the family, when the holiday cost nothing: "Nothing is charged.", and what the coach's own holiday says after it
+      # or in its place (coach_holiday). Nothing about money that came back to the other parent.
+      def free_lines
+        lessons, classes = %w[lessons classes].map { Array(@data[_1]) }
+        return if coach? || (lessons + classes + dates("skipped_dates")).empty?
+        return if lessons.any? { _1["charged"] || _1["id"].nil? } || classes.any? { _1["paid"] }
+
+        theirs, others = Lesson.where(id: lessons.pluck("id")).order(:starts_at).partition { _1.payer_id == user.id }
+        return if others.any? { Payments::TakenEarly.came_back?(_1) || Payments::TakenEarly.unsure?(_1) || _1.old_app_money_back? }
+
+        nothing = classes.any? { _1["checking"] } ? CardPayment::STILL_CHECKING : "Nothing is charged."
+        holiday_money([ nothing, Credits.gone_line(theirs, now: Time.current) ].compact.join(" "), lessons: theirs)
       end
 
       # The lessons the holiday cancelled late, which are charged: "The lesson on Wed 23 Dec is a late cancellation,

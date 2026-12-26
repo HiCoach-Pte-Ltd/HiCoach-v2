@@ -8,11 +8,14 @@
   <% if @page.promo_refusal %>
     <p class="web-error" role="alert"><%= @page.promo_refusal %></p>
   <% end %>
-  <p class="web-box-lead" id="pay-lead" role="status" data-finishing="<%= PackageLinks::Page::FINISHING %>"><%= @page.approve_line %></p>
+  <p class="web-box-lead" id="pay-lead" role="status" data-answer data-finishing="<%= PackageLinks::Page::FINISHING %>"><%= @page.approve_line %></p>
+  <% if @auto_renew && (renews_too = @page.renews_too_line(asking: true)) %>
+    <p class="web-money"><%= renews_too %></p>
+  <% end %>
   <p class="web-error" id="pay-error" role="alert" hidden></p>
   <div id="pay-form" class="web-card-form" hidden></div>
   <noscript><p class="web-hint"><%= Payments::PageBand::NO_SCRIPT %></p></noscript>
-  <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>" data-have-minutes="<%= @have %>" data-latest-purchase="<%= @latest %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
+  <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>" data-shown="<%= @page.shown %>" data-have-minutes="<%= @have %>" data-latest-purchase="<%= @latest %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
   <p class="web-hint"><%= Payments::PageBand.safe_line %></p>
   <a class="web-keep" id="pay-not-now" href="<%= page_with(@page.promo_code, auto_renew: @auto_renew) %>"><%= Payments::PageBand::NOT_NOW %></a>
 </section>
@@ -26,7 +29,7 @@
     if (!button || !window.fetch || !window.Promise) return;
     var path = button.getAttribute("data-path");
     var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
-    var setup = null, finished = false, unchecked = false;
+    var setup = null, wait = null, opened = 0, finished = false, unchecked = false;
     button.hidden = false;
     hicoachKeepFocus(button, box);
 
@@ -38,18 +41,6 @@
       button.disabled = on;
       button.textContent = on ? button.getAttribute("data-busy") : label;
       if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
-    }
-
-    // Airwallex's own script draws the form and runs the bank's step.
-    function loadForm() {
-      return new Promise(function (resolve, reject) {
-        if (window.AirwallexComponentsSDK) { resolve(); return; }
-        var script = document.createElement("script");
-        script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
-        script.onload = resolve;
-        script.onerror = function () { reject(new Error(sorry)); };
-        document.head.appendChild(script);
-      });
     }
 
     // The bank has approved: the form and "Not now" go, and the step says what is happening.
@@ -66,6 +57,7 @@
     function done() {
       if (finished) return;
       finished = true;
+      clearTimeout(wait);
       finishing();
       hicoachSend(path + "/pay", { intent_id: setup.intent_id }, sorry, path)
         .then(function () { window.location.assign(path); })
@@ -88,21 +80,29 @@
 
     button.addEventListener("click", function () {
       if (unchecked) { done(); return; }
+      var mine = ++opened;
+      function current() { return mine === opened; }
+      function stop() { return new Promise(function () {}); }
       busy(true);
       say("");
+      // Nothing may ever answer (a weak signal, an ad blocker): the button comes back. A form that appears after all is used.
+      clearTimeout(wait);
+      wait = setTimeout(function () { busy(false); say("<%= script_text Payments::PageBand::SLOW %>"); }, 15000);
       box.innerHTML = ""; // a form the bank's answer was refused for
       hicoachSend(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew"), promo_code: button.getAttribute("data-promo-code"),
-                                     shown_cents: button.getAttribute("data-shown-cents"), have_minutes: button.getAttribute("data-have-minutes"),
+                                     shown_cents: button.getAttribute("data-shown-cents"), shown: button.getAttribute("data-shown"), have_minutes: button.getAttribute("data-have-minutes"),
                                      latest_purchase: button.getAttribute("data-latest-purchase") }, sorry, path)
         .then(function (j) {
           // Nothing for the bank to approve (a promo code took the whole price, or the package is bought
           // already): the page opens again as bought.
-          if (j.done) { window.location.assign(path); return new Promise(function () {}); }
+          if (j.done) { window.location.assign(path); return stop(); }
+          if (!current()) return stop();
           setup = j;
-          return loadForm();
+          return hicoachAirwallex();
         })
         .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
         .then(function () {
+          if (!current()) return stop();
           // autoCapture false: the price is held, and HiCoach takes it once it has checked the card.
           return window.AirwallexComponentsSDK.createElement("dropIn", {
             intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
@@ -110,14 +110,30 @@
           });
         })
         .then(function (form) {
+          if (!current()) return;
           // The form takes some seconds to draw: the button says it is opening until it is there.
           box.hidden = false;
           form.mount("pay-form"); // before the listeners: Airwallex's form only tells those added after it
-          form.on("ready", function () { button.hidden = true; });
+          form.on("ready", function () {
+            if (!current()) return;
+            clearTimeout(wait);
+            say("");
+            button.hidden = true;
+          });
           form.on("success", done);
-          form.on("error", function (event) { button.hidden = true; failed(event); });
+          form.on("error", function (event) {
+            if (!current()) return;
+            clearTimeout(wait);
+            button.hidden = true;
+            failed(event);
+          });
         })
-        .catch(function (e) { busy(false); say((e && e.message) || sorry); });
+        .catch(function (e) {
+          if (!current()) return;
+          clearTimeout(wait);
+          busy(false);
+          say((e && e.message) || sorry);
+        });
     });
   })();
 </script>

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -28,7 +29,10 @@ void loadAppleScript() {
     ..src = _appleUrl
     ..async = true
     ..onload = ((web.Event _) {
-      _apple = AppleScript.ready;
+      // Some ad blockers put an empty script in its place, which loads.
+      _apple = globalContext.has('AppleID')
+          ? AppleScript.ready
+          : AppleScript.blocked;
     }).toJS
     ..onerror = ((web.Event _) {
       _apple = AppleScript.blocked;

@@ -96,6 +96,17 @@ class StuckMoneyJobTest < ActiveSupport::TestCase
     quiet
   end
 
+  test "a class with a place of someone whose account is switched off waits for a person, so it isn't told of" do
+    made = GroupClass.create!(coach_profile: daniel, sport: sports(:tennis), title: "Clinic", starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"),
+                              capacity: 4, status: "open", location_name: "Kallang", rates: (1..4).to_h { [ _1.to_s, 5000 ] })
+    made.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    travel_to made.ends_at + 1.day + 1.minute
+    sarah.update_columns(switched_off_at: Time.current)
+    quiet
+    sarah.update_columns(switched_off_at: nil)
+    assert_equal [ made.id ], told.context[:classes]
+  end
+
   test "with payments off nothing is looked at" do
     lesson
     Payments.gateway = nil

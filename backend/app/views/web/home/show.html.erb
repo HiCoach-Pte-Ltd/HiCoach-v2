@@ -108,6 +108,7 @@
                 <% if renewal.post %>
                   <%= form_with url: renewal.path, method: :post do %>
                     <%= hidden_field_tag :shown_cents, renewal.now_cents, id: nil if renewal.now_cents %>
+                    <%= hidden_field_tag :shown, renewal.shown, id: nil if renewal.shown %>
                     <button type="submit" class="web-link-button" aria-describedby="renewal-<%= renewal.id %>"><%= renewal.button_line %></button>
                   <% end %>
                 <% else %>

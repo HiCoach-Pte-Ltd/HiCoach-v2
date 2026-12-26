@@ -286,6 +286,22 @@ void main() {
       expect(_count(app, 'POST', _booking), 0);
     });
 
+    _testPhone('a promo code that takes less off by now is said', (t) async {
+      final server = _Server();
+      Map<String, dynamic> off(String line) => {
+        ..._details(),
+        'promo_line': line,
+      };
+      server.answers['GET $_booking/details'] = off(r'S$40 off with SUMMER10.');
+      await details(t, server);
+      server.answers['GET $_booking/details'] = off(r'S$10 off with SUMMER10.');
+      await awayAndBack(t);
+      expect(
+        find.text('What you pay for this changed. Check it before you book.'),
+        findsOneWidget,
+      );
+    });
+
     _testPhone('a price that changed is said on the times', (t) async {
       final server = _Server();
       await times(t, server);
@@ -510,8 +526,37 @@ void main() {
         'auto_renew': false,
         'promo_code': 'SUMMER',
         'shown_cents': 99900,
+        'shown': '52+0',
+        'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });
+    });
+
+    _testPhone('a package whose credit lasts shorter by now says so, and Pay '
+        'sends the new time', (t) async {
+      final server = _Server();
+      final app = await _open(
+        t,
+        _app(server),
+        Routes.studentPackageLink(_code),
+      );
+      final buy = server.read(_package)['buy'] as Map<String, dynamic>;
+      server.answers['GET $_package'] = {
+        ...server.read(_package),
+        'buy': {...buy, 'shown': '4'},
+      };
+      await awayAndBack(t);
+      expect(
+        find.text(
+          'How long the credit lasts has changed. Check it before you pay.',
+        ),
+        findsOneWidget,
+      );
+      await _tapText(t, buy['button'] as String);
+      expect(
+        app.requestsTo('POST', '$_package/buy').single.data,
+        containsPair('shown', '4'),
+      );
     });
 
     _testPhone("a package's bank step stays open", (t) async {
@@ -538,41 +583,43 @@ void main() {
       expect(_count(app, 'GET', _package), read + 1);
     });
 
-    _testPhone('Your packages: a price that changed is said by its button', (
-      t,
-    ) async {
-      Map<String, dynamic> renewing(int cents) {
-        final page = _example('packages');
-        final coach = (page['coaches'] as List).first as Map<String, dynamic>;
-        final package =
-            (coach['packages'] as List).first as Map<String, dynamic>;
-        package.addAll({
-          'auto_renew': false,
-          'button': 'Turn on and pay S\$${cents ~/ 100}',
-          'renew_now_line': 'This buys the next package now.',
-          'shown_cents': cents,
-        });
-        return page;
-      }
+    for (final (way, now) in [('went up', 99900), ('went down', 89900)]) {
+      _testPhone('Your packages: a price that $way is said by its button', (
+        t,
+      ) async {
+        Map<String, dynamic> renewing(int cents) {
+          final page = _example('packages');
+          final coach = (page['coaches'] as List).first as Map<String, dynamic>;
+          final package =
+              (coach['packages'] as List).first as Map<String, dynamic>;
+          package.addAll({
+            'auto_renew': false,
+            'button': 'Turn on and pay S\$${cents ~/ 100}',
+            'renew_now_line': 'This buys the next package now.',
+            'shown_cents': cents,
+          });
+          return page;
+        }
 
-      final server = _Server();
-      server.answers['GET $_api/packages'] = renewing(95500);
-      final app = await _open(t, _app(server), Routes.studentPackages);
-      server.answers['GET $_api/packages'] = renewing(99900);
-      final read = _count(app, 'GET', '$_api/packages');
+        final server = _Server();
+        server.answers['GET $_api/packages'] = renewing(95500);
+        final app = await _open(t, _app(server), Routes.studentPackages);
+        server.answers['GET $_api/packages'] = renewing(now);
+        final read = _count(app, 'GET', '$_api/packages');
 
-      // Asked with the old price: the question stays until it is answered.
-      await _tapText(t, r'Turn on and pay S$955');
-      await awayAndBack(t);
-      expect(find.text('Not now'), findsOneWidget);
-      expect(_count(app, 'GET', '$_api/packages'), read);
-      await _tapText(t, 'Not now');
-      expect(find.text(r'Turn on and pay S$999'), findsOneWidget);
-      expect(
-        find.text('The price changed. Check it before you turn it on.'),
-        findsOneWidget,
-      );
-    });
+        // Asked with the old price: the question stays until it is answered.
+        await _tapText(t, r'Turn on and pay S$955');
+        await awayAndBack(t);
+        expect(find.text('Not now'), findsOneWidget);
+        expect(_count(app, 'GET', '$_api/packages'), read);
+        await _tapText(t, 'Not now');
+        expect(find.text('Turn on and pay S\$${now ~/ 100}'), findsOneWidget);
+        expect(
+          find.text('The price changed. Check it before you turn it on.'),
+          findsOneWidget,
+        );
+      });
+    }
   });
 
   group('typing', () {
@@ -610,7 +657,11 @@ void main() {
       );
       await _tapText(t, 'Accept');
       final sent = app.requestsTo('POST', '$_link/accept').single.data as Map;
-      expect(sent, {'learner_name': 'Chloe', 'shown_cents': 9000});
+      expect(sent, {
+        'learner_name': 'Chloe',
+        'shown_cents': 9000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
+      });
     });
 
     _testPhone('Your children: names being typed stay when the other parent '

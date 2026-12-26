@@ -5,8 +5,9 @@ module Student
   # change to a weekly lesson, until a date or for good, with the weeks it leaves out. Every
   # sentence is written here; the view shows it as given.
   class RequestCard
-    # One offered time: its button's words, what the form sends, and whether it can still be picked.
-    Choice = Data.define(:label, :starts_at, :free)
+    # One offered time: its button's words, what the form sends, and whether it can still be picked. shown goes with
+    # the form (Reschedules::Answer.shown).
+    Choice = Data.define(:label, :starts_at, :free, :shown)
 
     NO_LONGER_FREE = Coach::Requests::NO_LONGER_FREE
 
@@ -46,7 +47,8 @@ module Student
     def choices
       @choices ||= @request.times.map do |time|
         Choice.new(label: Copy.day_time(time.starts_at), starts_at: time.starts_at.in_time_zone.iso8601,
-                   free: Reschedules::Answer.free?(@request, time, @lesson, now: @now))
+                   free: Reschedules::Answer.free?(@request, time, @lesson, now: @now),
+                   shown: Reschedules::Answer.shown(@request, time.starts_at, @user, now: @now))
       end
     end
 
@@ -101,6 +103,10 @@ module Student
       LateNewTime.line(@lesson, @user, @request.times.map(&:starts_at), accepts: "you accept", now: @now)
     end
 
-    def week_lines = ChangeLines.weeks(@request)
+    # With the weeks taken since the coach sent it.
+    def week_lines
+      Reschedules::ApplySeriesChange.look_again(@request, now: @now) if series_change?
+      ChangeLines.weeks(@request)
+    end
   end
 end

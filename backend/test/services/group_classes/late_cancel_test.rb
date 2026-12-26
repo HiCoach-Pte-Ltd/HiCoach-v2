@@ -383,9 +383,9 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
         [ learner.note, learner.cost, page.leave_line(learner) ]
       end
 
-      assert_equal [ "Just this class is Wed 30 Dec. The entire series is every Wednesday from Wed 16 Dec.", nil,
+      assert_equal [ "Just this class is Wed 30 Dec, 8:00 am. The entire series is every Wednesday from Wed 16 Dec.", nil,
                      "You aren't charged for cancelling. Daniel is told." ], asked.(now)
-      assert_equal [ "Just this class is Wed 30 Dec. The entire series is every Wednesday from Wed 16 Dec.",
+      assert_equal [ "Just this class is Wed 30 Dec, 8:00 am. The entire series is every Wednesday from Wed 16 Dec.",
                      "Cancelling just this class is free. The entire series isn't: it's less than 24 hours before the class, " \
                      "so you pay S$60 for the place on Wed 16 Dec.", "Daniel is told." ], asked.(late)
 

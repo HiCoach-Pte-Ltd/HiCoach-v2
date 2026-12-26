@@ -93,7 +93,7 @@ module Student
 
         @page.my_learners.reject(&:monthly).map do |learner|
           { id: learner.id, name: learner.name, button: learner.button, question: learner.question, note: learner.note, cost: learner.cost,
-            choices: learner.choices.map { |scope, label| { scope: scope, label: label } }, keep: @page.keep_button(learner),
+            choices: learner.choices.map { |scope, label| { scope: scope, label: label, shown_cost: learner.shown_cost[scope] } }, keep: @page.keep_button(learner),
             line: @page.leave_line(learner) }
         end
       end
@@ -120,17 +120,17 @@ module Student
       end
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
-      # learners the lines say this week only for, and one_week_class that week's class: the app sends both back.
+      # learners the lines say this week only for, and one_week_class that week's class: the app sends both back, and shown and shown_card.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, shown: @page.shown_to_join, shown_card: @page.shown_card, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
           blocked: blocked(@page.card_button) }
       end
 
-      # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way).
+      # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way, with shown).
       def wait_row(row)
         { learner_id: row.learner_id, line: row.line, button: row.button,
-          other_way: { way: row.other_way, button: row.other_button, api_path: "#{api_path}/wait_way" } }
+          other_way: { way: row.other_way, button: row.other_button, api_path: "#{api_path}/wait_way", shown: @page.shown } }
       end
 
       # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
@@ -138,7 +138,8 @@ module Student
         { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: [ *@page.wait_lines, *paying_with ],
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
-          one_week: [], one_week_class: nil, # only joining the class has these, but the app reads both steps alike
+          one_week: [], one_week_class: @class.id, # the app reads both steps alike; only joining has the first
+          shown: @page.shown, shown_card: @page.shown_card,
           button: GroupClasses::Page::WAIT_BUTTON, blocked: (blocked(nil) if @page.owes?) }
       end
 

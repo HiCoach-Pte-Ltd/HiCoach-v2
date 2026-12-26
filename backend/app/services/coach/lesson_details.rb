@@ -97,14 +97,14 @@ module Coach
         earlier = Payments::TakenEarly.earlier_credit(@lesson)
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
-          line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
+          line: (Copy.old_app_paid(@lesson) || (Copy::OLD_APP_HANDLED if @lesson.money_unclear_in_old_app?) if @payment.credit_minutes.zero?) ||
                 (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes, bank_minutes: bank_minutes,
                                                     given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: left_then,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
                                  (LessonDetailLines.payment_note(:taken_over, payer: @payment.payer_first_name, cents: money.over_cents) if money&.over_cents),
-                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note, paid_there_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
     end
@@ -125,6 +125,11 @@ module Coach
       return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
 
       Wallet::MOVED_CREDIT
+    end
+
+    # The same for one paid for there on a card. Credit has its own words.
+    def paid_there_note
+      Wallet::PAID_THERE if @payment.credit_minutes.zero? && Lesson.paid_there_taught_here.exists?(@lesson.id)
     end
 
     def left_said?(state) = left_then && !%i[waiting open to_pay held taken taken_waiting].include?(state) && back_minutes != 0
@@ -201,7 +206,8 @@ module Coach
               lesson = lessons[occurrence.usual_starts_at]
               day = (lesson || occurrence).starts_at
               { date: date.iso8601, label: Copy.day(day),
-                penalty_line: (SeriesWeekSkipLines.penalty(day) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)) }
+                penalty_line: (SeriesWeekSkipLines.penalty(day) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)),
+                shown: SeriesWeekSkip.shown(day, lesson, @now) }
             end
     end
 
@@ -404,10 +410,10 @@ module Coach
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
     # lesson. Nothing is charged.", never whose account.
-    # When the money had been taken already and came back as credit, "isn't charged" and "Nothing is charged" are left out.
+    # When the money had been taken already and came back as credit, or HiCoach is still checking the payment, "isn't charged" and "Nothing is charged" are left out.
     def reason_line(cancellation)
       payer = @payment.payer_first_name
-      return (came_back? ? SwitchedOff::CANCELLED : SwitchedOff::LINE) if cancellation.reason == SwitchedOff::REASON
+      return (came_back? || unsure? ? SwitchedOff::CANCELLED : SwitchedOff::LINE) if cancellation.reason == SwitchedOff::REASON
 
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       by = cancelled_by(cancellation)
@@ -453,13 +459,16 @@ module Coach
       return "Counts as #{payer}'s late cancellation." if cancellation.charged?
       return Copy.old_app_money_back_to(payer) if @lesson.old_app_money_back?
 
-      "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
+      "#{payer} isn't charged." unless came_back? || unsure? || cancellation.in_old_app?
     end
 
     # Cancelled in the old app, with no credit to say anything of.
     def money_in_old_app? = @cancellation&.in_old_app? && @payment.credit_minutes.zero?
 
     def came_back? = Payments::TakenEarly.came_back?(@lesson)
+
+    # The payment's own line says that HiCoach is still checking it.
+    def unsure? = Payments::TakenEarly.unsure?(@lesson)
 
     # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)

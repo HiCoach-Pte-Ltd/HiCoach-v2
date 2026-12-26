@@ -54,6 +54,7 @@ class PackageEntry {
       shownCents = j.containsKey('shown_cents')
           ? jsonOptInt(j, 'shown_cents')
           : null,
+      shown = j['shown'] as String?,
       apiPath = jsonOptString(j, 'api_path'),
       webUrl = jsonOptString(j, 'web_url');
 
@@ -74,6 +75,9 @@ class PackageEntry {
   /// The price [renewNowLine] and [button] name, sent back with the tap: the
   /// API buys nothing once it isn't the price.
   final int? shownCents;
+
+  /// What the packages bought right after that one take, sent back as it came.
+  final String? shown;
 
   /// Posted to switch it; null while a card is needed first.
   final String? apiPath;
@@ -263,6 +267,8 @@ class PackageBuy {
       shownCents = j.containsKey('shown_cents')
           ? jsonInt(j, 'shown_cents')
           : null,
+      shown = j['shown'] as String?,
+      shownCard = j['shown_card'] as String?,
       had = (minutes: null, latest: jsonOptString(j, 'latest_purchase')),
       button = jsonString(j, 'button');
 
@@ -274,6 +280,12 @@ class PackageBuy {
   /// came, and the API refuses a press whose price has changed since. Null
   /// from a server from before it was sent, which compares nothing.
   final int? shownCents;
+
+  /// The same for how long the credit lasts, as "Use it by" says it.
+  final String? shown;
+
+  /// The same for the card [payingWith] names.
+  final String? shownCard;
   final PackageHad had;
 
   /// "Add a card before you buy." with "Add a card to buy" and hicoach.app's
@@ -305,6 +317,10 @@ class PackageBuy {
   /// "Pay S$955", or "Get this package" when nothing is taken.
   final String button;
 }
+
+/// What the page said when Pay was pressed, sent back with it:
+/// [PackageBuy.shownCents], [PackageBuy.shown] and [PackageBuy.shownCard].
+typedef PackageShown = ({int? cents, String? credit, String? card});
 
 /// Sent back with Pay as the API gave it, and never shown: [minutes] with a
 /// yes to [PackageAnother], and which purchase of the package was their

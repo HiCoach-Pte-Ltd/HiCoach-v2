@@ -959,6 +959,9 @@ module Acts
 
   # --- the other side answers ------------------------------------------------------------------------------
 
+  # Whether somebody has it open and answers it later (old_screens.rb).
+  def on_a_screen?(_id) = false
+
   def answer_what_waits(share)
     p = [ share * 5, 0.6 ].min
     lessons.where(status: "waiting_for_coach", recurring_series_id: nil).to_a.each do |l|
@@ -973,6 +976,7 @@ module Acts
       drain
     end
     RescheduleRequest.where(status: "waiting").order(:created_at, :id).to_a.each do |q|
+      next if on_a_screen?(q.lesson_id)
       next unless chance(p)
       l = q.lesson
       yes = chance(0.8) ? "accept" : "decline"
@@ -1000,6 +1004,7 @@ module Acts
       drain
     end
     GroupClassPlace.where(still_counts: nil).where.not(late_charge_cents: nil).to_a.each do |pl|
+      next if on_a_screen?(pl.group_class_id)
       next unless chance(0.2)
       call(:post, coach_user(coach_of(pl.group_class)), "coach/group_classes/#{pl.group_class_id}/late_cancels/#{pl.id}", { counts: chance(0.7) })
     end

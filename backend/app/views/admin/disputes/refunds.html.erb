@@ -29,5 +29,9 @@
     <p class="admin-hint"><%= Copy.money(refund.amount_cents) %> of HiCoach's own was settled by hand: "<%= refund.settled_note %>" It is off the wallet
       already. Don't tick the refund that settled it, if it is here.</p>
   <% end %>
+  <% if (left = @dispute.card_payment.left_over_payment)&.given_by_hand? %>
+    <p class="admin-hint"><%= Copy.money(left.settled? ? left.amount_cents : left.by_hand_cents) %> of this payment paid for nothing and was settled by hand.
+      It was never on the wallet. Don't tick the refund that settled it, if it is here.</p>
+  <% end %>
   <button type="submit" class="admin-button">Record the refund</button>
 <% end %>

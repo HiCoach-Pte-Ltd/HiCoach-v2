@@ -208,6 +208,9 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     kim.update!(name: "Kim Lee", name_needed: false)
     assert_includes page.call, "No WhatsApp number yet"
     assert_not_includes page.call, "No name typed yet"
+    kim.update_columns(switched_off_at: Time.current)
+    assert_not_includes page.call, "HiCoach asks for it", "nobody signs in to it now"
+    kim.update_columns(switched_off_at: nil)
     kim.update!(whatsapp_number: "+6591230077")
     assert_not_includes page.call, "HiCoach asks for it"
   end

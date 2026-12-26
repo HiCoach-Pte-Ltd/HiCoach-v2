@@ -8,7 +8,7 @@ module Requests
   # A booking is cancelled with the reason request_withdrawn; a weekly request is cancelled whole,
   # with any lesson waiting as part of it.
   # A second call by the same person (a double tap, or an answer lost) answers as the first and changes nothing.
-  # Refused: not_waiting (answered, lapsed, or taken back already by someone else).
+  # Refused: not_waiting (answered, lapsed, or taken back already by someone else), shown_changed.
   class TakeBack
     KIND = "request_withdrawn".freeze
 
@@ -18,8 +18,14 @@ module Requests
       Family.member?(user, lesson) && lesson.status == "waiting_for_coach"
     end
 
-    # record: the Lesson (a booking) or the RecurringSeries (a weekly request).
-    def initialize(user, record, now:)
+    # What becomes of the money, as the booking's page says it, to compare and never to show: the cents taken early, which
+    # come back as credit.
+    def self.shown(lesson) = Payments::TakenEarly.payment(lesson)&.charged_cents.to_i.to_s
+
+    # record: the Lesson (a booking) or the RecurringSeries (a weekly request). shown: the booking's own, sent back; nil
+    # from an older app, and for a weekly request, which nothing is taken for.
+    def initialize(user, record, now:, shown: nil)
+      @shown = shown
       @user = user
       @record = record
       @now = now
@@ -64,6 +70,7 @@ module Requests
     def take_back_booking
       refuse unless Coach::Requests.waiting_bookings(@coach).exists?(id: @record.id)
 
+      Shown.check!(@shown, self.class.shown(@record), Copy.refusal("take_back_money_changed"))
       cancel(@record)
     end
 

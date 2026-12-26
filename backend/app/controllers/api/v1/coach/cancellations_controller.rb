@@ -20,7 +20,9 @@ module Api
         def create
           now = Time.current
           asked = { reason: text_param(:reason), scope: scope_param, note: text_param(:note), detail: text_param(:detail) }
-          once(done: -> { sent_again.cancellation?(@lesson, **asked) }) { ::Lessons::CancelByCoach.new(coach_profile, @lesson, **asked, now: now).call }
+          once(done: -> { sent_again.cancellation?(@lesson, **asked) }) do
+            ::Lessons::CancelByCoach.new(coach_profile, @lesson, **asked, shown: text_param(:shown), now: now).call
+          end
           render json: ::Coach::LessonDetails.new(coach_profile, @lesson.reload, now: now).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

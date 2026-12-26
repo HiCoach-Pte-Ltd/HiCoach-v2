@@ -82,9 +82,7 @@ module Student
     # else the Home tab, where the coach's card has "Book".
     def back_path = @find_path || "/home"
     def back_label = @find_path ? "Find a coach" : "Home"
-    # Under the coach for someone signed out: anyone sees the times; asking needs a sign-in, which
-    # comes back to this page.
-    def welcome_line = "Anyone can see #{coach_first_name}'s free times. Sign in to ask for one, and you come back to this page."
+    # For someone signed out: asking needs a sign-in, which comes back to this page.
     def sign_in_label = "Sign in to book"
 
     # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out

@@ -48,7 +48,7 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 
 1. **Chats, Coaches and Reviews**, when they have a number: somebody reported something. If a child is involved or
    somebody may be in danger, everything else waits ([section 8](#8-someone-reports-a-chat-a-profile-or-a-review)).
-2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
+2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day that isn't over is on top
    ([section 7](#7-the-bank-took-a-payment-back)).
 3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
    you" have none. The number is what is to be sent now, with what somebody held back, and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
@@ -131,7 +131,7 @@ you press a button twice. A page doesn't refresh by itself, so open it again bef
 Many buttons do nothing when something changed after you opened the page. The page then says what: read it, and press again only if it is still right.
 
 **The word "final".** A button that sends money, or can't be undone, asks first. Read the amount and the name in
-that question before you press OK.
+that question before you press its button; Cancel does nothing.
 
 ## 1. A coach says they weren't paid
 
@@ -184,7 +184,7 @@ isn't paid for yet, and again when they are paid for it.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
    Joshua, who adds money to Airwallex. If the page says that paying the list leaves less than the S$500 kept for refunds, it
    can be sent, but tell Joshua that day too.
-4. Press "Approve and send S$… in … payouts", read the question and press OK.
+4. Press "Approve and send S$… in … payouts", read the question and press the same words in it.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
 6. If a row says "Waiting too long", 30 minutes have passed without a word from Airwallex. The money may have gone:
@@ -347,7 +347,7 @@ they say the bank won't take the money, an approver opens **Disputes**, "End thi
 and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
 paid out. **If the bank takes the money after all, HiCoach can lose it.**
 
-**If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
+**If it says "Don't pay Sarah another way before 9:50 am" or "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
 left to do.
 
@@ -438,7 +438,7 @@ taken the money yet. It has a last day too, and you answer it with the same step
 **A payment from the old app isn't on this page.** Its dispute is in Stripe, and that has a last day too. Does somebody write that they asked their bank for
 money from before the move? Tell Joshua the same day.
 
-**It says "Too late"?** The time to answer is over and the bank decides without HiCoach. Tell Joshua the same day. There is nothing to press.
+**It says "Too late", and "HiCoach didn't answer in time"?** The time to answer is over and the bank decides without HiCoach. Tell Joshua the same day. There is nothing to press.
 The line stays in the number until Airwallex says how it ended.
 
 **What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. The
@@ -451,7 +451,8 @@ follows Airwallex by itself.
 yet: the page says soon whether that money left.
 
 **You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
-refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
+refund the student. **Wait 10 minutes, then look at the payment's refunds there. Only if there is none, make one there.** In doubt? Don't make
+one, and ask Joshua: a second refund sends the student the money twice. Once Airwallex shows the refund as accepted, an
 approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
 those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. If HiCoach still holds
 some of the payment, that pays first: the page says how much, and don't give that part to the student again. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
@@ -529,6 +530,9 @@ while ill are another matter: ask Joshua (Q77).
 | "HiCoach is closed for a short while. You can sign in again once it is open." | Staff closed HiCoach: see **Close HiCoach** in [section 18](#18-the-other-pages). They try again once it is open. |
 | "This becomes a parent's account" | The old app says that they are under 18, so a parent takes the account over at the first sign-in: with the parent's own email, the code sent to it, their name and a new password. The parent signs in with that from then on, and nothing of the child's opens the account any more. An email that already has a HiCoach account is refused: the parent uses another one. Is the birth date in the old app wrong, and are they 18 or over? Press "They are 18 or over" on their page. The Staff page keeps who pressed it. |
 | It worked before, and now neither their password nor Google or Apple does | "A parent took the account over" under **Sign-ins** says why, and the page then has the parent's name and email. The parent signs in. |
+| On hicoach.app: "This page is open inside another app" | They opened a link in Instagram, Facebook, TikTok or another app. Tap "Copy link", open Safari or Chrome, and paste it there. |
+| On hicoach.app: "Your browser blocks cookies, so you can't sign in." | Allow cookies for hicoach.app in the browser's settings, or use another browser. |
+| On hicoach.app: "Signing in with Google or Apple didn't load", or it "is still loading" | An ad blocker or a weak signal. Turn the ad blocker off for this page, or use another browser. It is the same when "The payment form didn't load." |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.
@@ -601,7 +605,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
 
 1. Open the person's page. **Read how many lessons will be cancelled.**
 2. Type why. Only staff read it.
-3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back", or only
+3. Press the button and read the question. "Stop booking" asks nothing: it works at once. For "Remove this coach" it says "Remove coach and pay students back", or only
    "Remove coach" when no money goes back. If more was booked since you opened the page, nothing is done and the page
    says how much is booked now. Afterwards it says how much was cancelled.
 
@@ -645,7 +649,7 @@ the code and its limit with Joshua first.
 1. Open **Promo codes** and fill in the word, the discount and which lessons it works on.
 2. Always fill in "Most uses in total" and "Last day it can be typed". HiCoach pays at most S$80 for each lesson, but without
    them there is no limit to how many lessons.
-3. Save it. Read the question first: the code works at once, and "no limit" or "no last day" means a box is still empty.
+3. Press "Save code". Read the question first: the code works at once, and "no limit" or "no last day" means a box is still empty.
    Then try it on a coach's page before you share it.
 
 It works on lessons booked from a coach's page, once for each login. It counts as used also when the lesson was cancelled and its money came back as credit. It doesn't work on packages, lesson links or
@@ -714,7 +718,7 @@ The privacy policy sends such questions to hello@hicoach.app. **Who may make the
 The Staff page keeps who made a copy, of whose data, and when. The person isn't told by HiCoach.
 
 **What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
-Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
+Settings for a coach. A WhatsApp number only they can change: [what to write](staff-day.md#my-number-is-wrong). If they can't change their name, correct it yourself: open their page, "Name", type why, "Save the name". The Account card
 keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** by when a copy must be sent.
@@ -729,7 +733,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
-| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. The form has two boxes. "Nobody can sign in either" is for the night of the move. "Hold and charge no card for what is booked" is only for when the amounts themselves are wrong. Leave both empty unless Joshua names one. While HiCoach is closed, a line on every page says so, with "Open it again". A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
+| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages and new accounts. A card can be saved only for something booked that still needs one. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. The form has two boxes. "Nobody can sign in either" is for the night of the move. "Hold and charge no card for what is booked" is only for when the amounts themselves are wrong. Leave both empty unless Joshua names one. While HiCoach is closed, a line on every page says so, with "Open it again": that opens this page, where you press "Open HiCoach". A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
 | **Renewals** | Whether a package renews by itself once its last hour is booked. It starts off. While it is off, nobody is offered it and nothing renews: with an hour of credit left a student gets a notice in the app that says so, and where to buy the package again. For a package that was to renew, Home on hicoach.app and "Your packages" in the app say it too. No email goes out. "Turn it on" asks what Airwallex agreed to, and when. | Airwallex's written agreement is needed first, and turn it on only when Joshua asks for it: students' cards are charged from then on. People who approve payouts can press it. The page says how many packages would renew. Packages bought or used up while it was off don't. |
 | **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |

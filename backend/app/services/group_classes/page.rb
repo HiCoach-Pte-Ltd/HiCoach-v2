@@ -38,6 +38,24 @@ module GroupClasses
     # The page of one week of a weekly class.
     def self.week_path(group_class) = "/g/#{group_class.shared_code}?week=#{group_class.starts_at.in_time_zone.to_date.iso8601}"
 
+    # What joining the class, or its waiting list, agrees to, to compare and never to show (Shown): when it is, the price
+    # at each class size, the place, and what its other weeks cost and where they are when that differs. The court isn't in
+    # it: only those with a place read it, and they are told of another one.
+    # shortcut: the other weeks are compared by their sentence, so new words for it ask everyone with an open page to
+    # press once more; compare the facts if that ever matters.
+    def self.shown(group_class, now)
+      others = group_class.group_class_series&.then { group_class.change_line(_1.coming_weeks(now), court: false) }
+      Digest::SHA256.hexdigest([ group_class.starts_at.to_i, group_class.ends_at.to_i, Price.rows(group_class).map { _1.values_at(:students, :price_cents) },
+                                 group_class.location_name, group_class.place_id, others ].to_json)
+    end
+
+    # The same for joining now: for a weekly class also whether its next class is late to cancel by now
+    # (late_week_line), which the waiting list doesn't say. A one-off class's page names that time itself.
+    def self.shown_to_join(group_class, now)
+      late = group_class.group_class_series && now > group_class.cancellation_window_closes_at
+      [ shown(group_class, now), ("late" if late) ].compact.join("-")
+    end
+
     # one_week: the page shows a week of theirs other than the next class, so nobody joins from it.
     # reads: what it reads of the people in it, for a page in a list of them (Listed.items).
     def initialize(group_class, user, now:, one_week: false, reads: PageReads.new([ group_class ], user))
@@ -54,6 +72,9 @@ module GroupClasses
     def state
       @state ||= find_state
     end
+
+    def shown = @shown ||= self.class.shown(@group_class, @now)
+    def shown_to_join = self.class.shown_to_join(@group_class, @now)
 
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
@@ -153,8 +174,9 @@ module GroupClasses
     #   choices   [[scope, button]]: this_class and, for a weekly class, every_week
     #   monthly   a month they paid covers it, so cancelling says nothing about being charged
     #   starter   they started the class, so cancelling it cancels it for everyone
-    MyLearner = Data.define(:id, :name, :button, :question, :note, :cost, :choices, :monthly, :starter) do
-      def initialize(starter: false, **) = super
+    #   shown_cost  {scope => what it costs now}, sent back with the scope (Leave)
+    MyLearner = Data.define(:id, :name, :button, :question, :note, :cost, :choices, :monthly, :starter, :shown_cost) do
+      def initialize(starter: false, shown_cost: {}, **) = super
     end
 
     # The learners this account can cancel a place for, its own first: empty once the class has
@@ -163,7 +185,11 @@ module GroupClasses
       return [] unless self.class.open?(@group_class, @now)
 
       learners = (my_places.map(&:learner) + my_members.map(&:learner)).uniq
-      learners.filter_map { |learner| my_learner(learner, my_places.find { _1.learner_id == learner.id }) }
+      learners.filter_map do |learner|
+        place = my_places.find { _1.learner_id == learner.id }
+        my_learner(learner, place)&.with(shown_cost: { "this_class" => [ *place ], "every_week" => [ *earlier_places(learner), *place ] }
+                                                       .transform_values { LateCancel.shown_cost(_1, now: @now) })
+      end
     end
 
     # The pop-up's way out, which closes it.
@@ -584,7 +610,9 @@ module GroupClasses
     # Joining needs a saved card while payments are on, as confirming a lesson link does.
     def card = @user&.usable_card(@now.in_time_zone.to_date)
     # Which card pays: beside the card page's "Change" on hicoach.app, a line of its own in the app.
-    def paying_with = ("Paying with #{card.label}" if Payments.on? && card)
+    def paying_with = shown_card&.then { "Paying with #{_1}" }
+    # Sent back with the press, so that no other card pays (Shown.check_card!).
+    def shown_card = (card&.label if Payments.on?)
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 
@@ -740,7 +768,7 @@ module GroupClasses
     # 2026). The friend opens the class's own link, so whatever the page says to anyone applies.
     #   line     "2 places are left. Send your friends the link and they can join the class themselves."
     #   message  "I've booked a place in Daniel's tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis
-    #            Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
+    #            Centre. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     #            (with a title: "...in Daniel's group class, Beginners' clinic: ..."; weekly: "...in
     #            Daniel's weekly tennis group class: every Wednesday, 8:00 am at ...")
     INVITE_TITLE = "Bring a friend".freeze
@@ -755,7 +783,7 @@ module GroupClasses
       # The page's "2 of 4 taken" is this week's: a friend joins for every week, which can have fewer places.
       left += " every week" if spaces_for_new < spaces_here
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
-                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
+                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
                  heading: "#{@group_class.every_week_title} with #{coach_name}",
                  summary: "#{Share.time_of(@group_class).upcase_first} · #{@group_class.location_name}",
@@ -965,18 +993,18 @@ module GroupClasses
       own = learner.user_id == @user.id
       name = Family.first_name(learner.name, @user)
       whose = own ? "your" : "#{name}'s"
-      day = Copy.day(@group_class.starts_at)
+      day, day_time = Copy.day(@group_class.starts_at), Copy.day_time(@group_class.starts_at)
       question, note, choices =
         if @series && my_members.none? { _1.learner_id == learner.id }
           # One week's place, from the waiting list.
-          [ "Cancel #{whose} place on #{day}?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
+          [ "Cancel #{whose} place on #{day_time}?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif @series.nil?
           [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place && last_class? && earlier_places(learner).empty?
-          [ "Cancel #{whose} place on #{day}?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ]
+          [ "Cancel #{whose} place on #{day_time}?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
           [ "Do you want to cancel just this class#{" for #{name}" if !own && two_of_theirs?}, or the entire series?",
-            "Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
+            "Just this class is #{day_time}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
           [ "Cancel the entire series?", "#{own ? 'You have' : "#{name} has"} already cancelled #{day}.#{" The entire series starts on #{series_from(learner)}." if earlier_places(learner).any?}",
@@ -991,13 +1019,13 @@ module GroupClasses
 
     # The same for the one who started the class: what they cancel is cancelled for everyone.
     def my_started_learner(learner, place)
-      day = Copy.day(@group_class.starts_at)
+      day, day_time = Copy.day(@group_class.starts_at), Copy.day_time(@group_class.starts_at)
       question, note, choices =
         if @series.nil?
           [ "Cancel this class?", "You started it, so it's cancelled for everyone.", [ [ "this_class", "Yes, cancel the class" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
-            "You started it, so it's cancelled for everyone. Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
+            "You started it, so it's cancelled for everyone. Just this class is #{day_time}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
           [ "Cancel the entire series?", "You started it, so it's cancelled for everyone.", [ [ "every_week", "Yes, cancel the entire series" ] ] ]
@@ -1015,13 +1043,13 @@ module GroupClasses
       own = own?(member)
       name = Family.first_name(member.learner.name, @user)
       whose = own ? "your" : "#{name}'s"
-      day = Copy.day(@group_class.starts_at)
+      day, day_time = Copy.day(@group_class.starts_at), Copy.day_time(@group_class.starts_at)
       question, note, choices =
         if member.leaves_on
-          [ "Cancel #{whose} place on #{day}?", "It isn't refunded.", [ [ "this_class", "Yes, cancel the place" ] ] ]
+          [ "Cancel #{whose} place on #{day_time}?", "It isn't refunded.", [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
-            "Just this class is #{day}. It isn't refunded. #{stop_line(member, whose)}",
+            "Just this class is #{day_time}. It isn't refunded. #{stop_line(member, whose)}",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
           [ "Cancel the entire series?", "#{own ? 'You have' : "#{name} has"} already cancelled #{day}. #{stop_line(member, whose)}",
@@ -1103,10 +1131,10 @@ module GroupClasses
       lines.join(" ")
     end
 
-    # The learners whose last place in this class went because the card couldn't be held for it.
+    # The learners whose last place in this class went because the card couldn't be held for it, whatever stopped it.
     def lost_to_card
       places = GroupClassPlace.where(group_class: @group_class, id: Family.places(@user).select(:id)).where.not(cancelled_at: nil)
-      places.group_by(&:learner_id).select { |_, mine| mine.max_by(&:cancelled_at).cancelled_reason == "card" }.keys
+      places.group_by(&:learner_id).select { |_, mine| GroupClassPlace::LOST.include?(mine.max_by(&:cancelled_at).cancelled_reason) }.keys
     end
 
     # "Chloe", alone, takes "is", "has" and "keeps"; "You" and several people don't.

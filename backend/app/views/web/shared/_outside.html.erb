@@ -1,0 +1,23 @@
+<%# What doesn't work inside another app (web/shared/_inside_app_script), and the way to the phone's own browser. Hidden
+    everywhere else. The link is shown only when it couldn't be copied, to press and hold. Locals: line. %>
+<% browser = request.user_agent.to_s.include?("Android") ? "Chrome" : "Safari" %>
+<div class="web-outside">
+  <p><%= line %></p>
+  <p>Open the menu at the top, often three dots, and choose to open this page in <%= browser %>. Or copy the link and paste it there.</p>
+  <button type="button" class="web-button web-button-secondary" id="outside-copy">Copy link</button>
+  <p class="web-hint" id="outside-status" role="status"></p>
+  <p class="web-invite-link" id="outside-link" hidden><a></a></p>
+</div>
+<script>
+  document.getElementById("outside-copy").addEventListener("click", function () {
+    var status = document.getElementById("outside-status"), shown = document.getElementById("outside-link");
+    var link = shown.firstElementChild, address = location.href.split("#")[0];
+    function byHand() {
+      link.href = link.textContent = address;
+      shown.hidden = false;
+      status.textContent = "The link couldn't be copied. Press and hold it below to copy it.";
+    }
+    if (!navigator.clipboard) return byHand();
+    navigator.clipboard.writeText(address).then(function () { status.textContent = "Link copied. Paste it in <%= browser %>."; }, byHand);
+  });
+</script>

@@ -23,6 +23,8 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/waiting.dart';
+import '../rain/rain.dart';
 import 'student_card.dart';
 import 'student_page_controller.dart';
 import 'student_page_models.dart';
@@ -37,7 +39,6 @@ class StudentScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final provider = studentPageProvider(learnerId);
     final state = ref.watch(provider);
     final page = state.value;
@@ -61,7 +62,7 @@ class StudentScreen extends ConsumerWidget {
                 wayOn: Routes.students,
               ),
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       children: [
         if (page != null)
           ..._page(context, ref, page, ref.watch(clockProvider)()),
@@ -127,6 +128,8 @@ class StudentScreen extends ConsumerWidget {
           child: card,
         ),
       ],
+      if (page.comingUp.any((lesson) => lesson.rain != null))
+        const RainCredit(),
       const SizedBox(height: HiCoachShape.space12),
       const HcSectionLabel('History'),
       const SizedBox(height: HiCoachShape.space8),

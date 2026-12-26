@@ -69,7 +69,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     mail = email_for("lesson_unpaid", amount_cents: 8000)
     assert_equal "Your lesson on Sat 12 Dec isn't paid for yet", mail.subject
     text = words(mail)
-    assert_includes text, "S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am isn't paid for yet."
+    assert_includes text, "S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am isn't paid yet."
     assert_includes text, "You can't book another lesson until it's paid."
     assert_includes text, "Pay now: https://hicoach.app/account/card"
   end
@@ -159,14 +159,14 @@ class ReminderMailerTest < ActionMailer::TestCase
     job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
     assert_enqueued_with(job: SendEmailJob) { job.perform_now }
 
-    # Down for hours: tried again for about 11 hours, at least every hour, whatever way it can't be reached, and then it is an error.
+    # Down for hours: tried again for a day and an hour at least, about every hour, whatever way it can't be reached, and then it is an error.
     [ Errno::ECONNREFUSED, SocketError, EOFError ].each do |down|
       clear_enqueued_jobs
       job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
       job.define_singleton_method(:perform) { |*, **| raise down }
-      17.times { job.perform_now }
+      31.times { job.perform_now }
       waits = enqueued_jobs.map { Time.zone.parse(_1["scheduled_at"]) - Time.current }
-      assert_in_delta 11.5.hours, waits.sum, 1.5.hours
+      assert_includes 25.hours..30.hours, waits.sum
       assert_operator waits.max, :<, 70.minutes
       assert_raises(down) { job.perform_now }
     end
@@ -237,7 +237,7 @@ class ReminderMailerTest < ActionMailer::TestCase
 
     GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_unpaid", amount_cents: 5000)
-    assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid for yet."
+    assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid yet."
   end
 
   test "a month of a weekly class that isn't paid, and the place that went with it, to the payer only" do

@@ -192,6 +192,8 @@ void main() {
       find.textContaining('Free to cancel until Tue 15 Dec, 8:00 am.'),
       findsOneWidget,
     );
+    // The heading says when, so the rows under it don't.
+    expect(find.text('When'), findsNothing);
     // Nothing of paying monthly, which the API leaves out.
     expect(find.textContaining('monthly'), findsNothing);
     expect(t.takeException(), isNull);
@@ -269,11 +271,61 @@ void main() {
     gate.complete();
     await t.pumpAndSettle();
 
-    expect(_sent(app, 'leave'), {'learner_id': _chloe, 'scope': 'this_class'});
+    expect(_sent(app, 'leave'), {
+      'learner_id': _chloe,
+      'scope': 'this_class',
+      'shown_cost': '0',
+    });
     expect(find.text(_cancelled), findsOneWidget);
     expect(_at(app), Routes.studentHome);
     // Home is read again.
     expect(app.requestsTo('GET', _homePath), hasLength(2));
+  });
+
+  testPhone('a double tap on the yes cancels once', (t) async {
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/leave'
+            ? jsonReply(200, {'notice': _cancelled, 'group_class': null})
+            : null,
+      ),
+    );
+    await _askToCancel(t);
+    await t.tap(_yes);
+    await t.tap(_yes);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/leave'), hasLength(1));
+  });
+
+  testPhone('a weekly class cancelled late says the charge before the choice', (
+    t,
+  ) async {
+    const cost =
+        "It's less than 24 hours before the class, so you pay S\$60 for the "
+        'place.';
+    await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'GET' && o.path == _path
+            ? jsonReply(
+                200,
+                _class({
+                  'weekly': true,
+                  'learners': [
+                    _learner({
+                      'note': 'The entire series is every Wednesday.',
+                      'cost': cost,
+                    }),
+                  ],
+                }),
+              )
+            : null,
+      ),
+    );
+    await _askToCancel(t);
+    expect(find.text('The entire series is every Wednesday.'), findsOneWidget);
+    expect(find.text(cost), findsOneWidget);
   });
 
   testPhone('a place cancelled late stays, with what it costs', (t) async {
@@ -383,11 +435,15 @@ void main() {
                       'Do you want to cancel just this class, or the entire '
                       'series?',
                   'note':
-                      'Just this class is Wed 16 Dec. The entire series is '
-                      'every Wednesday from then on.',
+                      'Just this class is Wed 16 Dec, 8:00 am. The entire '
+                      'series is every Wednesday from then on.',
                   'choices': [
                     {'scope': 'this_class', 'label': 'Just this class'},
-                    {'scope': 'every_week', 'label': 'The entire series'},
+                    {
+                      'scope': 'every_week',
+                      'label': 'The entire series',
+                      'shown_cost': '6000',
+                    },
                   ],
                 }),
               ],
@@ -407,16 +463,20 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text(
-        'Just this class is Wed 16 Dec. The entire series is every Wednesday '
-        'from then on.',
+      find.words(
+        'Just this class is Wed 16 Dec, 8:00 am. The entire series is every '
+        'Wednesday from then on.',
       ),
       findsOneWidget,
     );
     expect(find.text('Just this class'), findsOneWidget);
     await t.tap(find.text('The entire series'));
     await t.pumpAndSettle();
-    expect(_sent(app, 'leave'), {'learner_id': _chloe, 'scope': 'every_week'});
+    expect(_sent(app, 'leave'), {
+      'learner_id': _chloe,
+      'scope': 'every_week',
+      'shown_cost': '6000',
+    });
     expect(
       find.text('The entire series is cancelled. Daniel has been told.'),
       findsOneWidget,
@@ -479,7 +539,11 @@ void main() {
     await t.tap(find.text(button), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/wait_way'), hasLength(1));
-    expect(_sent(app, 'wait_way'), {'learner_id': _ethan, 'way': 'tell'});
+    expect(_sent(app, 'wait_way'), {
+      'learner_id': _ethan,
+      'way': 'tell',
+      'shown': '5f0c',
+    });
     expect(find.text(told), findsOneWidget);
     expect(
       find.text("We'll tell you when there's a place for Ethan."),
@@ -695,6 +759,10 @@ void main() {
     await _tap(t, find.text('Take Ethan off the waiting list'));
     expect(find.text('test message for class_not_in_line'), findsOneWidget);
     expect(app.requestsTo('GET', _path), hasLength(2));
+    // Home is as old: read again on the way back.
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _homePath), hasLength(2));
   });
 
   group('Joining', () {
@@ -885,6 +953,8 @@ void main() {
         'myself': false,
         'child_names': ['Chloe', 'Ethan'],
         'child_birth_years': [null, 2025],
+        'one_week_class': _id,
+        'shown': '5f0c',
       });
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.words(joined), findsOneWidget);
@@ -946,6 +1016,8 @@ void main() {
         'myself': false,
         'child_names': ['Ethan'],
         'child_birth_years': [null],
+        'one_week_class': _id,
+        'shown': '5f0c',
       });
       semantics.dispose();
     });
@@ -982,6 +1054,7 @@ void main() {
         'child_birth_years': [null],
         'one_week': ['chloe-id'],
         'one_week_class': 'class-16-dec',
+        'shown': '5f0c',
       });
     });
 
@@ -1075,6 +1148,103 @@ void main() {
       expect(inSheet(find.text("That child's birth year")), findsOneWidget);
     });
 
+    group('the coach changed the class while the page was open', () {
+      const changed =
+          'Something about this class has changed, so no place is booked yet. '
+          'Check it and press again.';
+      Map<String, dynamic> dearer(Map<String, dynamic>? join) => _class({
+        'rows': [
+          {'label': 'Place', 'value': 'Bishan Sports Hall', 'maps_url': null},
+        ],
+        'notes': [
+          {
+            'label': 'What each student pays',
+            'lines': ['2 students: S\$90 each'],
+          },
+        ],
+        'join': join,
+      });
+
+      /// The first press is refused; the class then reads as [now].
+      Future<TestApp> press(WidgetTester t, Map<String, dynamic> now) async {
+        var presses = 0;
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) => switch ((o.method, o.path)) {
+              ('POST', joinPath) when presses++ == 0 => jsonReply(409, {
+                'error': {'code': 'shown_changed', 'message': changed},
+              }),
+              ('POST', joinPath) => jsonReply(200, {
+                'notice': null,
+                'group_class': _class({'title': 'Your places are booked'}),
+              }),
+              ('GET', _path) when presses > 0 => jsonReply(200, now),
+              _ => null,
+            },
+          ),
+        );
+        await openSheet(t);
+        await _tap(t, inSheet(find.text('Chloe')));
+        await _tap(t, send);
+        return app;
+      }
+
+      testPhone('the sheet says so and shows it as it is now, with the same '
+          'people ticked, and one more press joins', (t) async {
+        final app = await press(
+          t,
+          dearer(
+            step({
+              'shown': 'now',
+              'shown_card': 'Mastercard ending 1111',
+              'lines': ['Paying with Mastercard ending 1111.'],
+            }),
+          ),
+        );
+        for (final text in [
+          'Paying with Mastercard ending 1111.',
+          changed,
+          'Bishan Sports Hall',
+          '2 students: S\$90 each',
+        ]) {
+          expect(inSheet(find.words(text)), findsOneWidget, reason: text);
+        }
+        expect(t.takeException(), isNull);
+        await _tap(t, send);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('Your places are booked'), findsOneWidget);
+        expect(
+          app.requestsTo('POST', joinPath).last.data,
+          containsPair('shown_card', 'Mastercard ending 1111'),
+        );
+        expect(
+          [
+            for (final r in app.requestsTo('POST', joinPath))
+              [(r.data as Map)['shown'], (r.data as Map)['child_names']],
+          ],
+          [
+            [
+              '5f0c',
+              ['Chloe'],
+            ],
+            [
+              'now',
+              ['Chloe'],
+            ],
+          ],
+        );
+      });
+
+      testPhone("when it can't be joined any more, the sheet closes and the "
+          'page says so', (t) async {
+        await press(t, dearer(null));
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.words(changed), findsOneWidget);
+        expect(find.words('Bishan Sports Hall'), findsOneWidget);
+      });
+    });
+
     testPhone(
       'a refusal that comes once the sheet was closed is said on the page',
       (t) async {
@@ -1143,6 +1313,23 @@ void main() {
       expect(app.requestsTo('POST', joinPath), hasLength(1));
       // A notice the API gives is said.
       expect(find.text('Chloe is in.'), findsOneWidget);
+    });
+
+    testPhone('a double tap joins once', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {'notice': null, 'group_class': _class()}),
+          ),
+        ),
+      );
+      await openSheet(t);
+      await t.tap(send);
+      await t.tap(send);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
     });
 
     const placeUrl =
@@ -1536,6 +1723,8 @@ void main() {
           'myself': true,
           'child_names': <Object>[],
           'child_birth_years': <Object>[],
+          'one_week_class': _id,
+          'shown': '5f0c',
         });
         expect(find.text('Your place is booked'), findsOneWidget);
       });
@@ -2186,6 +2375,27 @@ void main() {
       });
       expect(_at(phone), Routes.studentClass(_id));
       expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('a time not offered is said, and the times are read again', (
+      t,
+    ) async {
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.path, o.method)) {
+            (weather, 'GET') => jsonReply(200, _example('class_weather')),
+            (weather, _) => errorReply(422, 'invalid_time'),
+            (_path, _) => jsonReply(200, open),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Report weather'));
+      await _tap(t, find.words('8:30 am · 30 min counts as played'));
+      await _tap(t, find.text('Report weather'));
+      expect(find.text('test message for invalid_time'), findsOneWidget);
+      expect(phone.requestsTo('GET', weather), hasLength(2));
     });
 
     testPhone('before the class it asks the coach to cancel, with no time', (

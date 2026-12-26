@@ -146,7 +146,7 @@ gcloud() {
 # there" would make a thing twice, or give a new value to a key that is already in use.
 there() {
   if "$@" > /dev/null 2> "$WORK/why"; then return 0; fi
-  if grep -qiE 'NOT_FOUND|not found|does not exist' "$WORK/why" && ! grep -qiE 'PERMISSION_DENIED|403' "$WORK/why"; then return 1; fi
+  if grep -qiE 'NOT_FOUND|not found|cannot find|does not exist' "$WORK/why" && ! grep -qiE 'PERMISSION_DENIED|403' "$WORK/why"; then return 1; fi
   cat "$WORK/why" >&2
   halt "Google didn't say whether something is there already. Nothing was changed by that question. Wait a minute and paste the same command again. If it says so twice, copy the last ten lines to Claude."
 }
@@ -1158,14 +1158,15 @@ only_you() {
     look "The coaches' photos and videos weren't found here. The night can go on without them, if the announcement says that coaches add them again."
   fi
   look "Whoever stops the old app is awake from the start, and you have their phone number. They tried \"the last look\" once."
-  look "A coach who helps is awake, and you have your own sign-in for the old app, with a card in it."
+  look "You know who opens the old app again if that person can't be reached, and have their phone number."
+  look "A coach knows that you will ask them for a lesson and take it back, and you have your own sign-in for the old app, with a card in it."
   look "The last dress rehearsal ended with \"Every number passes.\""
   look "Airwallex said yes in writing, and one real card was held and let go."
   look "Amazon lets HiCoach send enough emails: ask Claude. At 200 a day most people get no sign-in code."
   look "Everything the old app still had open is settled: docs/deploy/cutover.md, \"Before the night\"."
   look "Claude has the key from \"bash rehearsal.sh live setup\"."
   look "On a phone with Wi-Fi off these open with no warning: hicoach.app/home, api.hicoach.app/up, admin.hicoach.app."
-  look "Paper beside you, with the hour at which you call it off. 4 am is recommended."
+  look "Paper beside you, with the hours at which you call it off: docs/deploy/cutover.md, \"The hours of the night\"."
 }
 
 # ---- once it is released ----------------------------------------------------
@@ -1292,9 +1293,34 @@ restore_test() {
   say "The copy runs, so the backup works. To look inside, and it must be deleted after: docs/deploy/live.md, step 8."
 }
 
+# Which database a server uses: "jobs hicoach-live-task" or "services hicoach-live-web".
+# For the web server, that of each version visitors get, one on a line: after a release that didn't start it isn't the newest one.
+database_of() {
+  local kind=$1 name=$2 one serving
+  if [ "$kind" = services ]; then
+    kind=revisions
+    serving=$(gcloud run services describe "$name" --region="$REGION" --project "$PROJECT" --format=json | python3 -c '
+import json, sys
+print("\n".join(t["revisionName"] for t in json.load(sys.stdin)["status"]["traffic"] if t.get("percent")))') || return 1
+    [ -n "$serving" ] || return 1
+  fi
+  for one in ${serving:-$name}; do
+    gcloud run "$kind" describe "$one" --region="$REGION" --project "$PROJECT" --format=json < /dev/null | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4 || return 1
+  done
+}
+
 restore_done() {
   need_project
+  local kind thing uses
   if ! there gcloud sql instances describe "$RESTORE" --project "$PROJECT"; then say "The copy isn't there. Nothing to delete."; return 0; fi
+  # HiCoach can be pointed at the copy, to try going back to an earlier time (docs/deploy/not-seen-yet.md).
+  for kind in "jobs $TASK" "services $WEB"; do
+    read -r kind thing <<< "$kind"
+    there gcloud run "$kind" describe "$thing" --region="$REGION" --project "$PROJECT" || continue
+    uses=$(database_of "$kind" "$thing") || uses=""
+    [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was deleted. Wait a minute and run it again."
+    ! grep -qxF "$PROJECT:$REGION:$RESTORE" <<< "$uses" || halt "HiCoach uses this copy now, so it can't go. Delete the variable LIVE_CLOUD_SQL on GitHub, run the Live workflow until it is green, and paste this again. Nothing was deleted."
+  done
   step "Deleting the copy $RESTORE, and only that"
   gcloud sql instances patch "$RESTORE" --project "$PROJECT" --no-deletion-protection > /dev/null
   gcloud sql instances delete "$RESTORE" --project "$PROJECT"
@@ -1309,9 +1335,9 @@ lost_hours() {
   # The damaged database knows every payment of the lost hours, so asked about them it says that nothing is left.
   for kind in "jobs $TASK" "services $WEB"; do
     read -r kind thing <<< "$kind"
-    uses=$(gcloud run "$kind" describe "$thing" --region="$REGION" --project "$PROJECT" --format=json | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4) || uses=""
+    uses=$(database_of "$kind" "$thing") || uses=""
     [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was read. Wait a minute and run it again."
-    [ "$uses" != "$PROJECT:$REGION:$DATABASE" ] || halt "HiCoach still uses the damaged database, $DATABASE. Do step 5 first (docs/deploy/bad-days.md): LIVE_CLOUD_SQL, then the release. Nothing was read."
+    ! grep -qxF "$PROJECT:$REGION:$DATABASE" <<< "$uses" || halt "HiCoach still uses the damaged database, $DATABASE. Do step 5 first (docs/deploy/bad-days.md): LIVE_CLOUD_SQL, then the release. Nothing was read."
   done
   say "HiCoach uses the database $uses."
   read -r -p "The time the database went back to, Singapore time (like 2026-12-24 14:05): " at || true

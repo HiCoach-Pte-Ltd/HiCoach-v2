@@ -71,7 +71,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     card = ask(today)["coach_request"]
     assert_equal [ request.id, "Daniel asks to move this lesson", "Decline" ], card.values_at("id", "title", "decline_label")
     assert_includes card["lines"], "New time: Sun 13 Dec, 9:00 am."
-    assert_equal [ { "starts_at" => "2026-12-13T09:00:00+08:00", "free" => true, "label" => "Accept" } ], card["choices"]
+    assert_equal [ { "starts_at" => "2026-12-13T09:00:00+08:00", "shown" => "free", "free" => true, "label" => "Accept" } ], card["choices"]
 
     body = send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" })
     assert_response :ok
@@ -99,6 +99,35 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_same_when_sent_again
     send_it(today, "requests/#{request.id}/accept")
     assert_refused :conflict, "not_waiting"
+  end
+
+  # The lesson of 19 Dec to Sun 13 Dec, 9:00 am: read at 8:45 am the day before, pressed at 9:05.
+  test "a new time that can't be cancelled free since the card was read: nothing moves, the card says so, one more press moves" do
+    request = daniel_proposes(t("2026-12-13 09:00"), t("2026-12-16 07:00"), lesson: dec_19)
+    accept = "requests/#{request.id}/accept"
+    sunday, wednesday = ask(dec_19)["coach_request"]["choices"].map { _1.slice("starts_at", "shown") }
+    travel_to t("2026-12-12 09:05")
+
+    send_it(dec_19, accept, params: sunday)
+    assert_refused :conflict, "shown_changed"
+    assert_equal "The new time can no longer be cancelled free, so nothing is moved yet. Check it and press again.", response.parsed_body.dig("error", "message")
+    assert_equal [ t("2026-12-19 11:00"), "waiting" ], [ dec_19.reload.starts_at, request.reload.status ]
+
+    card = ask(dec_19)["coach_request"]
+    assert_includes card["lines"], "For a time less than 24 hours away: once you accept, you pay for the lesson even if you cancel."
+    assert_equal wednesday, card["choices"].last.slice("starts_at", "shown"), "the other time is as it was"
+    send_it(dec_19, accept, params: card["choices"].first.slice("starts_at", "shown"))
+    assert_response :ok
+    assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
+    assert_same_when_sent_again
+  end
+
+  test "an app that doesn't send what the card said accepts as before" do
+    request = daniel_proposes(t("2026-12-13 09:00"), lesson: dec_19)
+    travel_to t("2026-12-12 09:05")
+    send_it(dec_19, "requests/#{request.id}/accept")
+    assert_response :ok
+    assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
   end
 
   test "a request of several times needs one picked" do
@@ -133,13 +162,56 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a cancel that costs something else than the sheet said is refused, and the sheet read again says the new cost" do
-    assert_equal "0-0-0", ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
+    assert_equal "0-0-0-60-#{dec_19.starts_at.to_i}", ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
     send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" })
     assert_refused :conflict, "cancel_cost_changed"
     assert_equal "confirmed", today.reload.status
 
     shown = ask(today, "cancel", params: { scope: "this_lesson" })["shown_cost"]
     send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: shown })
+    assert_response :ok
+  end
+
+  test "a lesson moved since isn't cancelled on its new day unseen, and one more press cancels it, also twice" do
+    old = ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
+    moved = Reschedules::Propose.new(daniel, dec_19, times: [ t("2026-12-20 09:00") ], now: Time.current).call
+    Reschedules::Answer.new(moved, by: users(:lisa), accept: true, now: Time.current, starts_at: t("2026-12-20 09:00")).call
+
+    send_it(dec_19, "cancel", params: { scope: "this_lesson", shown_cost: old })
+    assert_refused :conflict, "cancel_cost_changed"
+    assert_equal "This lesson was moved to Sun 20 Dec, 9:00 am, so nothing is cancelled yet. Check it and press again.",
+                 response.parsed_body["error"]["message"]
+    assert_equal "confirmed", dec_19.reload.status
+
+    now = ask(dec_19, "cancel", params: { scope: "this_lesson" })
+    assert_equal "Cancel Sun 20 Dec, 9:00 am?", now["question"]
+    2.times do
+      send_it(dec_19, "cancel", params: { scope: "this_lesson", shown_cost: now["shown_cost"] })
+      assert_response :ok
+    end
+  end
+
+  test "asking to move a lesson that was moved since: nothing is asked, and one more press asks" do
+    ask_to_move = ->(sheet) { send_it(dec_19, "move", params: { times: [ "2026-12-21T09:00:00+08:00" ], scope: "this_lesson", shown: sheet["shown"] }.compact) }
+    old = ask(dec_19, "move", params: { scope: "this_lesson" })
+    dec_19.update!(starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
+
+    ask_to_move.(old)
+    assert_refused :conflict, "shown_changed"
+    assert_equal "This lesson was moved to Sun 20 Dec, 9:00 am, so your request isn't sent yet. Check it and press again.",
+                 response.parsed_body["error"]["message"]
+    assert_empty dec_19.reschedule_requests
+
+    now = ask(dec_19, "move", params: { scope: "this_lesson" })
+    2.times do
+      ask_to_move.(now)
+      assert_response :ok
+    end
+    assert_equal 1, dec_19.reschedule_requests.count
+  end
+
+  test "a sheet opened before the lesson's time was sent along still cancels at the cost it said" do
+    send_it(dec_19, "cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" })
     assert_response :ok
   end
 

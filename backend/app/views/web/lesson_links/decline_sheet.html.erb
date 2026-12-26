@@ -8,6 +8,9 @@
       **(current_user ? { back_path: "/l/#{@link.display_code}", back_label: "Back to the lesson" } : {}) %>
 
 <div class="web-detail">
+  <% if flash[:confirm_error] %>
+    <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
+  <% end %>
   <div class="web-lines web-lines-lead">
     <p><%= @page.decline_summary %></p>
     <p><%= @page.decline_line %></p>
@@ -15,6 +18,7 @@
 
   <% if current_user %>
     <%= form_with url: @page.decline_path, method: :post, class: "web-sheet" do %>
+      <%= hidden_field_tag :shown, @page.decline_shown, id: nil, autocomplete: "off" %>
       <button type="submit" class="web-button web-button-danger" data-busy="Declining…"><%= LessonLinks::Page::DECLINE_BUTTON %></button>
     <% end %>
   <% else %>

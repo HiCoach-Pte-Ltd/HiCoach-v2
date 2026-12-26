@@ -125,6 +125,7 @@ class BookingForm {
       if (picked case final p?) ...{
         'place_ticket': p.ticket,
         'place_charge_cents': p.chargeCents,
+        'place_shown': ?p.shown,
         'place_session': p.session,
       },
       if (place.detailText.isNotEmpty) 'location_detail': place.detailText,

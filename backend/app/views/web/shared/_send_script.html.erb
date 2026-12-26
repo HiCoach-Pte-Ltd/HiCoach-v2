@@ -32,6 +32,23 @@
       }, lost);
   };
 
+  // Airwallex's own script, which draws its form. An ad blocker stops it, or puts an empty one in its place.
+  var airwallexAsked = 0;
+  window.hicoachAirwallex = function () {
+    return new Promise(function (resolve, reject) {
+      function loaded() {
+        if (window.AirwallexComponentsSDK) resolve(); else reject(new Error("<%= script_text Payments::PageBand::BLOCKED %>"));
+      }
+      if (window.AirwallexComponentsSDK) { resolve(); return; }
+      var script = document.createElement("script");
+      airwallexAsked += 1;
+      // A download that hangs is shared by the next one of the same address, so trying again asks by another.
+      script.src = "https://static.airwallex.com/components/sdk/v1/index.js" + (airwallexAsked > 1 ? "?try=" + airwallexAsked : "");
+      script.onload = script.onerror = loaded;
+      document.head.appendChild(script);
+    });
+  };
+
   // The button that opens a payment form is switched off while the page waits and goes once the form is there, and the
   // focus would go with it. It moves to the form, and comes back to the button when that is there to press again.
   window.hicoachKeepFocus = function (button, box) {

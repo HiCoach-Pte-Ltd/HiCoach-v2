@@ -70,11 +70,12 @@
 #      Firebase console (Project settings → Cloud Messaging).
 #
 # If a step is red (what Joshua does himself is in docs/deploy/joshua-steps.md, section A)
-#   Build Android App Bundle: this step built on 23 Dec 2026 on a Linux machine,
+#   Build Android App Bundle: this step built on 26 Dec 2026 on a Linux machine,
 #     so look at what changed since. "Could not find" or "Could not resolve" is a
 #     failed download; "keystore" or "password" is step a above.
-#   Build iOS app (IPA): "AppDelegate.swift" is the Apple Calendar code, changed
-#     on 23 Dec 2026 and not built since. Otherwise look at the Xcode version
+#   Build iOS app (IPA): "AppDelegate.swift" is the code for Apple Calendar and
+#     signing web pages out, changed on 24 and 25 Dec 2026, after build 28, and
+#     not built since. Otherwise look at the Xcode version
 #     first: `xcode: latest` moves by itself.
 #
 # Cost

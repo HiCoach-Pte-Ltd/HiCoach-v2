@@ -17,7 +17,9 @@
   <% providers = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact %>
   <% if providers.any? %>
     <%# After the move both are said in few words: at large text two paragraphs hide the email row. %>
-    <p class="web-hint" id="sign-in-new"><% if Student::Home.just_moved? %>New here? Start with <%= providers.join(" or ") %>. <%= Student::Home::OLD_APP_SIGN_IN_LINE %><% else %>New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.<% end %></p>
+    <%# Inside another app, such as Instagram, this takes the place of the line, the buttons and "or" (web-own-browser). %>
+    <%= render "web/shared/outside", line: "This page is open inside another app, such as Instagram. Making an account, or signing in with #{providers.join(" or ")}, doesn't work here." %>
+    <p class="web-hint web-own-browser" id="sign-in-new"><% if Student::Home.just_moved? %>New here? Start with <%= providers.join(" or ") %>. <%= Student::Home::OLD_APP_SIGN_IN_LINE %><% else %>New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.<% end %></p>
     <%# A button that does nothing is taken away, and with none left the line above says why (blocked, offline, or
         JavaScript off). The email row works either way. %>
     <script>
@@ -45,7 +47,7 @@
         400 is the widest Google draws; what is wider than ours is cut off.
         shortcut: Google's button is hidden under our look, until sign-in uses Google's code flow, which
         needs the web client's secret on the server. %>
-    <div class="web-provider web-google" id="google-sign-in">
+    <div class="web-provider web-google web-own-browser" id="google-sign-in">
       <span class="web-google-face" aria-hidden="true">
         <svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
         Continue with Google
@@ -61,21 +63,21 @@
         window.addEventListener("focus", function () { google.classList.remove("web-google-focus"); });
       })();
     </script>
-    <%# Blocked or offline: no button that does nothing. %>
-    <script src="https://accounts.google.com/gsi/client" async onerror="hicoachNoSignIn('google-sign-in')"></script>
+    <%# Blocked or offline: no button that does nothing. Some ad blockers put an empty script in its place, which loads. %>
+    <script src="https://accounts.google.com/gsi/client" async onload="window.google || hicoachNoSignIn('google-sign-in')" onerror="hicoachNoSignIn('google-sign-in')"></script>
   <% end %>
 
   <% if apple_client_id %>
-    <button type="button" class="web-provider web-apple" id="apple-sign-in">
+    <button type="button" class="web-provider web-apple web-own-browser" id="apple-sign-in">
       <svg viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.5 2.1-3.7 2.2-3.8-1.2-1.7-3-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.9 2 5.9 1.1 7.4c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.8 3.4-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-3-4.4zM11.5 3.2c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>
       Continue with Apple
     </button>
     <%# As Google's: the page doesn't wait for it, and blocked or offline there is no button that does nothing. %>
-    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async onerror="hicoachNoSignIn('apple-sign-in')"></script>
+    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async onload="window.AppleID || hicoachNoSignIn('apple-sign-in')" onerror="hicoachNoSignIn('apple-sign-in')"></script>
   <% end %>
 
   <% if providers.any? %>
-    <p class="web-or">or</p>
+    <p class="web-or web-own-browser">or</p>
   <% end %>
   <details class="web-email" <%= "open" if flash[:sign_in_error] || (!google_client_id && !apple_client_id) %>>
     <summary><span>Sign in with email and password</span><%= icon(:expand) %></summary>
@@ -115,10 +117,20 @@
     // One at a time. The last refusal stays until the answer: taking it away moves the page up, and a second
     // tap on Sign in then lands on "Forgot password?".
     var sending = false;
+    // Dimmed meanwhile: Google's and Apple's own windows are gone by then, and nothing else on the page says it was pressed.
+    function wait(on) {
+      sending = on;
+      var box = document.querySelector(".web-sign-in");
+      if (on) box.setAttribute("aria-busy", "true"); else box.removeAttribute("aria-busy");
+      document.getElementById("web-sending").textContent = on ? "One moment" : "";
+    }
+    // Back from the page that takes a code, as the browser kept this one.
+    window.addEventListener("pageshow", function (event) { if (event.persisted) wait(false); });
     function send(path, body) {
       if (sending) return;
-      sending = true;
+      wait(true);
       fetch(path, { method: "POST", credentials: "same-origin",
+                    signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
                     headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Accept": "application/json" },
                     body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
@@ -128,7 +140,7 @@
           if (j.asks) history.scrollRestoration = "manual";
           if (j.ok || j.reload) { window.location.reload(); return; }
           if (j.code_needed) { document.getElementById("sign-in-code").submit(); return; }
-          sending = false;
+          wait(false);
           if (j.adult_needed) {
             first = { path: path, body: body };
             error.hidden = true;
@@ -148,7 +160,11 @@
             emailForm.elements.password.focus();
           }
         })
-        .catch(function () { sending = false; error.textContent = "That sign-in didn't work. Try again."; error.hidden = false; });
+        .catch(function (e) {
+          wait(false);
+          error.textContent = e.name === "TimeoutError" ? "No answer yet. Check your connection, then try again." : "That sign-in didn't work. Try again.";
+          error.hidden = false;
+        });
     }
     emailForm.addEventListener("submit", function (event) {
       if (!waiting || emailForm.elements.email.value.trim().toLowerCase() !== waiting.email) return;
@@ -163,19 +179,44 @@
     emailForm.querySelector(".web-forgot").addEventListener("click", function () {
       try { sessionStorage.setItem("forgot-email", emailForm.elements.email.value.trim()); } catch (_) {}
     });
+    // With every cookie blocked a sign-in is forgotten at once, and the page would open again without a word.
+    document.cookie = "cookies_work=1; path=/; SameSite=Lax";
+    if (document.cookie.indexOf("cookies_work=1") < 0) {
+      error.textContent = "Your browser blocks cookies, so you can't sign in. Allow cookies for this page in the browser's settings, then open it again.";
+      error.hidden = false;
+    }
+    document.cookie = "cookies_work=; path=/; SameSite=Lax; max-age=0";
+    function loading(whose) {
+      error.textContent = whose + " sign-in is still loading. Try again in a moment. If it stays like this, turn off your ad blocker for this page.";
+      error.hidden = false;
+    }
+    <% if google_client_id %>
+    // Google's own button lies over ours and takes the press. One that reaches ours came before Google's was there.
+    document.getElementById("google-sign-in").addEventListener("click", function (event) {
+      if (!event.target.closest(".g_id_signin > *")) loading("Google's");
+    });
+    <% end %>
     window.hicoachGoogle = function (response) { send("/auth/google", { credential: response.credential }); };
     var apple = document.getElementById("apple-sign-in");
     if (apple) {
       apple.addEventListener("click", function () {
-        if (!window.AppleID) {
-          error.textContent = "Apple's sign-in is still loading. Try again in a moment.";
-          error.hidden = false;
-          return;
-        }
+        if (!window.AppleID) return loading("Apple's");
         error.hidden = true;
         AppleID.auth.init({ clientId: "<%= j apple_client_id %>", scope: "name email",
                             redirectURI: "<%= j apple_return_url %>", usePopup: true });
-        AppleID.auth.signIn().then(function (data) {
+        // A browser that opens no second window tells only whoever asked it for one: without this the button does nothing.
+        var open = window.open;
+        window.open = function () {
+          var opened = open.apply(window, arguments);
+          if (!opened) {
+            error.textContent = "Apple's window didn't open. Allow pop-ups for this page, or open it in Safari or Chrome.";
+            error.hidden = false;
+          }
+          return opened;
+        };
+        var asked = AppleID.auth.signIn();
+        window.open = open;
+        asked.then(function (data) {
           var n = data.user && data.user.name;
           send("/auth/apple", { id_token: data.authorization.id_token, code: data.authorization.code,
                                 name: n ? [n.firstName, n.lastName].filter(Boolean).join(" ") : null });
