@@ -406,6 +406,25 @@ module Packages
       assert_equal purchase.coach_cents, 18_304 + 73_208
     end
 
+    test "on the credit's last day it is still hers to lose: the bank takes the payment, and the credit goes with it" do
+      purchase = buy(expiry_weeks: 4)
+      assert_equal Date.new(2026, 12, 29), purchase.credit_batch.expires_on
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", at: t("2026-12-29 22:00"))
+      assert_equal [ 0, [ 600 ] ], [ left(purchase), told(sarah, "package_payment_taken_back").map { _1.data["minutes"] } ]
+    end
+
+    test "the bank has the money of a package whose credit is all booked: another bought by hand doesn't take its renewal's place" do
+      purchase = buy(hours: 2, price_cents: 19_000)
+      book("2026-12-20 13:00", hours: 2)
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 19_000)
+      package = purchase.package
+      run = Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current, **yes_another(package, sarah))
+      intent_id = run.start[:intent_id]
+      @fake.approve(intent_id)
+      assert_equal "paid", run.finish(intent_id).status
+      assert_nil purchase.reload.renewed_at
+    end
+
     test "a renewed package: only the purchase that is disputed is touched, and a package the bank took back doesn't renew" do
       give_card(sarah)
       first = buy(payout: "upfront")

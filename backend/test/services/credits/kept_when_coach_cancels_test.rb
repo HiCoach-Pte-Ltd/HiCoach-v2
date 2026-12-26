@@ -422,6 +422,63 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal 60, bookable
   end
 
+  test "her bank takes the money on the hour's last day: it can't be booked with any more; the day after, there is nothing to take" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    travel_to t("2027-01-10 09:00")
+    dispute
+    assert_empty told("package_payment_taken_back")
+    dispute("WON")
+    travel_to t("2027-01-09 22:00")
+    assert_equal 60, bookable
+    dispute
+    assert_equal [ 0, [ 60 ] ], [ bookable, told("package_payment_taken_back") ]
+  end
+
+  test "her bank has the money when she cancels on the credit's last day: the lesson says why the hour can't be booked" do
+    travel_to t("2026-11-20 10:00")
+    dispute
+    travel_to t("2026-11-30 20:00")
+    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+    assert_match "Your 1 h of unused credit can't be booked: your bank took back the payment for the package.",
+                 Student::PaymentLine.new(Lesson.find(@lesson.id), sarah).call
+  end
+
+  test "a lesson cancelled on its credit's last day pays the coach nothing for it; from the day after, it counts as expired" do
+    assert_equal [ false, true ], [ "2026-11-30 23:00", "2026-12-01 00:01" ].map { Credits.expired_pays_coach?(@lesson, on: t(_1)) }
+  end
+
+  test "an hour that came back is on its last day when the first lesson that had it is on again: that lesson has it, and it isn't there twice" do
+    travel_to t("2026-11-05 10:00")
+    first = book("2027-01-20 13:00")
+    book("2026-12-28 13:00")
+    cancel(first, at: "2026-11-10 10:00")
+    second = book("2026-12-15 13:00")
+    assert_equal [ 60, 0 ], [ second.reserved_credit_minutes, bookable ]
+    cancel(second, at: "2026-12-12 13:00")
+    assert_equal 60, bookable
+    travel_to t("2027-01-09 20:00")
+    first.reload.cancellation.destroy!
+    first.reload.update!(status: "confirmed")
+    assert_equal [ 60, 0 ], [ first.reload.reserved_credit_minutes, bookable ]
+  end
+
+  test "her bank takes the money while another lesson has the hour: nothing is taken from her, and she isn't told that it is" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    again = book("2026-12-20 13:00")
+    dispute
+    assert_equal [ 0, 60 ], [ kept.left_minutes, again.reload.reserved_credit_minutes ]
+    assert_empty told("package_payment_taken_back")
+  end
+
+  test "HiCoach wins: the hour goes at once to a lesson she booked meanwhile, which the card would have paid for" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    dispute
+    by_card = book("2026-12-30 13:00")
+    assert_equal 0, by_card.reserved_credit_minutes
+    perform_enqueued_jobs { dispute("WON") }
+    assert_equal 60, by_card.reload.reserved_credit_minutes
+  end
+
   test "her bank has the money when the coach cancels: nothing to book with, and the hour comes if HiCoach wins" do
     travel_to t("2026-12-12 08:45")
     dispute

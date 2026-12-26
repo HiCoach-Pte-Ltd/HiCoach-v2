@@ -340,6 +340,14 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     assert_equal [ 2, 20 ], [ @bank.captured.size, hours ]
   end
 
+  test "23 hours later, never told: the other link answers with what she paid, and takes nothing" do
+    first_press_unheard
+    Packages::Buy.settle(purchases.sole, now: now)
+    travel 23.hours
+    assert_match "You now have 10 h of tennis credit", buy(phone, @one)["notice"]
+    assert_equal [ 1, 10 ], [ @bank.captured.size, hours ]
+  end
+
   test "a day later the other link buys, though she was never told" do
     first_press_unheard
     Packages::Buy.settle(purchases.sole, now: now)

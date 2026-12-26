@@ -160,6 +160,46 @@ module Packages
       end
     end
 
+    # What `minutes` of lessons take, all of their credit taken by Wed 6 Jan.
+    def renewals(minutes) = Renewals.new(Credits.open_batches(payer_id: lisa.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: Time.current),
+                                         minutes, now: Time.current, taken_until: Date.new(2027, 1, 6))
+
+    test "a package that may run out before the lessons take it: its renewal isn't sure; on its last day it still is" do
+      with_payments do
+        has([ 2, 16_000, 52, 60 ])
+        batch = CreditBatch.find_by!(payer: lisa)
+        { "2027-01-05" => false, "2027-01-06" => true }.each do |last_day, known|
+          batch.update!(expires_on: last_day)
+          assert_equal [ [ 16_000 ], 16_000, known ], renewals(60).then { [ _1.each_cents, _1.most_cents, _1.known? ] }, last_day
+        end
+      end
+    end
+
+    test "a package bought again goes before other credit only when it runs out sooner, not on the same day" do
+      with_payments do
+        has([ 2, 16_000, 4, 60 ], [ 10, 72_000, 52, 600, false ])
+        longer = CreditBatch.find_by!(payer: lisa, minutes: 600)
+        longer.update!(added_at: 1.minute.from_now)
+        { "2027-01-09" => 16_000, "2027-01-10" => 32_000 }.each do |last_day, most|
+          longer.update!(expires_on: last_day)
+          assert_equal most, renewals(240).most_cents, last_day
+        end
+      end
+    end
+
+    test "two packages renew and the lessons use up only the first: one renewal is said" do
+      with_payments do
+        has([ 2, 16_000, 26, 60 ], [ 10, 72_000, 52, 600 ])
+        assert_equal [ [ 16_000 ], false ], renewals(60).then { [ _1.each_cents, _1.several? ] }
+        assert_equal [ [ 16_000, 72_000 ], true ], renewals(660).then { [ _1.each_cents, _1.several? ] }
+      end
+    end
+
+    test "with payments off nothing is said to be taken from the card" do
+      has([ 2, 16_000, 52, 60 ])
+      assert_equal [ [], 0 ], renewals(120).then { [ _1.each_cents, _1.most_cents ] }
+    end
+
     # Anything goes: one to three packages, a weekly lesson up to four weeks away, and the coach accepts on any day
     # before it. What the page says is never less than the card then pays, and exact when it doesn't say "at most".
     10.times do |seed|

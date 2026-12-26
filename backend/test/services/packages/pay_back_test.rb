@@ -842,6 +842,13 @@ module Packages
       end
     end
 
+    test "on the credit's last day staff see each student's credit once before they remove the coach" do
+      buy(at: "2026-11-16 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4)
+      book("2026-12-20 13:00")
+      travel_to t("2026-12-14 09:00")
+      assert_equal [ [ sarah, 180, 40_216 ] ], Admin::CoachRemovals.plan(daniel, now: Time.current).rows.map { [ _1.payer, _1.minutes, _1.cents ] }
+    end
+
     test "a lesson that has started keeps its credit and pays the coach, and one the student had cancelled before stays the coach's" do
       purchase = three_hours
       cancelled = book("2026-12-13 13:00")

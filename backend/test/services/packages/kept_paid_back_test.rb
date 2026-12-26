@@ -214,6 +214,18 @@ class KeptPaidBackTest < ActiveSupport::TestCase
     assert_equal [ [], 40_216, 60 ], [ sent, coach_got, CreditBatch.find_by!(lesson: @used).minutes ]
   end
 
+  test "upfront: the hour that came back is used, the last of the three, and then the bank takes the package's money: she owes for all she used" do
+    buy("upfront")
+    2.times { |day| book("2026-11-1#{day} 13:00") }
+    @lesson = book("2026-12-14 13:00")
+    cancel(@lesson, at: "2026-12-12 13:00")
+    book("2026-12-20 13:00")
+    travel_to t("2026-12-20 14:01")
+    jobs
+    dispute
+    assert_equal 40_216, owed
+  end
+
   test "used and paid back, and then the bank takes the package's money: she has the hour twice, so owes it" do
     hour_comes_back
     teach_and_disagree

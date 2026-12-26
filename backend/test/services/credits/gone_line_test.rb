@@ -59,6 +59,28 @@ class CreditsGoneLineTest < ActiveSupport::TestCase
     [ told(sarah, "lesson_cancelled_by_coach").first, page(lesson) ].each { assert_no_match(/comes? back/, _1) }
   end
 
+  test "cancelled on the credit's last day: the lesson says the hour is refunded, a day later that it isn't" do
+    { "2026-12-08 20:00" => "1 credit refunded", "2026-12-09 08:00" => "Nothing charged" }.each do |at, said|
+      travel_to t("2026-12-05 10:00")
+      batch = expiring
+      lesson = booked("2026-12-14 13:00")
+      travel_to t(at)
+      Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+      assert_match(/\A#{said}/, Student::PaymentLine.new(Lesson.find(lesson.id), sarah).call)
+      batch.update_columns(given_up_at: Time.current)
+    end
+  end
+
+  test "the coach is removed on the last day the hour could be booked with: the page says why it can't be used" do
+    expiring
+    lesson = booked("2026-12-14 13:00")
+    travel_to t("2026-12-12 08:45")
+    cancel(lesson)
+    daniel.update_columns(removed_at: t("2027-01-09 20:00"))
+    travel_to t("2027-01-09 21:00")
+    assert_match(/Your 1 h of credit for the lesson can't be used: Daniel is no longer on HiCoach\./, page(lesson))
+  end
+
   test "weekly lessons from one on: the later ones' credit is said too" do
     batch = expiring(users(:lisa), 180)
     first = lessons(:chloe_today)
