@@ -111,8 +111,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/Sora-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Sora-ExtraBold.ttf
-          weight: 800
     - family: PlusJakartaSans
       fonts:
         - asset: assets/fonts/PlusJakartaSans-Regular.ttf
@@ -121,6 +119,8 @@ flutter:
           weight: 500
         - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
+    # No family named Roboto here: a browser then doesn't fetch the real one, and
+    # Greek and Russian names, which our fonts lack, lose it (accents misplaced).
 
   # To add assets to your application, add an assets section, like this:
   # assets:
