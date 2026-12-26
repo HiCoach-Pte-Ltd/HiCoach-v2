@@ -78,15 +78,21 @@ class _WeekSheetState extends ConsumerState<_WeekSheet> {
                 child: _Body(options: options, day: _day, onDay: _pick),
               )
             else if (page.hasError)
-              _Failed(
-                error: page.error!,
-                onRetry: () =>
-                    ref.invalidate(weekOptionsProvider(widget.query)),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: _Failed(
+                    error: page.error!,
+                    onRetry: () =>
+                        ref.invalidate(weekOptionsProvider(widget.query)),
+                  ),
+                ),
               )
             else
-              const Padding(
-                padding: EdgeInsets.all(HiCoachShape.space24),
-                child: Center(child: HcWaiting()),
+              const Flexible(
+                child: Padding(
+                  padding: EdgeInsets.all(HiCoachShape.space24),
+                  child: Center(heightFactor: 1, child: HcWaiting()),
+                ),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

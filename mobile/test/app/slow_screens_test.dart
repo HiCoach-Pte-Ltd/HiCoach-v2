@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:hi_coach/features/lesson/series_scope_sheet.dart';
+import 'package:hi_coach/features/lesson/week_picker_sheet.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold, Size;
 
 import '../support/fake_api.dart';
 import '../support/parse_example.dart';
@@ -21,6 +23,8 @@ void main() {
     Routes.newChat,
     Routes.chat(id),
     Routes.wallet,
+    Routes.schedule,
+    Routes.earnings,
     Routes.invite,
     Routes.lesson(id),
     Routes.groupClass(id),
@@ -68,7 +72,68 @@ void main() {
       expect(find.text(why), findsNothing);
       await t.pump(const Duration(seconds: 5));
       expect(find.text(why), findsOneWidget);
+      // The smallest phone with the largest text: nothing runs out of its room.
+      app.container.read(routerProvider).go(Routes.settingsName);
+      t.view.physicalSize = const Size(320, 568);
+      t.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      app.container.read(routerProvider).go(screen);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 5));
+      expect(t.takeException(), isNull);
       handle.dispose();
+    });
+  }
+
+  for (final (state, words) in [
+    ('takes its time', why),
+    (
+      "can't be reached",
+      'Could not reach HiCoach. Check your connection and try again.',
+    ),
+  ]) {
+    testWidgets('while the server $state, the week picker keeps "Go back" on '
+        'the smallest phone with the largest text', (t) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = TestApp(
+        token: 'tok',
+        now: DateTime.utc(2026, 12, 12, 0, 45),
+        reply: (o) => switch (o.path) {
+          '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+          _ when !o.path.endsWith('/week_options') => errorReply(
+            404,
+            'not_found',
+          ),
+          _ when words == why => Completer<ResponseBody>().future,
+          _ => throw DioException.connectionError(
+            requestOptions: o,
+            reason: 'down',
+          ),
+        },
+      );
+      await app.pump(t);
+      unawaited(
+        showWeekPicker(
+          t.element(find.byType(Scaffold).first),
+          lessonId: id,
+          scope: SeriesScope.allLater,
+          date: DateTime(2026, 12, 19),
+          startsAt: DateTime.utc(2026, 12, 19, 1),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 5));
+      expect(t.takeException(), isNull);
+      expect(find.text(words), findsOneWidget);
+      expect(t.getRect(find.text('Go back')).bottom, lessThanOrEqualTo(568));
     });
   }
 }
