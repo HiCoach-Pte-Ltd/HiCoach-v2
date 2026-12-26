@@ -371,6 +371,50 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('rate-done')), findsOneWidget);
+    // The list of planned rises, which this rise is now in, is read again.
+    expect(app.requestsTo('GET', '/api/v1/coach/price_changes'), hasLength(2));
+  });
+
+  testPhone('another start day is asked about, and sent', (t) async {
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (o) =>
+            jsonReply(200, {
+              ...readExample('coach_price_change')! as Map<String, dynamic>,
+              'rises_from_on': o.queryParameters['starts_on'] ?? '2026-12-27',
+            }),
+      },
+    );
+    await askNinety(t, app);
+    await t.tap(find.byKey(const ValueKey('applies-all_series')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('price-start')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('30'));
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    expect(find.text('Wed 30 Dec'), findsOneWidget);
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis').single.data,
+      containsPair('starts_on', '2026-12-30'),
+    );
+  });
+
+  testPhone('another rate typed asks again which lessons it reaches', (
+    t,
+  ) async {
+    final app = ratesApp();
+    await askNinety(t, app);
+    await t.tap(find.byKey(const ValueKey('applies-all_series')));
+    await t.pumpAndSettle();
+    expect(saveEnabled(t), isTrue);
+    await t.enterText(rateBox(), '95');
+    await t.pump();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(saveEnabled(t), isFalse);
   });
 
   testPhone('a list that has changed since is shown again with what the API '
@@ -543,6 +587,16 @@ void main() {
     await t.tap(find.text('Call off'));
     await t.pumpAndSettle();
     expect(find.text('Call off this rise?'), findsOneWidget);
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/price_changes/$_rise'),
+      isEmpty,
+    );
+    expect(find.text('Planned rises'), findsOneWidget);
+
+    await t.tap(find.text('Call off'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Call it off'));
     await t.pumpAndSettle();
     expect(
@@ -563,6 +617,11 @@ void main() {
       expect(
         classRatesLine(const {2: 6000, 3: 5000, 4: 5550}),
         r'2 to 4 students, S$50 to S$60 each',
+      );
+      // The dearest isn't always the smallest class.
+      expect(
+        classRatesLine(const {2: 5000, 3: 6000}),
+        r'2 to 3 students, S$50 to S$60 each',
       );
     });
 
