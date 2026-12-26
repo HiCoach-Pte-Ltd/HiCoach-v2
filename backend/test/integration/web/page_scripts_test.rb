@@ -389,6 +389,66 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  INSTAGRAM = "Mozilla/5.0 (Linux; Android 14; SM-S918B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android".freeze
+  # What each app's own browser calls itself, and the phones' own browsers.
+  INSIDE = [ INSTAGRAM, "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.10.0" ].freeze
+  OUTSIDE = [ "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+              "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" ].freeze
+
+  def calls_itself(name) = page.driver.browser.execute_cdp("Network.setUserAgentOverride", userAgent: name)
+
+  def with_google_and_apple
+    was = ENV["APPLE_WEB_CLIENT_ID"]
+    ENV["APPLE_WEB_CLIENT_ID"] = "web-apple"
+    with_google { yield }
+  ensure
+    ENV["APPLE_WEB_CLIENT_ID"] = was
+  end
+
+  test "inside another app, such as Instagram, the sign-in says how to open the page in the phone's browser, and email works" do
+    with_google_and_apple do
+      INSIDE.zip(%w[Chrome Safari Safari]).each do |name, browser|
+        calls_itself(name)
+        open_page(BOOKING)
+        first("a[href='#sign-in']").click
+        assert_selector "#sign-in .web-outside", text: "choose to open this page in #{browser}"
+        assert_no_selector "#google-sign-in, #apple-sign-in, #sign-in-new, .web-or"
+      end
+      execute_script("Object.defineProperty(navigator, 'clipboard', { value: undefined })")
+      find("#outside-copy").click
+      assert_selector "#outside-link a", text: BOOKING
+      find("#sign-in summary").click
+      find("#sign-in [name=email]").set(lisa.email)
+      find("#sign-in [name=password]").set("correct-horse")
+      next_page { find("#sign-in form [type=submit]").click }
+      assert_link "Account"
+
+      # A new tab may never open there.
+      link = find("footer a", text: "Terms")
+      execute_script("arguments[0].addEventListener('click', function (event) { event.preventDefault(); })", link)
+      link.click
+      assert_nil link["target"].presence
+    end
+  end
+
+  test "in a phone's or computer's own browser both buttons stand, and Apple's says so when no window can open" do
+    with_google_and_apple do
+      OUTSIDE.each do |name|
+        calls_itself(name)
+        open_page(BOOKING)
+        first("a[href='#sign-in']").click
+        assert_selector "#google-sign-in"
+        assert_selector "#apple-sign-in"
+        assert_no_selector ".web-outside"
+      end
+      execute_script("window.open = function () { return null; }")
+      find("#apple-sign-in").click
+      assert_selector "#sign-in-error", text: "Apple's window didn't open."
+    end
+  end
+
   # Google says who pressed its button: Lisa, by her address.
   def with_google
     was = ENV["GOOGLE_WEB_CLIENT_ID"]
