@@ -15,6 +15,7 @@ import 'package:hi_coach/features/insights/earnings_models.dart';
 import 'package:hi_coach/features/notices/notices.dart';
 import 'package:hi_coach/features/setup/setup_controller.dart';
 import 'package:hi_coach/features/student_holiday/student_holiday_controller.dart';
+import 'package:hi_coach/features/student_side/student_providers.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../support/coach_screens.dart';
@@ -223,6 +224,50 @@ void main() {
     expect(c.read(studentHolidayProvider), isNull);
     expect(c.read(newsProvider), (screens: null, latest: null));
     expect(line, c.read(appLineProvider.notifier));
+  });
+
+  testPhone('hearts tapped and reports sent are gone for the next person', (
+    t,
+  ) async {
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => switch ((o.method, o.path)) {
+        ('POST', '/api/v1/sessions') => jsonReply(201, {
+          'token': 'bens',
+          'user': {
+            ...userJson(sides: ['student']),
+            'id': 'u2',
+          },
+        }),
+        ('DELETE', _) => jsonReply(200, <String, Object?>{}),
+        ('PUT', _) => jsonReply(200, {
+          'favourite': true,
+          'heart_label': 'Remove Ada',
+        }),
+        ('POST', '/report') => jsonReply(200, {
+          'line': 'Thanks.',
+          'reported_line': 'You reported this coach.',
+        }),
+        (_, '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    final c = app.container;
+    unawaited(
+      c.read(favouriteHeartsProvider.notifier).set('ada-low', on: true),
+    );
+    unawaited(c.read(sentReportsProvider.notifier).send('/report', 'Rude.'));
+    await t.pumpAndSettle();
+    expect(c.read(favouriteHeartsProvider), hasLength(1));
+    expect(c.read(sentReportsProvider), hasLength(1));
+
+    await _signOut(t, app);
+    await _signIn(t, app);
+    expect(c.read(favouriteHeartsProvider), isEmpty);
+    expect(c.read(sentReportsProvider), isEmpty);
   });
 
   for (final (side, student, pages) in [
