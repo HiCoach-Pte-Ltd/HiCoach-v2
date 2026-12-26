@@ -36,7 +36,7 @@ Map<String, dynamic> _example(String name) =>
     readExample(name)! as Map<String, dynamic>;
 
 /// The wallet example after everything available was withdrawn.
-Map<String, dynamic> _withdrawn() {
+Map<String, dynamic> withdrawnWallet() {
   final json = _example('coach_wallet');
   json['available_cents'] = 0;
   (json['withdraw'] as Map)['amount_cents'] = 0;
@@ -135,7 +135,7 @@ void main() {
     expect(wallet.earnings[1].availableOn, isNull);
     expect(wallet.earnings[1].datedOn, DateTime.utc(2026, 12, 6));
 
-    final after = Wallet.fromJson(_withdrawn());
+    final after = Wallet.fromJson(withdrawnWallet());
     expect(after.canWithdraw, isFalse);
     expect(after.onTheWay!.amountCents, 139956);
     expect(after.withdrawals.first.paid, isFalse);
@@ -255,7 +255,9 @@ void main() {
     t,
   ) async {
     final app = walletApp(
-      replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+      replies: {
+        ('POST', _withdrawals): (_) => jsonReply(201, withdrawnWallet()),
+      },
     );
     await openWallet(t, app);
 
@@ -310,7 +312,7 @@ void main() {
     t,
   ) async {
     // Money that was pending became available meanwhile.
-    final json = _withdrawn();
+    final json = withdrawnWallet();
     ((json['withdrawals'] as List).first as Map)['amount_cents'] = 147568;
     await openWallet(
       t,
@@ -330,7 +332,9 @@ void main() {
     t,
   ) async {
     final app = walletApp(
-      replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+      replies: {
+        ('POST', _withdrawals): (_) => jsonReply(201, withdrawnWallet()),
+      },
     );
     await openWallet(t, app);
     final button = find.byKey(const ValueKey('wallet-withdraw'));
@@ -355,11 +359,13 @@ void main() {
     var withdrawn = false;
     final app = walletApp(
       replies: {
-        ('GET', '/api/v1/coach/wallet'): (_) =>
-            jsonReply(200, withdrawn ? _withdrawn() : _example('coach_wallet')),
+        ('GET', '/api/v1/coach/wallet'): (_) => jsonReply(
+          200,
+          withdrawn ? withdrawnWallet() : _example('coach_wallet'),
+        ),
         ('POST', _withdrawals): (_) {
           withdrawn = true;
-          return jsonReply(201, _withdrawn());
+          return jsonReply(201, withdrawnWallet());
         },
       },
     );
@@ -393,7 +399,9 @@ void main() {
   ) async {
     const home = '/api/v1/coach/home';
     final app = walletApp(
-      replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+      replies: {
+        ('POST', _withdrawals): (_) => jsonReply(201, withdrawnWallet()),
+      },
     );
     await openWallet(t, app);
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
@@ -417,7 +425,9 @@ void main() {
     testPhone('the answer is left out once the sign-in has changed '
         '(${another ? 'another coach' : 'nobody'})', (t) async {
       final app = walletApp(
-        replies: {('POST', _withdrawals): (_) => jsonReply(201, _withdrawn())},
+        replies: {
+          ('POST', _withdrawals): (_) => jsonReply(201, withdrawnWallet()),
+        },
       );
       await openWallet(t, app);
       await t.tap(find.byKey(const ValueKey('wallet-withdraw')));

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/send_once.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/models/json_fields.dart';
 import '../setup/setup_controller.dart';
 import 'package_models.dart';
@@ -15,7 +16,8 @@ final packagesProvider =
       PackagesController.new,
     );
 
-class PackagesController extends AsyncNotifier<CoachPackages> {
+class PackagesController extends AsyncNotifier<CoachPackages>
+    with ShowsAnswer<CoachPackages> {
   final _once = SendOnce();
 
   @override
@@ -145,7 +147,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
     final json = await call;
     final packages = CoachPackages.fromJson(json);
     if (!ref.mounted) return;
-    state = AsyncData(packages);
+    showAnswer(packages);
     setupChanged(ref);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/shows_answer.dart';
 import 'lesson_details.dart';
 
 /// One lesson of the coach, as the lesson details screen shows it. Dropped when
@@ -9,7 +10,8 @@ import 'lesson_details.dart';
 final lessonDetailsProvider = AsyncNotifierProvider.autoDispose
     .family<LessonController, LessonDetails, String>(LessonController.new);
 
-class LessonController extends AsyncNotifier<LessonDetails> {
+class LessonController extends AsyncNotifier<LessonDetails>
+    with ShowsAnswer<LessonDetails> {
   LessonController(this.id);
 
   final String id;
@@ -24,5 +26,5 @@ class LessonController extends AsyncNotifier<LessonDetails> {
 
   /// Shows [details] straight away: the API answered an action on this lesson
   /// with the lesson as it now stands.
-  void replace(LessonDetails details) => state = AsyncData(details);
+  void replace(LessonDetails details) => showAnswer(details);
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/widgets/typed_text.dart';
 import 'student_page_models.dart';
 
@@ -14,7 +15,8 @@ final studentPageProvider = AsyncNotifierProvider.autoDispose
       StudentPageController.new,
     );
 
-class StudentPageController extends AsyncNotifier<StudentPage> {
+class StudentPageController extends AsyncNotifier<StudentPage>
+    with ShowsAnswer<StudentPage> {
   StudentPageController(this.learnerId);
 
   final String learnerId;
@@ -99,7 +101,7 @@ class StudentPageController extends AsyncNotifier<StudentPage> {
     final note = json['note'];
     final page = state.value;
     if (page == null) return;
-    state = AsyncData(
+    showAnswer(
       page.copyWith(
         note: () =>
             note is Map<String, dynamic> ? StudentNote.fromJson(note) : null,

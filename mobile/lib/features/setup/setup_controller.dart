@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/typed_text.dart';
 import '../home/home_controller.dart';
@@ -125,7 +126,8 @@ final weeklyHoursProvider =
       WeeklyHoursController.new,
     );
 
-class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
+class WeeklyHoursController extends AsyncNotifier<WeeklyHours>
+    with ShowsAnswer<WeeklyHours> {
   /// Whether the screen shows hours that are neither saved nor on their way:
   /// the screen keeps this up to date, and leaving it asks first
   /// (mayLeaveHours).
@@ -158,7 +160,7 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
         );
     final saved = WeeklyHours.fromJson(json);
     if (!ref.mounted) return;
-    state = AsyncData(saved);
+    showAnswer(saved);
     setupChanged(ref);
   }
 
@@ -168,7 +170,7 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
         .read(apiClientProvider)
         .delete('/api/v1/coach/weekly_hours/other_dates/${other.date}');
     if (!ref.mounted) return;
-    state = AsyncData(WeeklyHours.fromJson(json));
+    showAnswer(WeeklyHours.fromJson(json));
   }
 }
 

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/shows_answer.dart';
 import 'settings_models.dart';
 
 /// The coach's settings, changed with [SettingsController.change].
@@ -9,7 +10,8 @@ final settingsProvider =
       SettingsController.new,
     );
 
-class SettingsController extends AsyncNotifier<CoachSettings> {
+class SettingsController extends AsyncNotifier<CoachSettings>
+    with ShowsAnswer<CoachSettings> {
   @override
   Future<CoachSettings> build() async {
     final json = await ref
@@ -27,6 +29,6 @@ class SettingsController extends AsyncNotifier<CoachSettings> {
         .patch('/api/v1/coach/settings', body: changes);
     final saved = CoachSettings.fromJson(json);
     if (!ref.mounted) return;
-    state = AsyncData(saved);
+    showAnswer(saved);
   }
 }

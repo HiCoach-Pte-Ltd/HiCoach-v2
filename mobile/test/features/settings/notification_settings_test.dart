@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
+import '../../support/older_read.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_answer.dart';
 
@@ -163,6 +164,21 @@ void main() {
           {'daily_briefing': false},
           {'daily_briefing': true},
         ],
+      );
+    });
+
+    testPhone('switched off while the app reads it again, it stays off', (
+      t,
+    ) async {
+      final app = _app();
+      await _openAsCoach(t, app);
+      await olderReadLands(
+        t,
+        app,
+        path: _path,
+        after: {'coach': true, 'daily_briefing': false, 'review_notices': true},
+        press: () => t.tap(_switch),
+        shows: () => expect(_switchOn(t), isFalse),
       );
     });
 
