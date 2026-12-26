@@ -96,7 +96,7 @@ module Coach
         elsif cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
         else "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
         end
-      when "week_skipped" then cancellation.cancelled_by_id == @coach.user_id ? "You skipped this week" : "Cancelled"
+      when "week_skipped" then cancellation.cancelled_by_id == @coach.user_id ? "You skipped this week" : "This week was skipped"
       when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
       when "link_declined" then "Declined"
       when SwitchedOff::REASON then SwitchedOff::SHORT
