@@ -31,6 +31,7 @@ module EarlyMoney
   def do_press_old
     s = @screen
     open_again(s.about) if %i[early unheard late].include?(s.change)
+    @verdict = nil
     super
     return if @gone[s.who.id]
 
@@ -41,12 +42,15 @@ module EarlyMoney
       super
     end
     return unless %w[cancelled declined].include?(s.about.reload.status) # or it was accepted meanwhile
+    return if s.change == :early && @verdict&.start_with?("nothing done") # refused, and called off by another press
 
     payer, intent = @bank_forms.fetch(s.about.id)
     taken_at_the_bank(s.about) if s.change == :late
     came_back = %i[late unheard].include?(s.change) && chance(0.5) && tell(s.about).body.to_s # else Airwallex's message does, or the jobs ask
     @moneys << Money.new(s.kind, s.change, s.about.id, payer, intent, about_it(s).join(" "), @links[s.about.id], now + 90.minutes, came_back)
   end
+
+  def verdict(...) = @verdict = super
 
   # Days off have a line for each lesson, and a request that the coach's days off decline has only its student's name.
   def about_it(s)
