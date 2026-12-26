@@ -40,6 +40,13 @@ module Identity
       assert_equal({ emailed: 0, closed: 0 }, run_at(closing_day + 1.day))
     end
 
+    test "an account staff switched off after the email isn't closed for being unused" do
+      run_at(now)
+      sarah.reload.update_columns(switched_off_at: now + 5.days)
+      travel_to(closing_day) { assert_not CloseAccount.new(sarah.reload, now: closing_day).close_inactive! }
+      assert_nil sarah.reload.closed_at
+    end
+
     test "a person who signs in after the email keeps the account, and the 3 years start again" do
       run_at(now)
       travel_to(now + 5.days) { sarah.reload.seen! }

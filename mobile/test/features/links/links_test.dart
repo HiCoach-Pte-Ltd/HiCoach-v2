@@ -18,6 +18,7 @@ import 'package:hi_coach/features/links/link_times.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
+import '../../support/slow_answer.dart' show goTo, slow;
 import '../lesson/lesson_support.dart';
 
 /// Records what the app asked to copy, open or share.
@@ -452,6 +453,60 @@ void main() {
       expect(find.text('Message to Lisa'), findsOneWidget);
     });
 
+    testPhone('a rate sent before its price has come goes without the old '
+        'price', (t) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => switch ((o.method, o.path)) {
+            (_, checkPath) => jsonReply(200, {...checkJson(), 'shown': '8000'}),
+            ('POST', '/api/v1/coach/lesson_links') => jsonReply(201, {
+              'lesson_id': lessonId,
+              'link': linkJson,
+            }),
+            _ => null,
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await typeIn(t, rateLabel, '95');
+      await t.tap(find.text('Send lesson link'));
+      await t.pumpAndSettle();
+      final sent = sentBody(app, 'POST', '/api/v1/coach/lesson_links');
+      expect(sent['hourly_rate_cents'], 9500);
+      expect(sent, isNot(contains('shown')));
+    });
+
+    testPhone('the price of a rate typed over stays away', (t) async {
+      final slow = Completer<ResponseBody>();
+      await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path != checkPath) return null;
+            return switch (o.queryParameters['hourly_rate_cents']) {
+              '9500' => slow.future,
+              '9000' => jsonReply(200, {...checkJson(), 'price': r'S$90'}),
+              _ => null,
+            };
+          },
+        ),
+        Routes.lessonLink,
+      );
+      for (final rate in ['95', '90']) {
+        await typeIn(t, rateLabel, rate);
+        await t.pump(const Duration(milliseconds: 500));
+      }
+      await t.pumpAndSettle();
+      expect(find.text(r'S$90'), findsOneWidget);
+      slow.complete(jsonReply(200, {...checkJson(), 'price': r'S$95'}));
+      await t.pumpAndSettle();
+      expect(find.text(r'S$90'), findsOneWidget);
+      expect(find.text(r'S$95'), findsNothing);
+    });
+
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();
       final app = await open(
@@ -490,6 +545,8 @@ void main() {
       expect(find.text('Note for Lisa'), findsOneWidget);
       await typeIn(t, 'Place', 'Condo court');
       await typeIn(t, 'Title', "Chloe's serve");
+      await typeIn(t, 'Note for Lisa', 'Bring water.');
+      await typeIn(t, 'Your private note', 'Often late.');
       await tapText(t, 'Send lesson link');
 
       expect(sentBody(app, 'POST', '/api/v1/coach/lesson_links'), {
@@ -501,8 +558,8 @@ void main() {
         'location_name': 'Condo court',
         'court_booker': 'student',
         'title': "Chloe's serve",
-        'note_for_student': '',
-        'private_note': '',
+        'note_for_student': 'Bring water.',
+        'private_note': 'Often late.',
       });
       // The lesson opens with "Share the link" up.
       expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
@@ -699,6 +756,65 @@ void main() {
         expect(find.text('Send a lesson link'), findsNothing);
       });
 
+      testPhone("can't be pressed while the lesson link is on its way", (
+        t,
+      ) async {
+        final app = await open(
+          t,
+          linksApp(reply: offering(offerJson)),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        await typeIn(t, 'Place', 'Condo court');
+        await t.pumpAndSettle();
+        expect(enabled(t, 'Book as confirmed'), isTrue);
+        final answer = slow(app);
+        await t.tap(find.text('Send lesson link'));
+        await t.pump();
+        expect(find.text('Sending…'), findsOneWidget);
+        expect(enabled(t, 'Book as confirmed'), isFalse);
+        answer();
+        await t.pumpAndSettle();
+        expect(enabled(t, 'Book as confirmed'), isTrue);
+      });
+
+      testPhone('answered once the coach is on Students, the students are '
+          'read again: the credit is less', (t) async {
+        const overview = '/api/v1/coach/students/overview';
+        final offer = offering(
+          offerJson,
+          post: (o) => o.path == '/api/v1/coach/lessons'
+              ? jsonReply(201, {'lesson_id': lessonId, 'notice': notice})
+              : null,
+        );
+        final app = await open(
+          t,
+          linksApp(
+            reply: (o) => o.path == overview
+                ? jsonReply(200, readExample('coach_students_overview'))
+                : offer(o),
+          ),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        await typeIn(t, 'Place', 'Condo court');
+        await tapText(t, 'Book as confirmed');
+        final gate = Completer<void>();
+        app.adapter.hold = gate.future;
+        await t.tap(find.widgetWithText(FilledButton, 'Book as confirmed'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        // Students answers; the booking is still on its way.
+        app.adapter.hold = null;
+        await goTo(t, app, Routes.students);
+        await t.pumpAndSettle();
+        expect(app.requestsTo('GET', overview), hasLength(1));
+        gate.complete();
+        await t.pumpAndSettle();
+        expect(find.text(notice), findsOneWidget);
+        expect(app.requestsTo('GET', overview), hasLength(2));
+      });
+
       testPhone('says why not, with no button, and goes when the student '
           'is changed', (t) async {
         const why =
@@ -880,6 +996,7 @@ void main() {
         expect(find.text(weekly['line']! as String), findsOneWidget);
         expect(find.text(offerJson['line']! as String), findsNothing);
         expect(find.text(weekly['price_note']! as String), findsOneWidget);
+        expect(find.text(r'S$80 a lesson'), findsOneWidget);
 
         await typeIn(t, 'Place', 'Condo court');
         await tapText(t, 'Book as confirmed');
@@ -1531,8 +1648,11 @@ void main() {
       await tapText(t, 'Edit details');
       expect(find.text('Change which lessons?'), findsOneWidget);
       await tapText(t, 'This and all future lessons');
+      final readAgain = await holdPages(t, app);
       await typeIn(t, 'Title', 'Serve practice');
       await tapText(t, 'Save');
+      // Home and Schedule show the lesson too.
+      expect(readAgain(), containsAll(['home', 'schedule']));
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'all_later',
         'title': 'Serve practice',
@@ -1900,6 +2020,38 @@ void main() {
       );
       await open(t, app, Routes.invite);
       expect(find.text('Strangers can find you.'), findsOneWidget);
+    });
+
+    testPhone('it asks where the trips start until the coach has picked it', (
+      t,
+    ) async {
+      final settings = readExample('coach_settings')! as Map<String, dynamic>;
+      final mine = settings['settings'] as Map<String, dynamic>;
+      Future<void> openWith(String? placeId) => open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/settings'
+              ? jsonReply(200, {
+                  ...settings,
+                  'settings': {...mine, 'trips_start_place_id': placeId},
+                })
+              : null,
+        ),
+        Routes.invite,
+      );
+      const line =
+          'Students who pick an area see the nearest coaches first. '
+          'Add where your trips start.';
+      await openWith('p1');
+      expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      await openWith(null);
+      expect(find.text(line), findsOneWidget);
+      await tapText(t, 'Pick where your trips start');
+      expect(
+        find.text('Where your trips start (an address or postal code)'),
+        findsOneWidget,
+      );
     });
 
     testPhone('Done asks before a half-typed student is lost', (t) async {

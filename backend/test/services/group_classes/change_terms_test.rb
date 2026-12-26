@@ -83,6 +83,12 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal("class_change_too_late", assert_raises(Requests::Refused) { change(rates: rates(7000, 7000)) }.code)
   end
 
+  test "a change can start with the last class" do
+    @series.update!(ends_on: "2026-12-30")
+    change(rates: rates(7000, 5000))
+    assert_equal [ Date.new(2026, 12, 30), Date.new(2026, 12, 30) ], [ @series.reload.next_on, @series.last_class_on ]
+  end
+
   test "a lower price is for the next class nobody's money is held for" do
     place = @first.places.first
     CardPayment.create!(group_class_place: place, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")

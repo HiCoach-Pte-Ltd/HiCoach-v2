@@ -130,6 +130,17 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     assert_equal [ held, [ "Withdrawal goes on", "Your withdrawal of #{sum} is no longer on hold. To be paid on Sun 13 Dec." ] ], news.call
   end
 
+  test "a coach whose account is switched off isn't told that staff hold a payout back, or let it go" do
+    asked = travel_to(saturday) { Coach::Withdraw.new(daniel, now: saturday).call }
+    daniel.user.update_columns(switched_off_at: saturday)
+    travel_to(saturday) do
+      hold = Payouts::Hold.new(asked.reload, by: approver, now: saturday)
+      hold.hold!("Two accounts with one name")
+      hold.release!
+    end
+    assert_empty Notification.where(user: daniel.user, kind: %w[payout_held payout_released])
+  end
+
   test "an Airwallex balance of exactly the total is enough" do
     with_payments do |fake|
       fake.balance = 139_956

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -466,6 +467,30 @@ void main() {
       );
       expect(m.storagePuts, hasLength(1));
       expect(m.requestsTo('PUT', '/api/v1/coach/media/video'), hasLength(1));
+    });
+
+    testPhone('a video is not attached once another coach has signed in', (
+      t,
+    ) async {
+      final gate = Completer<void>();
+      late final MediaApp m;
+      m = MediaApp(
+        picker: FakeMediaPicker(video: video()),
+        uploadsReply: (_) {
+          m.app.adapter.hold = gate.future;
+          return jsonReply(201, readExample('coach_media_upload'));
+        },
+      );
+      await m.open(t);
+      await t.tap(find.text('Add a video'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(m.storagePuts, hasLength(1));
+      await changeSignIn(t, m.app, another: true);
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(m.requestsTo('PUT', '/api/v1/coach/media/video'), isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testPhone('a video that did not arrive is told', (t) async {

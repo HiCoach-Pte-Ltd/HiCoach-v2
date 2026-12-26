@@ -64,6 +64,9 @@ class StudentHolidayDraft {
 
   bool get datesPicked => from != null && to != null;
 
+  /// What this is about: which holiday, whose, and the dates.
+  Object get asks => (mode, learnerId, holidayId, from, to);
+
   StudentHolidayDraft copyWith({
     DateTime? from,
     DateTime? to,
@@ -94,14 +97,14 @@ final studentHolidayProvider =
     );
 
 class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
-  Future<String>? _sending;
+  final _sending = <Object, Future<String>>{};
 
   @override
   StudentHolidayDraft? build() {
     ref.watch(
       sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
     );
-    _sending = null;
+    _sending.clear();
     return null;
   }
 
@@ -188,13 +191,13 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ),
       };
       final review = _parse(json);
-      // Dates picked since are a newer review's to show.
-      if (state?.from == draft.from && state?.to == draft.to) {
+      // Dates picked since, or another holiday, are a newer review's to show.
+      if (state?.asks == draft.asks) {
         state = state!.copyWith(review: AsyncData(review));
       }
       return review;
     } on ApiError catch (e, s) {
-      if (state?.from == draft.from && state?.to == draft.to) {
+      if (state?.asks == draft.asks) {
         state = state!.copyWith(review: AsyncError(e, s));
       }
       rethrow;
@@ -202,12 +205,15 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
   }
 
   /// Sets, changes or removes it, and answers the API's notice. A second
-  /// call while the first is on its way is the same call.
+  /// call while the first is on its way is the same call; another holiday's, or
+  /// one that waives the late charges after all, is its own.
   Future<String> submit() {
-    final running = _sending;
-    if (running != null) return running;
-    final call = _submit().whenComplete(() => _sending = null);
-    return _sending = call;
+    final draft = state;
+    if (draft == null) throw StateError('Nothing to send.');
+    final asks = (draft.asks, draft.waive);
+    return _sending[asks] ??= _submit().whenComplete(() {
+      _sending.remove(asks);
+    });
   }
 
   Future<String> _submit() async {
@@ -239,7 +245,7 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
     final notice = json['notice'];
     if (notice is! String) throw unexpectedAnswer;
     if (ref.mounted) {
-      state = state?.copyWith(notice: notice);
+      if (state?.asks == draft.asks) state = state!.copyWith(notice: notice);
       // The cancelled lessons leave Schedule and Home; the list changes.
       ref
         ..invalidate(scheduleProvider)

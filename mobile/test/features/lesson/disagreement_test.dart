@@ -180,6 +180,7 @@ void main() {
     await t.tap(find.text('Send your side'));
     await t.pumpAndSettle();
     expect(find.text('Your side'), findsOneWidget);
+    final readAgain = await holdPages(t, a);
     await t.enterText(find.byType(TextField), 'We finished at 12.');
     await t.tap(find.text('Send'));
     await t.pumpAndSettle();
@@ -188,6 +189,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Send your side'), findsNothing);
+    // It no longer waits for Daniel there either.
+    expect(readAgain(), ['home', 'schedule', 'requests']);
   });
 
   testPhone('a disagreement does not bring the alarm up', (t) async {

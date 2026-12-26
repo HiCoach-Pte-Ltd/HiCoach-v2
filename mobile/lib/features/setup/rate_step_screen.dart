@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -86,10 +87,12 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final notifier = ref.read(sportsProvider.notifier);
+    final still = ref.read(apiClientProvider).samePerson();
     try {
       // Every rate typed is sent, also when the coach leaves before the last.
       await keepUntilDone(context, sportsProvider, () async {
         for (final entry in rates.entries) {
+          still();
           await notifier.setFirstRate(entry.key.id, entry.value);
         }
       });

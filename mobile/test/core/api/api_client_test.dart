@@ -42,6 +42,7 @@ ApiClient client(
   void Function(String? words)? onRefusedPage,
   void Function()? onAnswerLost,
   void Function(DateTime now)? onServerTime,
+  String? Function()? signedIn,
   bool isWeb = false,
 }) {
   final dio = Dio()..httpClientAdapter = adapter;
@@ -53,11 +54,74 @@ ApiClient client(
     onRefusedPage: onRefusedPage,
     onAnswerLost: onAnswerLost,
     onServerTime: onServerTime,
+    signedIn: signedIn,
     isWeb: isWeb,
   );
 }
 
 void main() {
+  for (final (asked, now, kept) in [
+    ('u1', 'u1', true),
+    // Signing in: asked by nobody yet.
+    (null, 'u1', true),
+    ('u1', null, false),
+    ('u1', 'u2', false),
+  ]) {
+    test('asked by $asked and answered to $now: '
+        '${kept ? 'answered' : 'left out'}', () async {
+      final said = <Object?>[];
+      for (final status in [200, 409]) {
+        String? who = asked;
+        final api = client(
+          FakeAdapter((_) {
+            who = now;
+            return json(
+              status,
+              status == 200
+                  ? {'ok': true}
+                  : {
+                      'error': {'code': 'taken', 'message': 'Taken.'},
+                    },
+            );
+          }),
+          InMemoryTokenStore(),
+          signedIn: () => who,
+          onAnswerLost: () => said.add('lost'),
+        );
+        for (final ask in [
+          () => api.post('/api/v1/things'),
+          () => api.download('/api/v1/thing'),
+        ]) {
+          who = asked;
+          try {
+            await ask();
+            said.add('ok');
+          } on ApiError catch (e) {
+            said.add(e.status);
+          }
+        }
+      }
+      expect(said, kept ? ['ok', 'ok', 409, 409] : [401, 401, 401, 401]);
+    });
+  }
+
+  test('nothing is sent when the sign-in changes before the token is '
+      'read', () async {
+    var who = 'u1';
+    final adapter = FakeAdapter((_) => json(200, {'ok': true}));
+    final api = client(adapter, InMemoryTokenStore(), signedIn: () => who);
+    for (final ask in [
+      () => api.post('/api/v1/things'),
+      () => api.download('/api/v1/thing'),
+    ]) {
+      who = 'u1';
+      final answer = ask();
+      who = 'u2';
+      await expectLater(answer, throwsA(isA<ApiError>()));
+    }
+    expect(adapter.requests, isEmpty);
+  });
+
   test(
     'get sends the bearer token and the query, returns the JSON map',
     () async {

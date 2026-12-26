@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -67,9 +69,10 @@ TestApp weatherApp({
     reply: (o) {
       if (o.method == 'POST' &&
           o.path.startsWith('$lessonPath/${noShow ? 'no_show' : 'weather'}_')) {
+        // Refused, it was answered already.
+        waiting = false;
         final custom = answer?.call(o.path.split('/').last);
         if (custom != null) return custom;
-        waiting = false;
         return jsonReply(200, lesson(waiting: false));
       }
       return switch (o.path) {
@@ -237,6 +240,8 @@ void main() {
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(find.text('test message for not_waiting'), findsAtLeastNWidgets(1));
+    // It no longer waits, so it goes.
+    expect(alarm, findsNothing);
   });
 
   testPhone("the lesson shows Lisa's report and takes the answer", (t) async {
@@ -247,11 +252,24 @@ void main() {
     expect(section, findsOneWidget);
     expect(find.text(line), findsOneWidget);
     expect(find.text(answerBy), findsOneWidget);
+    final gate = Completer<void>();
+    app.adapter.hold = gate.future;
     await t.tap(find.text('Agree'));
+    await t.pump();
+    // A second tap, or the other answer, sends nothing more.
+    await t.tap(find.text('Sending…'));
+    await t.tap(find.text('Say no'));
+    await t.pump();
+    app.adapter.hold = null;
+    gate.complete();
     await t.pumpAndSettle();
     expect(
       app.requestsTo('POST', '$lessonPath/weather_report/agree'),
       hasLength(1),
+    );
+    expect(
+      app.requestsTo('POST', '$lessonPath/weather_report/decline'),
+      isEmpty,
     );
     expect(section, findsNothing);
     expect(find.text('Weather recorded. Lisa Moh is told.'), findsOneWidget);

@@ -38,7 +38,8 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     assert_equal [ "S$400 in the last 3 months, not counting the old app", "S$400 in the last 12 months, not counting the old app",
                    "S$400 in 2026, not counting the old app", "S$400 in total, not counting the old app" ], lines.("2026-12-12 08:45")
     assert_equal [ "S$0 in the last 3 months", "S$400 in the last 12 months, not counting the old app" ], lines.("2027-01-04 08:45").first(2)
-    assert_equal "S$0 in the last 12 months", lines.("2027-10-02 08:45").second, "October 2026 began on the day of the move"
+    assert_equal "S$400 in the last 12 months", lines.("2027-09-02 08:45").second, "October 2026 began on the day of the move"
+    assert_equal "S$0 in the last 12 months", lines.("2027-10-02 08:45").second
     assert_equal "S$0 in 2027", trend("2027", at: t("2027-10-02 08:45"))[:total_line]
     in_months = Coach::EarningsTrend.new(coach, months: [ Date.new(2026, 10, 1) ], now: t("2026-12-12 08:45")).call
     assert_equal "S$400 in these months", in_months[:total_line], "Earnings says it above its own graph"

@@ -15,7 +15,7 @@ module OldScreens
     class_join: %i[dearer place window gone away card same], class_wait: %i[dearer place same], class_leave: %i[time gone phone same], coach_class_cancel: %i[time joined phone same],
     late_choice: %i[joined phone same], class_terms: %i[dearer same], new_lesson: %i[away dearer same],
     price_sheet: %i[began raised dearer same], package_form: %i[dearer same],
-    link: %i[place court window gone away card phone same], package: %i[shorter dearer removed card phone same],
+    link: %i[place court window gone away card phone same], package: %i[shorter dearer removed booked card phone same],
     book: %i[window dearer taken away card phone same], accept_booking: %i[gone phone same], withdraw: %i[phone same]
   }.freeze
   Screen = Struct.new(:kind, :change, :who, :about, :read, :says, :press, :over, :due, :answer, :said, keyword_init: true)
@@ -107,6 +107,7 @@ module OldScreens
     said.grep_v(/\AYou add a card next/).map { _1.gsub(LET_GO, "").chomp(".").sub(HELD, 'At most \2 for each student').sub("is held on your card, not taken", "is paid by card")
                                                        .sub(/\AYou're on holiday on (.*), so that week/, '\1 is taken, so that week')
                                                        .sub("on lessons you've booked or asked for", "on lessons you've booked").sub(HELD_NOW, "Each")
+                                                       .sub("is held on your card 6 days before the lesson", "is held on your card when you accept")
                                                        .sub(/Nobody has joined yet|Its (\d+ )?students? (is|are) told, and nobody is charged/, "nobody pays") }
   end
 
@@ -116,8 +117,10 @@ module OldScreens
     return true if s.kind == :cancel_all && (is - was).empty?
     # A weekly lesson that began since (broken_promise looks whether it kept its price), or that ended.
     return true if s.kind == :price_sheet && [ was - is, is - was ].map { |lines| lines.map { _1[/.+? S\$/] } }.reduce(:&).empty?
-    # A lesson of their own at the same time is gone, or the class on a day they are away.
-    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/\.? (This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } }.uniq.one?
+    # The students left, so cancelling the class costs the coach nothing.
+    return true if s.kind == :coach_class_cancel && [ was - is, is - was ] == [ [ "Students have joined" ], [ "Nobody has joined" ] ]
+    # A lesson of their own at the same time is gone or was moved there, or the class on a day they are away.
+    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/(\A|\.? )(This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } - [ "" ] }.uniq.one?
     # A place opened, so joining the waiting list gives it at once (GroupClasses::JoinWaitingList): when, where and price
     # are as shown. The page has no waiting list then, so only those are read (screen_class_join).
     return true if s.kind == :class_wait && (is - was).empty?
@@ -188,6 +191,7 @@ module OldScreens
 
   # --- what is on the screen, and the press ---------------------------------------------------------------------------
 
+  RENEWS = /With "Renew automatically" on, .+? credit\. ?/
   def shown(part) = part.to_h.select { |k, _| k.start_with?("shown", "seen_") }.compact
   def soon = now + 20.minutes..now + 9.hours
 
@@ -437,19 +441,21 @@ module OldScreens
       press: ->(b) { call(:post, u, "coach/lesson_links", p.merge(shown(b)), note: "OLD") } }
   end
 
-  def screen_package(_change)
+  # With "Renew automatically" on in half of them. booked: lessons booked meanwhile use all of its credit, so that it renews at once.
+  def screen_package(change)
+    hours, renews = change == :booked ? [ 2, true ] : [ 4, chance(0.5) ]
     s = pick(live_students) or return
     coach = favourite_coach(s)
     return if @gone[coach.user_id]
 
     add_card(s) unless card?(s)
     # A package that nobody else's screen is about: what is changed here is its own.
-    pack = Package.create!(coach_profile: coach, sport: @tennis, hours: 4, price_cents: coach.coach_sports.minimum(:hourly_rate_cents) * 4 - 100, payout: "per_lesson", expiry_weeks: 26)
+    pack = Package.create!(coach_profile: coach, sport: @tennis, hours: hours, price_cents: coach.coach_sports.minimum(:hourly_rate_cents) * hours - 100, payout: "per_lesson", expiry_weeks: 26)
     code = call(:post, s, "student/coaches/#{coach.slug}/packages/#{pack.id}/pick")["code"] or return
     path = "student/package_links/#{code}"
     { who: s, about: pack, read: -> { call(:get, s, path) },
-      says: ->(b) { [ b["title"], *b["rows"].map { "#{_1['label']}: #{_1['value']}" }, *b["buy"].values_at("payment_line", "paying_with") ].compact if b["buy"] && !b.dig("buy", "blocked") },
-      press: ->(b) { call(:post, s, "#{path}/buy", { auto_renew: false, latest_purchase: b.dig("buy", "latest_purchase") }.compact.merge(shown(b)).merge(shown(b["buy"])), note: "OLD") } }
+      says: ->(b) { [ b["title"], *b["rows"].map { "#{_1['label']}: #{_1['value']}" }, renews ? b["buy"]["payment_line"] : b["buy"]["payment_line"].to_s.sub(RENEWS, ""), b["buy"]["paying_with"] ].compact if b["buy"] && !b.dig("buy", "blocked") },
+      press: ->(b) { call(:post, s, "#{path}/buy", { auto_renew: renews, latest_purchase: b.dig("buy", "latest_purchase") }.compact.merge(shown(b)).merge(shown(b["buy"])), note: "OLD") } }
   end
 
   def screen_book(change)
@@ -588,6 +594,19 @@ module OldScreens
     s = pick(live_students.select { card?(_1) }) or return
     fine(s)
     call(:post, s, "student/group_classes/#{c.shared_code}/join", group_params(s), note: "BEHIND").ok?
+  end
+
+  # Lessons on the card, booked by the one who has the package open, and accepted.
+  def behind_booked(pack)
+    s, coach = @screen.who, coach_of(pack)
+    Array.new(2) do
+      p = book_params(s, coach, repeat: false) or next
+      at = free_time(coach, 120, from: 30.hours) or next
+      next unless call(:post, s, "student/coaches/#{coach.slug}/booking", p.merge(sport_id: pack.sport_id, times: [ iso(at) ], length: 120), note: "BEHIND").ok?
+
+      l = Lesson.where(payer_id: s.id, status: "waiting_for_coach").order(:created_at, :id).last
+      l && call(:post, coach_user(coach), "coach/bookings/#{l.id}/accept", note: "BEHIND").ok?
+    end.any?
   end
 
   # Another card, saved on another phone.

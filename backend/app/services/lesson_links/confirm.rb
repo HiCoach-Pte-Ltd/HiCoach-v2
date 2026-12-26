@@ -189,9 +189,7 @@ module LessonLinks
         claim(lesson)
         lesson.reload.update!(agreed) if agreed
         skipped, ending = @link.recurring_series ? confirm_series : [ confirm_lesson(lesson.reload), nil ]
-        CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
-          pair.joined_on = @now.in_time_zone.to_date
-        end
+        CoachStudent.join!(@coach, payer: @user, learner: lesson.reload.learner, on: @now.in_time_zone.to_date)
         # The credit is taken as the lesson is confirmed: by then its last day can be over, or another lesson have it.
         # Money the card paid already (TakenEarly) pays for the lesson whatever credit it takes.
         refuse_other_price(Lessons::Payment.new(lesson, now: @now).card_cents) unless Payments::TakenEarly.waiting(lesson)

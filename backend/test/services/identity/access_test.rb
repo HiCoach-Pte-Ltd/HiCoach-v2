@@ -131,6 +131,23 @@ class Identity::AccessTest < ActiveSupport::TestCase
     assert_empty ActionMailer::Base.deliveries
   end
 
+  test "the account's email is changed in the same moment: neither a reset code nor a first Google sign-in opens it" do
+    lisa = users(:lisa)
+    email = lisa.email
+    code = emailed_code(lisa, Identity::PasswordReset::PURPOSE)
+    before = lisa.reload.encrypted_password
+    find = Identity::Access.method(:by_email)
+    taken = lambda do |asked|
+      find.call(asked)&.tap { |found| User.where(id: found.id).update_all(email: "may@example.sg") }
+    end
+    Identity::Access.stub(:by_email, taken) do
+      assert_raises(Identity::PasswordReset::Refused) { Identity::PasswordReset.finish(email: email, code: code, password: "new-horse-battery", place: "app") }
+      User.where(id: lisa.id).update_all(email: email)
+      assert_raises(Identity::InvalidToken) { Identity::SocialLogin.google({ uid: "g-new", email: email, name: "Lisa", hd: "example.sg" }, adult: true) }
+    end
+    assert_equal [ before, nil ], lisa.reload.values_at(:encrypted_password, :google_uid)
+  end
+
   test "a reset code sent before the account was switched off sets no password" do
     lisa = users(:lisa)
     code = emailed_code(lisa, Identity::PasswordReset::PURPOSE)

@@ -374,6 +374,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         body = page
         assert_includes body, "Waits: new bank account, since Sun 13 Dec. It can be sent from Sun 20 Dec"
         assert_not_includes body, "Send again now"
+        assert_includes body, "None of the payouts below can be sent yet: each row says why."
+        assert_not_includes body, "This list comes to"
         assert_select "form[action='#{approve_admin_payouts_path}']", 0
       end
 
@@ -479,7 +481,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
       with_payments do |fake|
         body = page
-        assert_includes body, "<strong>S$0</strong> for 0 payouts"
+        assert_includes body, "None of the payouts below can be sent yet: each row says why."
         assert_not_includes body, "Approve and send"
         assert_includes approve(count: 0, total_cents: 0), "There is nothing to send."
         assert_empty fake.payouts

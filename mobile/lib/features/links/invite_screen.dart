@@ -23,6 +23,8 @@ import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../settings/settings_controller.dart';
+import '../settings/settings_sheets.dart' show PickTripsStart;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
 import 'link_models.dart';
@@ -203,10 +205,12 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final list = ref.read(inviteListProvider.notifier);
     final contacts = ref.read(contactsPickerProvider);
+    final still = ref.read(apiClientProvider).samePerson();
     final first = _noneYet;
     await keepUntilDone(context, inviteListProvider, () async {
       for (final contact in await contacts.pick()) {
         try {
+          still();
           await list.add(contact.name, contact.mobile);
         } on Object catch (e) {
           // Signed out: nothing after this one can be added either.
@@ -429,6 +433,7 @@ class _BookingPageCard extends ConsumerWidget {
     final c = context.colors;
     final sharing = ref.read(sharingProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final start = ref.watch(settingsProvider);
     return Container(
       padding: const EdgeInsets.all(HiCoachShape.space16),
       decoration: BoxDecoration(
@@ -516,6 +521,21 @@ class _BookingPageCard extends ConsumerWidget {
               ),
             ],
           ),
+          // Set-up asks for it nowhere else. Gone once it is picked.
+          if (page.toBook == null &&
+              start.hasValue &&
+              start.value?.tripsStartPlaceId == null) ...[
+            const Divider(),
+            Text(
+              'Students who pick an area see the nearest coaches first. Add '
+              'where your trips start.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PickTripsStart(onClosed: () {}),
+            ),
+          ],
         ],
       ),
     );

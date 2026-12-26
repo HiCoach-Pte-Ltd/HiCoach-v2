@@ -1624,6 +1624,20 @@ void main() {
       expect(_lastBody(app)['repeat'], false);
     });
 
+    testPhone('closed without an answer, nothing is booked', (t) async {
+      final app = await _book(t, _app(details: _details(weekly: true)));
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsOneWidget);
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), isEmpty);
+      // And it is asked again.
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsOneWidget);
+    });
+
     testPhone('"Repeat every week" sends the weekly request', (t) async {
       final app = await _book(t, _app(details: _details(weekly: true)));
       await _toDetails(t);
@@ -2304,6 +2318,33 @@ void main() {
       expect(sent, hasLength(2));
       expect(sent.last.data, sent.first.data);
       expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone('a double tap books once', (t) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      final book = find.widgetWithText(FilledButton, 'Book now');
+      await t.tap(book);
+      await t.tap(book);
+      await t.pumpAndSettle();
+      expect(_requests(app, 'POST', _booking), hasLength(1));
+    });
+
+    testPhone('booked from a lesson on Lessons, Lessons is read again', (
+      t,
+    ) async {
+      const lessons = '/api/v1/student/lessons';
+      final app = _app();
+      await app.pump(t);
+      final router = app.container.read(routerProvider)
+        ..go(Routes.studentLessons);
+      await t.pumpAndSettle();
+      unawaited(router.push(Routes.studentBook('daniel-reyes')));
+      await t.pumpAndSettle();
+      await _toDetails(t);
+      final read = _requests(app, 'GET', lessons).length;
+      await _ask(t);
+      expect(_requests(app, 'GET', lessons).length, greaterThan(read));
     });
 
     testPhone('while it is sent, the button turns and says so', (t) async {

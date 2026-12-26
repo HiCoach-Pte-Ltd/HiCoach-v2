@@ -239,6 +239,7 @@ class _PlannedRises extends ConsumerWidget {
         const SnackBar(content: Text('Rise called off. Students are told.')),
       );
     } on ApiError catch (e) {
+      if (e.status == 401) return;
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
       // Started, or called off on another phone.
       if (context.mounted && refused(e)) ref.invalidate(plannedRisesProvider);

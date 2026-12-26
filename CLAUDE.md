@@ -107,6 +107,12 @@ Joshua asks for a merge in chat.
   `principle-boundary-discipline` for validation and API input, `principle-model-the-domain` for
   stateful rules (lesson, booking, credit and payout states), and `principle-prove-it-works` before
   calling anything done.
+- Five skills from ECC (Joshua, 26 Dec 2026) are reference for the tools the app is built with:
+  `rails-patterns` and `rails-security` for backend work, `dart-flutter-patterns` when writing the app,
+  `flutter-dart-code-review` when reviewing it, and `postgres-patterns` for tables, indexes and slow
+  queries. Where one differs from this file, `backend/CLAUDE.md`, `mobile/CLAUDE.md`, the spec or the
+  way the code already does it, the project wins. No gem, package or new folder is added because a
+  skill shows one. The differences already found are in `.claude/skills/README.md`.
 - Before changing an unfamiliar area, use `how` (how it works) and `why` (why it was built that
   way). For a risky change, money or credits above all, run `blast-radius` before opening the
   pull request.

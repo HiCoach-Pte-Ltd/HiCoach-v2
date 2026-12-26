@@ -475,6 +475,7 @@ module Packages
         payer.roles |= [ "student" ]
         payer.save!(validate: false)
       end
+      CoachStudent.bought(purchase.coach_profile, payer: payer, on: Credits.today(now))
       Earn.bought(purchase, now: now)
       Notify.record(user: purchase.coach_profile.user, kind: "package_bought",
                     data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,

@@ -32,6 +32,12 @@ module Coach
       assert_equal 3, SeriesWeek.where(recurring_series: ravi, status: "skipped", reason: "coach").count
     end
 
+    test "52 weeks can be skipped at once, and not 53" do
+      skip = ->(weeks) { SeriesWeekSkip.new(coach, ravi, dates: (0...weeks).map { (Date.new(2027, 1, 18) + _1.weeks).iso8601 }, now: now).call }
+      assert_equal "invalid_date", assert_raises(::Requests::Refused) { skip.(53) }.code
+      assert_equal 52, skip.(52)[:dates].size
+    end
+
     test "several weeks: one that can't be skipped refuses them all, and nothing changes" do
       skip(ravi, "2027-01-25")
       assert_no_difference(%w[SeriesWeek.count Notification.count]) do
