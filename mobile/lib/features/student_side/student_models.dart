@@ -796,6 +796,7 @@ class GroupClassPage {
               way: jsonString(o, 'way'),
               button: jsonString(o, 'button'),
               apiPath: jsonString(o, 'api_path'),
+              shown: o['shown'] as String?,
             ),
             null => null,
           },
@@ -1018,7 +1019,7 @@ typedef ClassWait = ({
   String learnerId,
   String line,
   String button,
-  ({String way, String button, String apiPath})? otherWay,
+  ({String way, String button, String apiPath, String? shown})? otherWay,
 });
 
 /// What joining a class, or its waiting list, asks first: who, the lines
@@ -1029,6 +1030,7 @@ class ClassJoinStep {
       lines = jsonStrings(j, 'lines'),
       oneWeek = j['one_week'] == null ? const [] : jsonStrings(j, 'one_week'),
       oneWeekClass = jsonOptString(j, 'one_week_class'),
+      shown = j['shown'] as String?,
       button = jsonString(j, 'button'),
       blocked = switch (jsonOptMap(j, 'blocked')) {
         final b? => (
@@ -1069,6 +1071,11 @@ class ClassJoinStep {
   /// that week only, or its waiting list, is refused rather than made for the
   /// week after.
   final String? oneWeekClass;
+
+  /// What the class cost, and when and where it was, as it was read. Sent back
+  /// as it is: when that has changed since, nobody joins ([shownChanged]).
+  /// Null from an older server.
+  final String? shown;
 
   /// "Add to the class", "Join the waiting list".
   final String button;
