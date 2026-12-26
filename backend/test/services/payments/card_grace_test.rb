@@ -610,6 +610,51 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "a lesson they were told about, then moved so that it needs the card sooner, is asked about at once, and once" do
+    give_card(sarah)
+    with_payments do
+      later = lesson_on(29)
+      card = sarah.payment_cards.sole
+      card.update!(status: "disabled")
+      travel_to(now) { Payments::CardStopped.tell(card, now: now) }
+      run_at(now + 5.minutes)
+      assert_empty told
+
+      # Its card is needed by 13 Dec, 9 am now, before the next reminder at 10 am.
+      later.update!(starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+      2.times { run_at(now + 10.minutes + _1.minutes) }
+      assert_match(/Add your card by Sun 13 Dec, 9:00 am, or the lesson is cancelled/, told.sole.body)
+
+      # The other way, they have longer than they were told: that waits for the next reminder.
+      later.update!(starts_at: t("2026-12-14 09:30"), ends_at: t("2026-12-14 10:30"))
+      run_at(now + 20.minutes)
+      assert_equal 1, told.count
+
+      later.update!(starts_at: t("2026-12-14 08:30"), ends_at: t("2026-12-14 09:30"))
+      run_at(now + 25.minutes)
+      assert_equal 2, told.count
+      assert_match(/by Sun 13 Dec, 8:30 am/, told.last.body)
+    end
+  end
+
+  test "a lesson moved later and back again is asked about at once: the last notice counts, not an earlier one with the same time" do
+    joined
+    lesson = lesson_on(14, at: "09:00")
+    with_payments do
+      run_at(t("2026-12-11 10:00"))
+      assert_match(/by Sun 13 Dec, 9:00 am/, told.sole.body)
+
+      lesson.update!(starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+      run_at(t("2026-12-12 10:00"))
+      assert_match(/by Wed 16 Dec, 9:00 am/, told.last.body)
+
+      lesson.update!(starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+      2.times { run_at(t("2026-12-12 12:00") + _1.minutes) }
+      assert_equal 3, told.count
+      assert_match(/by Sun 13 Dec, 9:00 am/, told.last.body)
+    end
+  end
+
   test "credit that pays for all of it, for somebody who joined here: nothing is asked" do
     joined
     give_credit(sarah, 60)
