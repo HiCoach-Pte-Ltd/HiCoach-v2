@@ -888,6 +888,45 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal 1, CoachEarning.where(lesson: soon).count
   end
 
+  # Its S$80 was held, her bank dropped it the evening before, and it couldn't be held again: the coach decides (LostHold).
+  def hold_lost_for(fake)
+    card = give_card(sarah)
+    soon
+    run_at(now)
+    held = soon.card_payments.sole
+    fake.intent_becomes(held.intent_id, "CANCELLED")
+    Payments::Sync.new(held, now: t("2026-12-12 15:00")).call
+    yield card
+    run_at(lost_at)
+  end
+
+  def lost_at = t("2026-12-12 15:05")
+
+  # What the one who pays reads on the lesson's page in the app and on Home, both of which hicoach.app shows too.
+  def assert_only_the_lost_hold(next_step)
+    page = student_page(lost_at)
+    assert_equal [ "We can't hold the payment for this lesson any more. #{next_step}" ],
+                 Student::App::LessonScreen.new(page, sarah, now: lost_at).call[:alerts]
+    home = Student::Home.new(sarah.reload, now: lost_at)
+    assert_equal "1 payment to fix", home.to_approve_title
+    assert_nil home.expired_card
+  end
+
+  { "declined" => ->(fake, _) { fake.decline_with = "issuer_declined" },
+    "gone" => ->(_, card) { card.update!(status: "disabled") } }.each do |what, happens|
+    test "its hold was lost and the card is #{what}: the payer reads that the coach can call it off, not that it goes ahead" do
+      with_payments do |fake|
+        hold_lost_for(fake) { |card| happens.call(fake, card) }
+        assert soon.reload.lost_hold.waiting?
+        assert_only_the_lost_hold "Fix it now: until it's held, Daniel can call the lesson off."
+        assert_empty reminders
+
+        travel_to(lost_at) { Payments::AnswerLostHold.new(soon, teach: true, by: users(:daniel), now: lost_at).call }
+        assert_only_the_lost_hold "Daniel is still teaching it. Fix it now, or your card is tried again when the lesson ends."
+      end
+    end
+  end
+
   # The card came over with her, and Airwallex itself won't have it (M214).
   def card_from_old_app
     give_card(sarah).tap { V1Import.create!(v1_table: "payment_methods", v1_id: SecureRandom.uuid, v2_table: "payment_cards", v2_id: _1.id, created_at: now) }
