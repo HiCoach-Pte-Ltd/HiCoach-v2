@@ -78,6 +78,14 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "/admin/coaches/#{coach.id}"
     assert_not_includes response.body, "/admin/coaches/#{coach_profiles(:mei).id}"
 
+    # The one who joined last stands first, and a search looks through the list that is open.
+    coach.update!(created_at: 1.minute.from_now, verified_at: nil)
+    coach_profiles(:mei).update!(created_at: 2.minutes.from_now, verified_at: Time.current)
+    get "/admin/coaches"
+    assert_equal [ coach_profiles(:mei), coach ].map { "/admin/coaches/#{_1.id}" }, css_select("tbody a.admin-row-link").first(2).map { _1["href"] }
+    get "/admin/coaches", params: { view: "verified", q: "daniel" }
+    assert_select ".admin-empty", "No coach matches “daniel”."
+
     # A WhatsApp number finds the coach too, here and on Lessons and All chats.
     number = coach.user.whatsapp_number.delete_prefix("+65").insert(4, " ")
     get "/admin/coaches", params: { q: number }

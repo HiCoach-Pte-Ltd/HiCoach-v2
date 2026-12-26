@@ -242,6 +242,25 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a word HiCoach doesn't allow, or more times than Daniel takes, goes back to the picker with the times and the note" do
+    coach.update!(reschedule_times_limit: 2)
+    words, ENV["BLOCKED_WORDS"] = ENV["BLOCKED_WORDS"], "rascal"
+    times = %w[2026-12-13T09:00:00+08:00 2026-12-16T07:00:00+08:00 2026-12-16T08:00:00+08:00]
+    at_sample_time do
+      sign_in_as_lisa
+      [ [ times.first(2), "Move it, you rascal." ], [ times, "Morning is best." ] ].each do |picked, note|
+        post "#{page}/move", params: { times: picked, note: note, scope: "this_lesson" }
+        assert_equal 0, RescheduleRequest.where(lesson: lesson).count
+        follow_redirect!
+        assert_select ".web-error[role=alert]"
+        assert_select "textarea[name=note]", text: note
+        assert_equal picked, css_select("input[name='times[]'][checked]").map { _1["value"] }.uniq.sort
+      end
+    end
+  ensure
+    ENV["BLOCKED_WORDS"] = words
+  end
+
   test "a time ticked among the suggestions and on its day is one time" do
     at_sample_time do
       sign_in_as_lisa

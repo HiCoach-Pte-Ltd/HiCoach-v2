@@ -372,14 +372,14 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
               ? 'No last day'
               : '${SgFormat.day(endsOn)} ${endsOn.year}',
           icon: Symbols.calendar_today_rounded,
-          onTap: _pickLastDay,
+          onTap: _sending ? null : _pickLastDay,
         ),
         if (endsOn != null)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               key: const ValueKey('promo-ends-on-clear'),
-              onPressed: () => edited(() => _endsOn = null),
+              onPressed: _sending ? null : () => edited(() => _endsOn = null),
               child: const Text('Remove the last day'),
             ),
           ),

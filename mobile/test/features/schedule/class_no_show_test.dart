@@ -148,6 +148,36 @@ void main() {
     expect(find.text('I was there'), findsNothing);
   });
 
+  testPhone("of two reports, the answer is to that student's and is said", (
+    t,
+  ) async {
+    const second = '/api/v1/coach/group_classes/$classId/no_show_reports/2';
+    final details = _class(_report);
+    ((details['group_class'] as Map)['no_show_reports'] as List).add({
+      ..._report,
+      'id': '2',
+      'learner_name': 'Nina Park',
+    });
+    final app = classApp(
+      details: details,
+      reply: (o) => o.method == 'POST' ? jsonReply(200, details) : null,
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.groupClass(classId));
+    await t.pumpAndSettle();
+    final nina = find.bySemanticsLabel('I was there, Nina Park');
+    await t.ensureVisible(nina);
+    await t.pumpAndSettle();
+    final answer = slow(app);
+    await t.tap(nina);
+    await t.pump();
+    expect(find.text('Sending…'), findsOneWidget);
+    answer();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$second/decline'), hasLength(1));
+    expect(find.text('Saved. They are told you were there.'), findsOneWidget);
+  });
+
   // The weather one stops the class for everybody.
   const weatherPath =
       '/api/v1/coach/group_classes/$classId/student_weather/place-1';
@@ -205,6 +235,7 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$weatherPath/decline'), hasLength(1));
     expect(find.text(weather['line']!), findsNothing);
+    expect(find.text('Saved. They are told.'), findsOneWidget);
   });
 
   group('a disagreement about the place', () {
@@ -283,6 +314,49 @@ void main() {
       await t.tap(find.text('Photo 1'));
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', '$path/files/file-1'), hasLength(1));
+    });
+
+    testPhone("of two settled reports, words and files are that student's", (
+      t,
+    ) async {
+      const second = '/api/v1/coach/group_classes/$classId/disagreements/2';
+      final details = settled(disagree: form);
+      Map<String, dynamic> nina(Map<String, dynamic> more) => {
+        ..._report,
+        'id': '2',
+        'learner_name': 'Nina Park',
+        'line': _settled,
+        'answer_by_line': null,
+        ...more,
+      };
+      final reports = (details['group_class'] as Map)['no_show_reports'] as List
+        ..add(nina({'disagree': form}));
+      final app = classApp(
+        details: details,
+        reply: (o) {
+          if (o.method != 'POST') return null;
+          reports.last = nina({
+            'disagreement': said('Nina is told.', [('You wrote', words)]),
+          });
+          return jsonReply(200, details);
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.groupClass(classId));
+      await t.pumpAndSettle();
+      final report = find.bySemanticsLabel('Report, Nina Park');
+      await t.ensureVisible(report);
+      await t.tap(report);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, words);
+      await t.pump();
+      await t.tap(find.widgetWithText(FilledButton, 'Send'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', second), hasLength(1));
+      await t.ensureVisible(find.text('Photo 1'));
+      await t.tap(find.text('Photo 1'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', '$second/files/file-1'), hasLength(1));
     });
 
     for (final another in [false, true]) {

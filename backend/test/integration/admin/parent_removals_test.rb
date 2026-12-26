@@ -19,6 +19,14 @@ class AdminParentRemovalsTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_student_path(lisa)
     assert_select "#people form input[name=parent_id][value=?]", tom.id
+    remove = admin_account_child_parent_removal_path(lisa, chloe)
+    assert_equal "Remove Tom Lee as a parent of Chloe? Only the parent link goes: lessons they booked stay theirs, and Tom Lee is told.",
+                 css_select("form[action='#{remove}']").sole["data-ask"]
+    # Refused, the page names the form and the box to put right.
+    post remove, params: { parent_id: tom.id, reason: " " }
+    follow_redirect!
+    assert_select "[data-refused][data-form='#{remove} '][data-field=reason]", "Write why you're removing this parent."
+    assert GuardianLink.exists?(parent: tom, learner: chloe)
 
     assert_difference("GuardianLink.count", -1) do
       post admin_account_child_parent_removal_path(lisa, chloe), params: { parent_id: tom.id, reason: "Separation order shown." }

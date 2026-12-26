@@ -551,4 +551,17 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(href="/chat/daniel-reyes")
     assert_includes response.body, "Message Daniel"
   end
+
+  # A browser counts a line break as one character against the box's 2,000 (maxlength) and sends it as two.
+  test "a message of 2,000 characters with line breaks, as the box lets her type it, is sent" do
+    typed = Array.new(20) { "x" * 99 }.join("\r\n")
+    assert_operator typed.gsub("\r\n", "\n").length, :<=, 2_000
+    travel_to(t("2026-12-12 08:45")) do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+      post "/chat/daniel-reyes/messages", params: { text: typed }
+      assert_redirected_to "/chat/daniel-reyes", css_select("#chat-error").text
+      post "/chat/daniel-reyes/report", params: { reason: Array.new(10) { "x" * 49 }.join("\r\n") }
+      assert_equal Chat::Report::NOTICE, flash[:chat_notice], flash[:chat_error]
+    end
+  end
 end

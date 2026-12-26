@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hi_coach/features/lesson/lesson_screen.dart';
@@ -13,6 +14,7 @@ import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:hi_coach/features/schedule/schedule_models.dart';
 
 import '../../support/fake_api.dart';
+import '../lesson/lesson_support.dart' show holdPages;
 import 'schedule_support.dart';
 
 Finder semantic(String label) => find.bySemanticsLabel(label);
@@ -153,6 +155,19 @@ void main() {
     // The answer read the request's notice: the bell asks for its number.
     expect(app.requestsTo('GET', bell), hasLength(bellAsked + 1));
     handle.dispose();
+  });
+
+  testPhone("an answer to Accept that can't be read says so, and Home, "
+      'Schedule and the list are read again', (t) async {
+    final app = scheduleApp(
+      answerReply: (_) => jsonReply(200, <String, dynamic>{}),
+    );
+    await openRequests(t, app);
+    final readAgain = await holdPages(t, app);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await confirmAccept(t);
+    expect(find.text(unreadableAnswer), findsOneWidget);
+    expect(readAgain(), containsAll(['requests', 'home', 'schedule']));
   });
 
   testPhone('Accept with nobody declined says only that it is confirmed', (

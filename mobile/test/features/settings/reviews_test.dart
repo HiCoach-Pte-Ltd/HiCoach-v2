@@ -190,6 +190,38 @@ void main() {
       expect(find.text(_example()['empty_line'] as String), findsOneWidget);
     });
 
+    testPhone('after a report, Older reviews is still there, and shows no '
+        'review twice', (t) async {
+      final first = _example()..['next_page'] = 2;
+      final again = (first['reviews'] as List).last as Map;
+      await _open(
+        t,
+        _app(
+          reviews: (page) => jsonReply(
+            200,
+            page == '2'
+                ? {
+                    ...first,
+                    'reviews': [again, _review(21)],
+                    'next_page': null,
+                  }
+                : first,
+          ),
+        ),
+      );
+      await _openSheet(t);
+      await t.tap(_send);
+      await t.pumpAndSettle();
+      expect(find.text(_reported), findsOneWidget);
+      final older = find.byKey(const ValueKey('reviews-older'));
+      expect(older, findsOneWidget);
+      await t.tap(older);
+      await t.pumpAndSettle();
+      expect(find.text('Ana21 T.'), findsOneWidget);
+      expect(find.text('${again['author']}'), findsOneWidget);
+      expect(find.text(_reported), findsOneWidget);
+    });
+
     testPhone('Older reviews adds the next page under the first', (t) async {
       final app = _app(
         reviews: (page) => page == '2'

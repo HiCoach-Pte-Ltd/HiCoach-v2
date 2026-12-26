@@ -169,6 +169,15 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the time somebody couldn't have is still known after signing in, so times near it are suggested" do
+    at_sample_time do
+      get "#{PAGE}?#{{ length: 60, wanted: "2026-12-16T17:30:00+08:00" }.to_query}"
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: css_select("#sign-in input[name=return_to]").first["value"] }
+      follow_redirect!
+      assert suggested.to_a.first.to_s.start_with?("Wed 16 Dec, "), "times near the one that was gone: #{suggested.inspect}"
+    end
+  end
+
   # Joshua, 22 Dec 2026: "I clicked 30min but it took so long for the page to load". The page fetches the other
   # lengths' parts and puts them in place of its own, so they have to be what the page at that length has.
   def parts = css_select("[data-length-part]").to_h { [ _1["data-length-part"], _1.inner_html.squish ] }

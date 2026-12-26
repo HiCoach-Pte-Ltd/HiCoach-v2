@@ -4,8 +4,11 @@
 <%= render "web/shared/head", back_path: return_path, back_label: @page.back_label, title: Disagreements::Page::FILES_LABEL %>
 
 <div class="web-detail">
+  <% if @error %>
+    <p class="web-error" role="alert"><%= @error %></p>
+  <% end %>
   <%= form_with url: "#{disagree_path}/files", method: :put, class: "web-sheet" do %>
-    <%= render "web/disagreements/add_files", form: @page.files_form, kept: [], needed: true %>
+    <%= render "web/disagreements/add_files", form: @page.files_form, kept: @kept || [], needed: true %>
     <button type="submit" class="web-button"><%= Disagreements::Page::SEND_LABEL %></button>
   <% end %>
 </div>

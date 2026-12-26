@@ -1223,6 +1223,53 @@ void main() {
       expect(find.text('No student or parent with that name.'), findsOneWidget);
     });
 
+    testPhone('the answer to words since typed over is not shown', (t) async {
+      final slow = Completer<void>();
+      final it = app(
+        search: (o) {
+          final zoes = (o.data as Map)['query'] == 'zoe';
+          final answer = jsonReply(200, {
+            'students': [zoes ? zoe : first.first],
+          });
+          return zoes ? slow.future.then((_) => answer) : answer;
+        },
+      );
+      await openPackages(t, it);
+      await tapKey(t, 'packages-send');
+      await type(t, 'zoe');
+      await type(t, 'student 1');
+      expect(find.text('Student 1'), findsOneWidget);
+      slow.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Student 1'), findsOneWidget);
+      expect(find.text('Zoe Ang'), findsNothing);
+    });
+
+    testPhone('opened from a card, the student picked meanwhile stays', (
+      t,
+    ) async {
+      final slow = Completer<void>();
+      final it = app();
+      final reply = it.adapter.reply;
+      it.adapter.reply = (o) => o.queryParameters['payer_id'] == null
+          ? reply(o)
+          : slow.future.then((_) => reply(o));
+      await it.pump(t);
+      it.container
+          .read(routerProvider)
+          .push(Routes.packageSendTo('zoe', 'pay-zoe'));
+      await t.pumpAndSettle();
+      await tapKey(t, 'send-student-m2');
+      slow.complete();
+      await t.pumpAndSettle();
+      await tapKey(t, 'send-package');
+      expect(
+        (it.requestsTo('POST', '/api/v1/coach/package_links').single.data
+            as Map)['student'],
+        {'learner_id': 'm2', 'payer_id': 'pay-m2'},
+      );
+    });
+
     testPhone('opened from the card of a student past the first 50, they are '
         'picked', (t) async {
       final it = app();

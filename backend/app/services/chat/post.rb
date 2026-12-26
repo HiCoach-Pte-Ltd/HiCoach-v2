@@ -29,7 +29,7 @@ module Chat
     end
 
     def call
-      body = @text.to_s.delete("\u0000").strip
+      body = @text.to_s.delete("\u0000").gsub("\r\n", "\n").strip
       refuse("message_empty") if body.empty?
       refuse("message_too_long") if body.length > Message::MAX_LENGTH
       # Not a card, whose words are HiCoach's own, nor staff.

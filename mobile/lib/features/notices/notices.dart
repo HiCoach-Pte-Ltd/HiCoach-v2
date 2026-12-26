@@ -84,6 +84,11 @@ class UnreadNotices extends Notifier<int> {
   /// The last [refresh] got no answer at all.
   bool noConnection = false;
 
+  /// Counts the notices the server took as read: a number asked for before
+  /// the last one may be older than the number that came with it.
+  int get reads => _reads;
+  int _reads = 0;
+
   void set(int count) {
     if (ref.mounted && count >= 0) state = count;
   }
@@ -93,6 +98,7 @@ class UnreadNotices extends Notifier<int> {
     final answer = await ref
         .read(apiClientProvider)
         .post('$_notices/$id/read', asks: true);
+    _reads++;
     set(jsonInt(answer, 'unread'));
   }
 
@@ -102,8 +108,10 @@ class UnreadNotices extends Notifier<int> {
   /// A failure keeps the last number and gives false. Called without waiting
   /// (resume, a push), so it lets no error out.
   Future<bool> refresh() async {
+    final reads = _reads;
     try {
       final answer = await ref.read(apiClientProvider).get('$_notices/unread');
+      if (ref.mounted && reads != _reads) return await refresh();
       noConnection = false;
       set(jsonInt(answer, 'unread'));
       // Newer than the number: a backend from before it sends none.
@@ -181,6 +189,8 @@ class NoticesController extends AsyncNotifier<NoticeList> {
   Future<NoticeList> build() async {
     _loads++;
     final api = ref.watch(apiClientProvider);
+    final unread = ref.read(unreadNoticesProvider.notifier);
+    final reads = unread.reads;
     final shown = state.value?.notices.length ?? 0;
     var list = NoticeList.fromJson(await api.get(_notices));
     while (list.notices.length < shown) {
@@ -188,7 +198,7 @@ class NoticesController extends AsyncNotifier<NoticeList> {
       if (next == null) break;
       list = _adding(list, await _page(next));
     }
-    if (ref.mounted) ref.read(unreadNoticesProvider.notifier).set(list.unread);
+    if (ref.mounted && reads == unread.reads) unread.set(list.unread);
     return list;
   }
 
@@ -202,13 +212,15 @@ class NoticesController extends AsyncNotifier<NoticeList> {
     final page = state.value?.nextPage;
     if (page == null) return;
     final loads = _loads;
+    final unread = ref.read(unreadNoticesProvider.notifier);
+    final reads = unread.reads;
     final more = await _page(page);
     if (!ref.mounted) return;
     if (loads != _loads) return loadMore();
     // Read again after the wait: a row may have been opened meanwhile.
     final shown = state.value;
     if (shown == null) return;
-    ref.read(unreadNoticesProvider.notifier).set(more.unread);
+    if (reads == unread.reads) unread.set(more.unread);
     state = AsyncData(_adding(shown, more));
   }
 
@@ -238,6 +250,8 @@ class NoticesController extends AsyncNotifier<NoticeList> {
   /// without waiting, so it lets no error out.
   Future<void> markRead(Notice notice) async {
     if (notice.read) return;
+    // A list on its way may be from before this row was read: it starts over.
+    final reading = state.isLoading;
     final shown = state.value;
     if (shown != null) {
       state = AsyncData(
@@ -253,6 +267,7 @@ class NoticesController extends AsyncNotifier<NoticeList> {
     final unread = ref.read(unreadNoticesProvider.notifier);
     try {
       await unread.markRead(notice.id);
+      if (ref.mounted && (reading || state.isLoading)) ref.invalidateSelf();
     } on Object {
       if (ref.mounted) ref.invalidateSelf();
       await unread.refresh();

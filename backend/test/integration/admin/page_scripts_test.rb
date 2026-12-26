@@ -116,4 +116,82 @@ class AdminPageScriptsTest < BrowserTest
       assert_equal [ "Kallang Tennis Centre", 90 ], [ lesson.reload.location_name, lesson.duration_minutes ]
     end
   end
+
+  test "an amount given back that is refused is still beside its own lesson, not beside the first one on the list" do
+    lessons = [ "2026-12-10 10:00", "2026-12-11 10:00" ].map do |at|
+      create_confirmed(learner: :chloe, payer: users(:lisa), paid_in_old_app: true, starts_at: t(at), ends_at: t(at) + 1.hour).tap do |lesson|
+        NoShows::Report.new(users(:lisa), lesson, now: t(at) + 20.minutes).call
+        NoShows::Answer.new(lesson, agree: true, now: t(at) + 30.minutes, by: users(:daniel)).call
+      end
+    end
+    approver_signed_in
+    open_page("/admin/unpaid_lessons")
+    amounts = -> { lessons.map { |lesson| find("form:has(input[value='#{lesson.id}']) [name=amount]").value } }
+    assert_equal %w[80.00 80.00], amounts.call
+    find("form:has(input[value='#{lessons.last.id}']) [name=amount]").set("84,50")
+    find("form:has(input[value='#{lessons.last.id}']) button").click
+    next_page { find(".admin-ask .admin-button:not(.admin-button-secondary)").click }
+    assert_text "Type what you gave back in dollars, like 80 or 80.50."
+    assert_equal [ "80.00", "84,50" ], amounts.call
+  end
+
+  test "why a parent is removed stays with that parent" do
+    chloe = learners(:chloe)
+    others = [ %w[tom Tom\ Lee], %w[ann Ann\ Lee] ].map { |login, name| User.create!(email: "#{login}@example.sg", name: name, roles: []) }
+    [ users(:lisa), *others ].each { GuardianLink.find_or_create_by!(parent: _1, learner: chloe) }
+    approver_signed_in
+    open_page("/admin/students/#{users(:lisa).id}")
+    ids = all("#people input[name=parent_id]", visible: :all).map(&:value)
+    find("form:has(input[value='#{ids.last}']) [name=reason]").set("Court order shown")
+    # Signed out and in again in another tab, so this page's token no longer counts.
+    execute_script("document.querySelectorAll('[name=authenticity_token]').forEach(function (box) { box.value = 'old'; })")
+    find("form:has(input[value='#{ids.last}']) button").click
+    next_page { find(".admin-ask .admin-button:not(.admin-button-secondary)").click }
+    assert_text "This page was out of date, so nothing was sent."
+    assert_equal [ "", "Court order shown" ], ids.map { |id| find("form:has(input[value='#{id}']) [name=reason]").value }
+  end
+
+  test "why a parent wasn't removed is said at that parent's own box" do
+    others = [ %w[tom Tom\ Lee], %w[ann Ann\ Lee] ].map { |login, name| User.create!(email: "#{login}@example.sg", name: name, roles: []) }
+    [ users(:lisa), *others ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }
+    approver_signed_in
+    open_page("/admin/students/#{users(:lisa).id}")
+    last = all("#people input[name=parent_id]", visible: :all).last.value
+    find("form:has(input[value='#{last}']) [name=reason]").set("  ")
+    find("form:has(input[value='#{last}']) button").click
+    next_page { find(".admin-ask .admin-button:not(.admin-button-secondary)").click }
+    assert_selector "form:has(input[value='#{last}']) #refused", text: "Write why you're removing this parent."
+    assert_equal last, evaluate_script("document.activeElement.form && document.activeElement.form.elements.parent_id.value")
+  end
+
+  test "the refund that is ticked is the one that is recorded, also after a page that was out of date" do
+    bank = Payments.gateway = Payments::Fake.new
+    sarah = users(:sarah_koh)
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"), coach_profile: daniel, status: "completed")
+    CardPayment.create!(lesson: lesson, payer: sarah, payment_card: give_card(sarah), status: "charged", amount_cents: 9000, charged_cents: 9000,
+                        intent_id: "int_1", settled_at: t("2026-12-10 11:05"))
+    bank.captured << [ "int_1", 9000 ]
+    CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: "lesson_charge", amount_cents: 7612, earned_at: t("2026-12-10 11:05"))
+    bank.dispute_becomes("dst_1", intent_id: "int_1", stage: "RFI", status: "ACCEPTED", amount_cents: 9000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    travel 31.minutes
+    forty, = [ 4000, 500, 1000 ].map { bank.refund_in_web_app("int_1", _1) }
+    travel 1.minute
+    dispute = CardDispute.sole
+    approver_signed_in
+    open_page("/admin/disputes/#{dispute.id}/refunds")
+    Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ forty ], by: StaffMember.sole.user)
+    send_it = lambda do
+      find("form[action$='record_refund'] [type=submit]").click
+      next_page { find(".admin-ask .admin-button:not(.admin-button-secondary)").click }
+    end
+    send_it.call
+    assert_text "Tick each refund that was made for the bank's enquiry."
+    find("label", text: /\AS\$10,/).click
+    send_it.call
+    assert_text "S$50 is recorded as refunded for the bank's enquiry."
+    assert_equal 5000, dispute.reload.refunded_cents
+  ensure
+    Payments.gateway = nil
+  end
 end

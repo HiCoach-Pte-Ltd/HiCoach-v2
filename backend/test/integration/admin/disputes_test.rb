@@ -110,7 +110,7 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     stub_const(Admin::DisputesController, :OVER_SHOWN, 1) do
       get admin_disputes_path
       assert_includes response.body, "The last 1 are shown."
-      assert_select "[aria-label='Disputes that are over'] tbody tr", 1
+      assert_equal [ "dst_2" ], css_select("[aria-label='Disputes that are over'] tbody td:last-child").map(&:text), "the one that ended last"
       get css_select("a").find { _1.text == "All 2 over" }["href"]
       assert_select "[aria-label='Disputes that are over'] tbody tr", 2
       assert_not_includes response.body, "are shown."
@@ -159,6 +159,28 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Disputes (1)"
   end
 
+  test "with nothing ticked staff come back to the refunds, and with Airwallex out of reach they read what wasn't done" do
+    sign_in_approver
+    with_payments do |fake|
+      dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil, opened_at: 1.hour.ago)
+      fake.captured << [ "int_1", 8000 ]
+      fake.dispute_becomes("dst_1", intent_id: "int_1", stage: "RFI", status: "ACCEPTED", amount_cents: 8000)
+      fake.refund_in_web_app("int_1", 8000)
+      post record_refund_admin_dispute_path(dispute)
+      assert_redirected_to refunds_admin_dispute_path(dispute)
+      follow_redirect!
+      assert_select "[data-refused]", "Tick each refund that was made for the bank's enquiry."
+      assert_select "input[name='refund_ids[]']", 1
+
+      fake.down = true
+      post record_refund_admin_dispute_path(dispute), params: { refund_ids: [ css_select("input[name='refund_ids[]']").sole["value"] ] }
+      assert_equal "Airwallex can't be reached just now, so nothing is recorded. Try again in a few minutes.", flash[:alert]
+      post end_enquiry_admin_dispute_path(dispute), params: { note: "Closed" }
+      assert_equal "Airwallex can't be reached just now, so nothing is changed. Try again in a few minutes.", flash[:alert]
+      assert_equal 0, dispute.reload.refunded_cents
+    end
+  end
+
   test "staff say that no refund was made for an accepted enquiry, and it no longer counts" do
     sign_in_approver
     dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
@@ -172,5 +194,11 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     get admin_disputes_path
     assert_select "[aria-label='Disputes that are over'] a", text: "Record the refund"
     assert_select "nav a", text: "Disputes"
+
+    # A coach removed since is asked about once more: the last payout waits for the answer.
+    dispute.coach_profile.update!(removed_at: 1.minute.from_now)
+    travel 2.minutes
+    post no_refund_admin_dispute_path(dispute)
+    assert_equal "Noted. The coach's last payout doesn't wait for this any more.", flash[:notice]
   end
 end

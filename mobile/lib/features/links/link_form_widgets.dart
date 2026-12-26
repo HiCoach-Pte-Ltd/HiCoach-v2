@@ -44,7 +44,9 @@ class LinkFieldButton extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// Null while the form is being sent.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -86,11 +88,14 @@ class LinkDropdown<T> extends StatelessWidget {
   final String? saidLabel;
   final T value;
   final Map<T, String> items;
-  final ValueChanged<T> onChanged;
+
+  /// Null while the form is being sent.
+  final ValueChanged<T>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final onChanged = this.onChanged;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
@@ -111,7 +116,7 @@ class LinkDropdown<T> extends StatelessWidget {
               ],
               // A null value is a choice of its own ("Choose a year") when T
               // allows it.
-              onChanged: (v) => onChanged(v as T),
+              onChanged: onChanged == null ? null : (v) => onChanged(v as T),
             ),
           ),
         ),

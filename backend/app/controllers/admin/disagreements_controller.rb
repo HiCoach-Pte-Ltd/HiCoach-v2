@@ -43,6 +43,12 @@ module Admin
                            .index_by { [ _1.coach_profile_id, _1.person_id ] }
     end
 
+    # GET /disagreements/:id/decide and /make_up: where a refused form stands, asked for again.
+    def form_page
+      flash.keep
+      redirect_to admin_disagreements_path
+    end
+
     # GET /disagreements/files/:file_id: opens a photo or PDF either side sent.
     def file
       file = DisagreementFile.where.not(disagreement_id: nil).find(params[:file_id])

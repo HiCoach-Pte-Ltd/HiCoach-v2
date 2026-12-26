@@ -187,4 +187,10 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Weather, reported by Lisa Moh for Chloe&#39;s place"
     assert_includes response.body, "Stopped at 8:30 am, the coach said no"
   end
+
+  test "with no phone that gets notices, the page says where the answer shows, as after a no-show report" do
+    sign_in_on_the_web(:lisa)
+    post page, params: { stopped_at: "2026-12-16T08:30:00+08:00" }
+    assert_equal "Daniel has your weather report. Daniel's answer shows here. To be told at once, get the HiCoach app.", flash[:notice]
+  end
 end
