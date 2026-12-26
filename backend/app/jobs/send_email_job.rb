@@ -1,5 +1,5 @@
 # Sends an email in the background. When Amazon SES is busy, can't be reached or refuses HiCoach's password, it tries again,
-# for about 26 hours and about every hour, so that a day without it loses no email and none comes much later than it
+# for 25 to 29 hours and about every hour, so that a day without it loses no email and none comes much later than it
 # could. An email whose moment has passed by then isn't sent (ReminderMailer). Any other refusal (an address Amazon won't
 # send to) isn't tried again. Either way the last failure is written to the log as an "Error report:"
 # (config/initializers/error_log.rb).
