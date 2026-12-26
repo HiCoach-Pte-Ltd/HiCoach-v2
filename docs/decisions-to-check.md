@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D131 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D131, and the rest of D132, are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -41,7 +41,7 @@ A yes doesn't skip the checks. Each change goes in only after a second reading, 
 
 **Answered on 26 Dec 2026.** Joshua wrote "Put all three in". Each is in as recommended: D119 (#2057), D120 (#2058) and D121 (#2059).
 The same day he said "yes" to putting in the repair that warns students in time about their card (S727, #2139). It is in. The four were tried together on the newest HiCoach before they went in, and fitted (S765).
-And to D132 he wrote "Yes, check ID first": a coach's first payout waits until staff have checked their ID. It is being built (S777), and isn't in yet. How they check it is open again: he wants a way without a video call.
+And to D132 he wrote "Yes, check ID first": a coach's first payout waits until staff have checked their ID. It is being built (S777), and isn't in yet. How, in his words: "yeah i want the staff checking the ICA online ourselves better". The coach sends a picture of their ID in the app, and staff check it themselves, with ICA's online check too. No video call for it.
 
 **In already:** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
 (#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
@@ -79,7 +79,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 70 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 71 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -128,6 +128,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M277 | A student cancels free and approves at the bank only afterwards, and the bank takes the money. What becomes of it? | Credit with that coach, and a notice in the app at once |
 | M278 | A package bought by hand waits for the bank, and meanwhile the card is declined for a lesson that is over. Do the new hours pay for that lesson? | No, as today: the student pays by card |
 | M279 | A lesson from the old app starts within 48 hours of the move, its money was held, and the bank then lets go of it. May the coach still call the lesson off? | Yes, as today: the coach decides |
+| D132, the rest | Is the picture of a coach's ID deleted as soon as staff have checked it? | Yes |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
@@ -274,7 +275,7 @@ Where a sentence further down still says "until you answer" or lists choices for
 | Q79 (#1658) | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
 | Q81 (#1681) | May the first payout to a replaced bank account wait? | Yes, at least 3 days |
 | Q82 (#1907) | An account is closed. Send one email to say so? | Yes |
-| Q83 (#1730) | How does a coach get the "Verified Coach" mark? | A short video call, and no picture of an ID is sent |
+| Q83 (#1730) | How does a coach get the "Verified Coach" mark? | A short video call, and no picture of an ID is sent. Since 26 Dec only for the certificate: the ID goes by a picture in the app (D132) |
 | Q85 (#1718) | HiCoach is closed for a short while. May a student save a card? | Yes, for something already booked |
 | Q90 (#1905) | A lesson whose payment failed in the old app: who collects the money? | You do, from a list |
 | Q93 (#1938) | May the page for a bank name the other students of a class? | No, only the one the bank asks about |
@@ -1189,7 +1190,8 @@ Still open, and on the page where you tap:
   Recommended: as today. Daniel shouldn't have to teach a lesson that may not be paid. Other way: it always goes ahead, he isn't asked, and the S$80 is taken when it ends, or owed if the card says no. It is rare, and only in those two days. No change before your answer.
   In already, words only (S773, #2284): Sarah read "Daniel can call the lesson off" and "It goes ahead" on one page. Now she reads only the first, which is what happens today.
 - **D132. The ID check and a coach's first payout.** Today your staff look at a coach's ID only for the Verified Coach mark (Q83), and approve a first payout like any other. Airwallex looks at how payouts are checked.
-  Recommended: the first payout waits for the same short video call. **Payouts** says that it waits, and the coach reads what to do. Nobody sends or stores a picture of an ID. It would hold for coaches from the old app too, so the calls would start in the weeks before the night. Other way: as today. **Answered on 26 Dec 2026: "Yes, check ID first".** Being built (S777). How is open again: Joshua finds the video call too complicated and wants a way without one.
+  Recommended: the first payout waits for the same short video call. **Payouts** says that it waits, and the coach reads what to do. Nobody sends or stores a picture of an ID. It would hold for coaches from the old app too, so the calls would start in the weeks before the night. Other way: as today. **Answered on 26 Dec 2026: "Yes, check ID first".** Being built (S777). How (Joshua, 26 Dec 2026: "yeah i want the staff checking the ICA online ourselves better"): the coach sends a picture of their ID in the app, and staff check it themselves, with ICA's online check too, before the first payout. No video call for it.
+  Still open: is the picture deleted as soon as staff have checked it? Recommended: yes, so that HiCoach keeps no pictures of IDs. Other way: it is kept, and you say for how long.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -2078,7 +2080,7 @@ Still open, and on the page where you tap:
   - A short video call: he writes to HiCoach on WhatsApp, and staff look at his ID and his certificate on the call and tick what they saw. Nobody sends a picture of an ID, and nothing is stored.
   - Pictures by WhatsApp or email: HiCoach then holds copies of IDs, and the privacy policy must say so.
   - Leave it as it is.
-  Recommended: the video call. The app would say it where the mark is needed. **Answered on 25 Dec: yes (#1730).**
+  Recommended: the video call. The app would say it where the mark is needed. **Answered on 25 Dec: yes (#1730).** Replaced on 26 Dec for the ID only (D132): the coach sends a picture of it in the app. The certificate stays as it is. The app says the new way once S777 is in.
 - **Q84. How long two small records are kept.** The retention list has no line for them yet. 1. The note that a browser sign-in has ended: whose it was, a scrambled number and the time. 2. The reason that staff
   type when they remove a parent from a child (P53).
   Recommended: the first until the person closes the account or signs out on every phone and browser. The second for 1 year, like the record of everything else staff do. It matters only with a yes to P53.
@@ -4095,6 +4097,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S774. A coach's form is locked while it is being sent** (#2288): a new lesson, class, package link or promo code. The form then shows what was really sent. How the forms look meanwhile wasn't looked at.
 - **S775. A notice tapped before sign-up is finished stays unread** (#2291; Claude's choice, 26 Dec 2026). Somebody from the old app who is still asked for a name, a WhatsApp number or a parent can't open it yet. Before, nothing opened and it still counted as read. Also: "Skip weeks" says within 5 seconds why nothing was skipped, not after half a minute, and after an answer the app can't read, the coach's pages are read again.
 - **S776. The coach's pages show what really happened after an answer the app can't read** (#2301). A coach moves, changes or cancels a lesson, waives a late charge, reports a no-show or stops for weather, and the answer can't be read. HiCoach may have done it all the same. Now Home, Schedule and Requests are read again too, not only the lesson. Nothing is sent twice.
+- **S778. A new password that is refused says so beside its box** (#2307; Claude's choice, 26 Dec 2026), on hicoach.app's "Set a new password". The code from the email stays in its box and still works. Before, a password that was too long emptied it.
 
 ### Seen on 24 Dec, and left for now
 
