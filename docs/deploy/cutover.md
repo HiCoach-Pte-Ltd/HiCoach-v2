@@ -100,7 +100,7 @@ also has to start the job each time.
 | **The last look at the old app** | Whoever runs v1 | The query in "If something is wrong at a step" | A minute **(a guess)** | Every time is before the minute the copy began | One is later |
 | **9. Go or no-go** | **Joshua** | | | | |
 | 9. The old app's holds | Whoever runs v1 | The findings, section 5, step 8. Write each one down first | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | A hold can't be released |
-| 9. v2's jobs on | Joshua | The release workflow, jobs `on`, the version typed | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start before the time in the check's last note, if it gives one |
+| 9. v2's jobs on | Joshua | The release workflow, jobs `on`, the version typed | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start by 4 am, or well before the time in the check's last note if that is earlier |
 | 9. The reviewers | Joshua | `bash live.sh reviewers` | 5 s | "The reviewers' sign-ins are ready" | |
 | 9. Open v2 | Joshua | Admin panel, **Close HiCoach**, "Open HiCoach" | 1 minute, once 10 minutes with the jobs on looked right | "HiCoach is open." | A wrong amount, email or cancelled lesson |
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | The clicks, and Apple's privacy answers with them: `joshua-steps.md`, O, item 10 | Anything looks wrong. There is no way back after this |
@@ -396,7 +396,7 @@ and `live.md`, "The night", has each one to paste.
    sign-in the page asks for a parent, who takes the login over. That is not a fault, on the night or after it.
 7. **Let moved credit pay for the lessons already booked, and book the moved weekly lessons 4 weeks ahead.** One command
    does both. A dry run, then the real run. "moved lessons booked on a card that moved credit now pays for" is how many
-   lessons changed from the card to credit. "lessons made" is how many weeks it booked.
+   lessons changed from the card to credit. The number after "and part of" is lessons where credit pays a part and the card the rest. "lessons made" is how many weeks it booked.
 
    ```bash
    bin/rails v1:fill_forward
@@ -428,7 +428,7 @@ and `live.md`, "The night", has each one to paste.
    The list stays in Google Cloud and never goes into the repository or a chat. The last lines give, by v2 login id, the
    people who have a lesson to come that needs a card and have none: HiCoach asks each of them once their lesson is within
    6 days, then each day, however long after the import that is. With no card by then, the lesson is cancelled 24 hours
-   before it starts. The lines above them start "of those", for example "of those 60, in v2": the 60 are the
+   before it starts. The line above them starts "of those", for example "of those 60, in v2", with the ids of those without a card under it. The 60 are the
    people in v1 whose default card should move, not the rows of the list. Those of them "still without one" can also be people whose lessons their credit pays for, or who have none booked. A second
    list, for cards added after Stripe's export, is read the same way on any later day. After a no-go, `v1:empty` counts
    these cards among its rows of cards: they are
@@ -594,7 +594,7 @@ Every time must be before the minute the copy began. **(Tried on the made-up cop
 | **The jobs are on too early, after the import** | `live import fill` and `check` refuse with the same words. `cards-write` doesn't | On: switch them `off` at once, then `fill`, `cards-write` and `check`. An hour of it, tried: 1 person was asked for a card that came over in the next step, and every number passed. Tell those people they need do nothing. A lesson about 24 hours away can be cancelled in that hour for want of the card (not tried): tell Claude how long the jobs were on, so that it looks. With the cards already in, prices are held too: release the old app's holds for those lessons, or they are held twice | The first email. After it, "Going back", the row "jobs on, not released" |
 | `hicoach.app` or `api.hicoach.app` stops opening during the night | A phone with Wi-Fi off. Try a second phone first | The commands of steps 4 to 8 go on: they don't use these addresses. **No "Go" until all three open.** Not by 4 am: back | The old app's holds are released |
 | A command stops, or Cloud Shell closes | "If a step stops halfway", above | On: run it again | The old app's holds are released |
-| v2's jobs don't start | Step 9: `api.hicoach.app/up/jobs` still says "not running" | Press again (`releases.md`). Back if it isn't running by the time in the check's last note, or by 4 am if it gives none | A few lessons in the next 24 hours have no hold in the old app: charge those by hand |
+| v2's jobs don't start | Step 9: `api.hicoach.app/up/jobs` still says "not running" | Press again (`releases.md`). Back if it isn't running by 4 am, or well before the time in the check's last note if that is earlier | A few lessons in the next 24 hours have no hold in the old app: charge those by hand |
 
 "Back" is always "If it is a no-go", below. Until the old app's holds are released, the only thing in v2 that needs looking after is somebody who
 joined, booked or paid on hicoach.app meanwhile, and `live import empty` names those who paid or joined.
@@ -720,8 +720,8 @@ can go wrong that doesn't put itself right:
 | For about 23 hours from the end of a lesson | 1, above. The money is held 6 days before the lesson, and most cards let go after 7 |
 
 Back on even a minute before the class or the lesson starts, HiCoach still cancels it, free (tried). The 23 hours are worked out, not tried. Every shorter stop
-puts itself right. On the night of the move, go by the time
-`live import check` gives: by then the jobs must be on.
+puts itself right. On the night of the move, the jobs must be on by 4 am,
+or well before the time in `live import check`'s last note if that is earlier.
 
 If it was longer, write to everybody with a lesson in that time, and afterwards send Claude the dates: it lists the lessons under 2 and 3.
 
@@ -870,7 +870,7 @@ The line "left out" under v1's bookings gives the reason for each one left out.
 **The `note` lines fail nothing.** They come in this order:
 
 1. "left out for a person to settle", a line for each reason ("Before the night", items 2 to 4).
-2. "weekly lessons not moved", a line for each reason ("Before the night", item 6).
+2. "weekly lessons not moved", a line for each reason ("Before the night", item 6; `coach_has_no_rate`: item 8). `deleted_in_v1` and `not_running_in_v1` need nothing: v1 had stopped them. Any other: send Claude the line.
 3. "dates to come on which a coach had other hours in v1": below.
 4. "credit in v1 that didn't move", a line for each reason (step 8).
 5. People and coaches "moved without a name" ("Before the night", item 7).
