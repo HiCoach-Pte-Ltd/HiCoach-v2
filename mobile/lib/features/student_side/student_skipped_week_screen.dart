@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/typed_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
@@ -260,7 +261,9 @@ class _StudentSkippedWeekScreenState
     sending: _sending,
     chosen: chosenTimes(screen.days, live, suggested: screen.suggested),
     moneyLine: screen.amountFor(live)?.line,
-    onKeep: _sending ? null : _leave,
+    onKeep: _sending
+        ? null
+        : () => TypedText.of(context)?.leave(context, _leave),
     onSend: _sending
         ? null
         : screen.button != null

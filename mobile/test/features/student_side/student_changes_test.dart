@@ -1938,6 +1938,23 @@ void main() {
       ]);
     });
 
+    testPhone('"Keep the lesson as it is" asks before a typed note is lost', (
+      t,
+    ) async {
+      final app = await _openLesson(t, _app());
+      String path() => app.container.read(routerProvider).state.uri.path;
+      await _tap(t, find.text('Move lesson'));
+      await t.enterText(find.byType(TextField), 'After school');
+      await t.pumpAndSettle();
+      await _tap(t, find.text('Keep the lesson as it is'));
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await _tap(t, find.text('Keep writing'));
+      expect(find.text('After school'), findsOneWidget);
+      await _tap(t, find.text('Keep the lesson as it is'));
+      await _tap(t, find.text('Leave'));
+      expect(path(), Routes.studentLesson(_id));
+    });
+
     testPhone('when one of the times has gone, the others and the note stay', (
       t,
     ) async {

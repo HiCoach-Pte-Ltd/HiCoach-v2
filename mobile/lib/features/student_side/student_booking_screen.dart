@@ -210,8 +210,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     }
     _promoWait?.cancel();
     setState(() {
+      // An answer still on its way is dropped.
+      _detailsAsked++;
+      _detailsLoading = false;
       if (_step == _Step.custom) {
-        _customAsked++; // an answer still on its way is dropped
+        _customAsked++;
         _customLoading = false;
       }
       _step = _step == _Step.details && _byCustom ? _Step.custom : _Step.times;
@@ -853,7 +856,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                     if (_step == _Step.custom) {
                       return _readCustom(_customQuery);
                     }
-                    return ref.refresh(bookingScreenProvider(_key).future);
+                    final key = _key;
+                    final now = await ref.refresh(
+                      bookingScreenProvider(key).future,
+                    );
+                    // A time picked can have gone meanwhile.
+                    if (mounted && key == _key && now.open) _dropTaken(now);
                   },
                   padding: EdgeInsets.zero,
                   children: [

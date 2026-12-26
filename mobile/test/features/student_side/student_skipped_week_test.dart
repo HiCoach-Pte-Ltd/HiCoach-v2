@@ -195,6 +195,18 @@ void main() {
     expect(_time('Mon 14 Dec, 7:00 am, chosen'), findsOneWidget);
   });
 
+  testPhone('"Back to your lessons" asks before a typed note is lost', (
+    t,
+  ) async {
+    final app = await _open(t, _app());
+    await t.enterText(find.byType(TextField), 'Mornings are best');
+    await t.pumpAndSettle();
+    await _tap(t, find.text('Back to your lessons'));
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await _tap(t, find.text('Leave'));
+    expect(_path(app), Routes.studentLessons);
+  });
+
   testPhone('one time only: picking another replaces it', (t) async {
     final app = await _open(
       t,
