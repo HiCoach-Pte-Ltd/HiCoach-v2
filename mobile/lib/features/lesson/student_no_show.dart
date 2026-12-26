@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart' show readAfterLostAnswer;
 import '../../core/api/api_error.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
@@ -38,7 +39,7 @@ Future<void> changeStudentNoShow(
     container.invalidate(lessonDetailsProvider(lessonId));
   } on FormatException {
     message = unreadableAnswer;
-    container.invalidate(lessonDetailsProvider(lessonId));
+    readAfterLostAnswer(container);
   } finally {
     _sending.remove(lessonId);
   }
