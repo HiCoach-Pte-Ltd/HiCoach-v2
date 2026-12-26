@@ -162,6 +162,8 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   }
 
   Future<void> _add() async {
+    // The keyboard's Done asks too, while the button waits.
+    if (_adding) return;
     final name = _name.text.trim();
     final mobile = _mobile.text.trim();
     if (name.isEmpty || mobile.isEmpty) {
@@ -182,8 +184,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
         () => list.add(name, mobile),
       );
       if (!mounted) return;
-      _name.clear();
-      _mobile.clear();
+      // The next student may be half typed by now.
+      if (_name.text.trim() == name) _name.clear();
+      if (_mobile.text.trim() == mobile) _mobile.clear();
       if (first) _showFirstRow();
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
