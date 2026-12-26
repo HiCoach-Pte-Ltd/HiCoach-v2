@@ -510,8 +510,36 @@ void main() {
         'auto_renew': false,
         'promo_code': 'SUMMER',
         'shown_cents': 99900,
+        'shown': '52',
         'latest_purchase': 'none',
       });
+    });
+
+    _testPhone('a package whose credit lasts shorter by now says so, and Pay '
+        'sends the new time', (t) async {
+      final server = _Server();
+      final app = await _open(
+        t,
+        _app(server),
+        Routes.studentPackageLink(_code),
+      );
+      final buy = server.read(_package)['buy'] as Map<String, dynamic>;
+      server.answers['GET $_package'] = {
+        ...server.read(_package),
+        'buy': {...buy, 'shown': '4'},
+      };
+      await awayAndBack(t);
+      expect(
+        find.text(
+          'How long the credit lasts has changed. Check it before you pay.',
+        ),
+        findsOneWidget,
+      );
+      await _tapText(t, buy['button'] as String);
+      expect(
+        app.requestsTo('POST', '$_package/buy').single.data,
+        containsPair('shown', '4'),
+      );
     });
 
     _testPhone("a package's bank step stays open", (t) async {
