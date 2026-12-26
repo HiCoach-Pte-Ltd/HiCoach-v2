@@ -10,7 +10,7 @@
 #     schedule: at 5am every day
 
 # Jobs that repeat are kept apart: at most 3 start in the same minute (test/jobs/recurring_schedule_test.rb).
-# The timer that starts them takes a database connection for each and has 5; with up to 9 due together,
+# The timer that starts them takes a database connection for each. With up to 9 due together and 5 connections,
 # some waited too long for one and lost their run (10 Dec 2026). "1-59/5" is minutes 1, 6, 11 and so on.
 
 development:

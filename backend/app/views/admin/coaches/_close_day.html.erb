@@ -16,7 +16,7 @@
       <label class="admin-field">
         <span class="admin-label">Which day?</span>
         <select name="date">
-          <% days.each do |day| %><option value="<%= day.date.iso8601 %>"><%= day.line %></option><% end %>
+          <% days.each do |day| %><option value="<%= day.value %>"><%= day.line %></option><% end %>
         </select>
       </label>
       <label class="admin-field">

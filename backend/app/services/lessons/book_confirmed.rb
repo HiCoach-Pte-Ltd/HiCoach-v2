@@ -205,6 +205,7 @@ module Lessons
 
     def book(form, asked)
       Requests::TimeCheck.refuse_unless_free!(@coach, form.starts_at, form.ends_at)
+      LessonLinks::Check.new(form, quote: asked.quote).refuse_other!(@params[:shown])
       lesson = Lesson.create!(**LessonLinks::Create.lesson_columns(@coach, form, asked.quote), learner: asked.learner, payer: asked.payer,
                               starts_at: form.starts_at, ends_at: form.ends_at, status: "confirmed", created_via: VIA,
                               free_cancel_until: @now + FREE_FOR)
@@ -223,7 +224,7 @@ module Lessons
       check = LessonLinks::Check.new(form, quote: asked.quote)
       refusal = check.refusal
       refuse(refusal[:code], refusal[:message]) if refusal
-      check.refuse_other_weeks!(@params[:shown])
+      check.refuse_other!(@params[:shown])
 
       series = RecurringSeries.create!(**LessonLinks::Create.series_columns(@coach, form, asked.quote), learner: asked.learner,
                                        payer: asked.payer, status: "waiting_for_student", coach_confirmed_at: @now)

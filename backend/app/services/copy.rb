@@ -287,6 +287,10 @@ module Copy
     # Packages (slice 5)
     "package_sport" => "Pick one of the sports you teach.",
     "package_hours" => "A package is 2 to 100 hours.",
+    # shown_changed (Shown), for a package priced as a discount, a new rate, and a lesson the coach sends or books
+    "package_does_other" => "Your rate has changed, so this package has another price and isn't saved yet. Check it and press again.",
+    "price_does_other" => "What the new rate does to your weekly lessons has changed, so nothing is changed yet. Check it and press again.",
+    "lesson_costs_other" => "The price of this lesson has changed, so it isn't sent or booked yet. Check it and press again.",
     "package_expiry" => "Credit can last from 4 to 104 weeks.",
     "package_payout" => "Pick Paid per lesson or Paid upfront.",
     "package_status" => "A package is on offer or paused.",
@@ -918,10 +922,10 @@ module Copy
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
-  # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
   # A weekly lesson or class now leaves out other weeks, or stops at another one, than the screen said (Shown).
   def self.other_weeks(noun) = "The weeks of this weekly #{noun} have changed, so nothing is done yet. Check them and press again."
 
+  # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
   def self.hi(name) = name == LessonLinks::Create::NEW_STUDENT ? "Hi" : "Hi #{first_name(name)}"
 
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
