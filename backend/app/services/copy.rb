@@ -349,6 +349,9 @@ module Copy
     "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
   end
 
+  # shown_changed (Shown), when another card pays than the one the screen named.
+  def self.card_changed(card) = "The card that pays is now #{card.label}, so nothing is done yet. Check it and press again."
+
   # shown_changed (Shown), when a student buys or books. things: what isn't as their screen said any more, nil for what
   # still is. undone: "bought". "The price and how long the credit lasts have changed, so nothing is bought yet. Check
   # them and press again."

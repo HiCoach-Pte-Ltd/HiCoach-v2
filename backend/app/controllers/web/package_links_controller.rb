@@ -48,11 +48,11 @@ module Web
       redirect_to card_page_path(return_to: page_with(text_param(:promo_code)))
     end
 
-    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, shown, latest_purchase, have_minutes}: the one click. The saved card pays, or on a site with
+    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, shown, shown_card, latest_purchase, have_minutes}: the one click. The saved card pays, or on a site with
     # payments off nothing does. promo_code is the code that was applied and shown_cents the price the page was drawn
     # with, so the price paid is the price the button showed: what is typed in the code's box (promo_typed) and not
     # applied is not read here, and a price that changed since is refused (the page opens again with the new one). So is
-    # a change in how long the credit lasts (shown).
+    # a change in how long the credit lasts (shown), and another card than the page named (shown_card).
     # have_minutes is only there once the box has asked "Buy another?" (Packages::Buy::HAVE_SOME).
     def buy
       return redirect_to(page_path) unless current_user
@@ -111,7 +111,7 @@ module Web
 
     def purchase(service = Packages::Buy)
       service.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                       shown_cents: params[:shown_cents], shown: text_param(:shown), have_minutes: params[:have_minutes],
+                                       shown_cents: params[:shown_cents], shown: text_param(:shown), shown_card: text_param(:shown_card), have_minutes: params[:have_minutes],
                                        latest_purchase: params[:latest_purchase])
     end
 

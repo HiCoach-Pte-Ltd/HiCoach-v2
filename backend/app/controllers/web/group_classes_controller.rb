@@ -24,7 +24,7 @@ module Web
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
 
-    # POST /g/:code/join {myself, children: [], child_names: [], child_birth_years: [], shown}: children are the names
+    # POST /g/:code/join {myself, children: [], child_names: [], child_birth_years: [], shown, shown_card}: children are the names
     # ticked, child_names those typed in. A page from before monthly
     # payments were taken out can still send pay "monthly": it is refused, so nobody who chose a month
     # is joined paying for each class.
@@ -38,7 +38,7 @@ module Web
                                                                   child_names: child_names,
                                                                   child_birth_years: params[:child_birth_years],
                                                                   one_week: params[:one_week], one_week_class: params[:one_week_class],
-                                                                  shown: text_param(:shown)).call
+                                                                  shown: text_param(:shown), shown_card: text_param(:shown_card)).call
       joined(result)
     rescue Requests::Refused => e
       keep_who
@@ -65,7 +65,7 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait {way, shown, and who as for join}: joins the waiting list, way "automatic" or "tell". What is open already is given at once, or told of.
+    # POST /g/:code/wait {way, shown, shown_card, and who as for join}: joins the waiting list, way "automatic" or "tell". What is open already is given at once, or told of.
     def wait
       return redirect_to(page_path) unless current_user
 
@@ -73,7 +73,7 @@ module Web
       now = Time.current
       joining = GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
                                                                               child_names: child_names,
-                                                                              child_birth_years: params[:child_birth_years], shown: text_param(:shown))
+                                                                              child_birth_years: params[:child_birth_years], shown: text_param(:shown), shown_card: text_param(:shown_card))
       joining.call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
