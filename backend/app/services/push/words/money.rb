@@ -123,11 +123,16 @@ module Push
         [ "Withdrawal paid", "#{paid}.", "/wallet" ]
       end
 
-      # The first payout to it waits until that Sunday (CoachBankAccount.pays_from).
+      # The first payout to it waits until that Sunday (CoachBankAccount.pays_from), and the coach's very first one for the ID too.
       def bank_account_changed
-        [ "Your bank account was changed",
-          "The first withdrawal to your #{@data.fetch('bank_account')} can be paid on #{Copy.day(Date.iso8601(@data.fetch('pays_from')))}. " \
-          "Wasn't you? Write to #{Emails::HELP}.", "/wallet" ]
+        account = @data.fetch("bank_account")
+        sunday = Copy.day(Date.iso8601(@data.fetch("pays_from")))
+        paid = if @data["id_waits"]
+          "Your first payout waits until HiCoach has checked your ID. It can't go to your #{account} before #{sunday}."
+        else
+          "The first withdrawal to your #{account} can be paid on #{sunday}."
+        end
+        [ "Your bank account was changed", "#{paid} Wasn't you? Write to #{Emails::HELP}.", "/wallet" ]
       end
 
       def payout_failed

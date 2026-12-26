@@ -76,6 +76,7 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a coach whose bank account is replaced is emailed: the last 4 digits, when, and what to do if it wasn't them" do
+    daniel.update!(id_checked_at: Time.current)
     daniel.user.update!(reminder_emails_stopped_at: Time.current)
     with_payments do
       travel_to(t("2026-12-12 09:05")) do
