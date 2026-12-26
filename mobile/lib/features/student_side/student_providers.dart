@@ -481,17 +481,26 @@ String bookingPath(String slug) => '/api/v1/student/coaches/$slug/booking';
 final bookingScreenProvider = FutureProvider.autoDispose
     .family<BookingScreen, ({String slug, int? minutes, String? wanted})>(
       retry: (_, _) => null,
-      (ref, key) async => BookingScreen.fromJson(
-        await ref
-            .watch(apiClientProvider)
-            .get(
-              bookingPath(key.slug),
-              query: {
-                'length': ?key.minutes?.toString(),
-                'wanted[]': ?key.wanted?.split(','),
-              },
-            ),
-      ),
+      (ref, key) async {
+        final hearts = ref.read(favouriteHeartsProvider);
+        final screen = BookingScreen.fromJson(
+          await ref
+              .watch(apiClientProvider)
+              .get(
+                bookingPath(key.slug),
+                query: {
+                  'length': ?key.minutes?.toString(),
+                  'wanted[]': ?key.wanted?.split(','),
+                },
+              ),
+        );
+        if (ref.mounted) {
+          ref.read(favouriteHeartsProvider.notifier).read({
+            key.slug: ?screen.coachHeart,
+          }, before: hearts);
+        }
+        return screen;
+      },
     );
 
 /// Rating coach [slug]: the login's own review of them, read, saved and
@@ -642,11 +651,21 @@ class FindCoachController extends AsyncNotifier<FindCoachPage> {
     state = AsyncData(shown.followedBy(more));
   }
 
-  Future<FindCoachPage> _page(int page) async => FindCoachPage.fromJson(
-    await ref
-        .read(apiClientProvider)
-        .get('/api/v1/student/explore', query: query.toQuery(page)),
-  );
+  Future<FindCoachPage> _page(int page) async {
+    final hearts = ref.read(favouriteHeartsProvider);
+    final list = FindCoachPage.fromJson(
+      await ref
+          .read(apiClientProvider)
+          .get('/api/v1/student/explore', query: query.toQuery(page)),
+    );
+    if (ref.mounted) {
+      ref.read(favouriteHeartsProvider.notifier).read({
+        for (final card in [...list.favourites, ...list.coaches])
+          card.slug: ?card.heart,
+      }, before: hearts);
+    }
+    return list;
+  }
 }
 
 /// The heart's state as the server last answered it, by coach address, for
@@ -663,6 +682,19 @@ class FavouriteHearts extends Notifier<Map<String, ({bool on, String label})>> {
     // A new sign-in starts from nothing.
     ref.watch(sessionControllerProvider);
     return const {};
+  }
+
+  /// The hearts a screen was read with, for a coach taken out on hicoach.app
+  /// since. One pressed after [before], when that read began, stays as its own
+  /// answer said.
+  void read(
+    Map<String, ({bool on, String label})> hearts, {
+    required Map<String, ({bool on, String label})> before,
+  }) {
+    state = {
+      for (final MapEntry(key: slug, value: heart) in state.entries)
+        slug: heart == before[slug] ? hearts[slug] ?? heart : heart,
+    };
   }
 
   /// Keeps coach [slug] ([on]) or takes them out, and shows what the server
