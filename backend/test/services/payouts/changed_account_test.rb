@@ -119,6 +119,20 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     assert_equal [ "The first withdrawal to the account ending 7890 can be paid on Sun 20 Dec." ], emails
   end
 
+  test "a coach whose first payout waits for the check of the ID is promised no Sunday" do
+    daniel.update!(id_checked_at: nil)
+    change "2026-12-10 09:00"
+    assert_equal "Your first payout waits until HiCoach has checked your ID. It can't go to your UOB account ending 7890 before Sun 20 Dec. " \
+                 "Wasn't you? Write to hello@hicoach.app.", Push::Words.new(told.sole).message.body
+    perform_enqueued_jobs(only: SendEmailJob)
+    mail = ActionMailer::Base.deliveries.sole
+    says = "Your first payout waits until HiCoach has checked your ID. It can't go to the account ending 7890 before Sun 20 Dec."
+    [ mail.text_part.body.to_s, CGI.unescapeHTML(mail.html_part.body.to_s) ].each do |body|
+      assert_includes body, says
+      assert_not_includes body, "can be paid on"
+    end
+  end
+
   test "a withdrawal released while the new account waits goes on, on that Sunday" do
     withdrawal = withdraw "2026-12-09 10:00"
     at("2026-12-10 08:00") { Payouts::Hold.new(withdrawal, by: nina, now: Time.current).hold!("Asked the coach") }

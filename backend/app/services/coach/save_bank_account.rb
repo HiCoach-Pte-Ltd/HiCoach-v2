@@ -75,8 +75,11 @@ module Coach
     end
 
     def tell_changed(account)
-      Notify.record(user: @coach.user, kind: "bank_account_changed", data: { bank_account: account.line, pays_from: account.pays_from.iso8601 })
+      Notify.record(user: @coach.user, kind: "bank_account_changed", data: { bank_account: account.line, pays_from: account.pays_from.iso8601, id_waits: id_waits? })
     end
+
+    # No Sunday can be promised while the first payout waits for the check of the ID.
+    def id_waits? = Payouts::IdFirst.waits?(@coach)
 
     def create_recipient(gateway)
       gateway.create_recipient(swift_code: @bank.swift, account_number: @number, account_name: @name)
@@ -87,7 +90,7 @@ module Coach
 
     # The new account already stands, so a queue that can't take the email must not turn it into an error.
     def tell(account)
-      BankAccountMailer.replaced(@coach.user, account.last4, @now, account.pays_from).deliver_later if Emails.can_reach?(@coach.user)
+      BankAccountMailer.replaced(@coach.user, account.last4, @now, account.pays_from, id_waits: id_waits?).deliver_later if Emails.can_reach?(@coach.user)
     rescue StandardError => e
       Rails.logger.error("SaveBankAccount: the email about a new bank account wasn't queued (#{e.class})")
     end
