@@ -136,8 +136,9 @@ module Student
       credit.map { |sport_name, balance| Credits.short_line(balance, sport_name: (sport_name if credit.many?), now: @now) }
     end
 
-    # The lines on a coach's card: the credit left, or else where the credit went.
-    def coach_credit_lines(coach) = credit_lines(coach).presence || [ booked_credit_line(coach) ].compact
+    # The lines on a coach's card, on Home and on "Your packages": the credit left and what booked lessons hold beside it,
+    # or else where the credit went.
+    def coach_credit_lines(coach) = [ *credit_lines(coach), kept_credit_line(coach), booked_credit_line(coach) ].compact
 
     # "Another 3 h is kept for your coming lessons.", under the credit left to book with, as the page after buying says
     # it (PackageLinks::Page); nil with none left or none kept.

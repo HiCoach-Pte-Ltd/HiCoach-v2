@@ -140,6 +140,35 @@ module Lessons
       assert_equal "cancelled", priya.reload.status
     end
 
+    test "this and all future lessons: a day the page didn't list isn't cancelled" do
+      first, later = lessons(:chloe_dec_19), lessons(:chloe_jan_2)
+      shown = -> { Student::CancelPage.new(first.reload, scope: "all_later", now: now).shown_cost }
+      press = ->(cost) { CancelByStudent.new(users(:lisa), Lesson.find(first.id), scope: "all_later", now: now, shown_cost: cost).call }
+      said = ->(cost) { assert_raises(::Requests::Refused) { press.(cost) }.then { [ _1.code, _1.message ] } }
+      changed = [ "cancel_cost_changed", "The lessons this cancels have changed, so nothing is cancelled yet. Check them and press again." ]
+
+      old = shown.call
+      later.update!(starts_at: t("2027-01-03 09:00"), ends_at: t("2027-01-03 10:00"))
+      assert_equal changed, said.(old)
+      assert_equal [ "active", "confirmed" ], [ chloe.reload.status, later.reload.status ]
+
+      press.(shown.call)
+      assert_equal [ "cancelled", "cancelled" ], [ chloe.reload.status, later.reload.status ]
+    end
+
+    test "less credit comes back than the page said: nothing is cancelled" do
+      lesson = lessons(:chloe_dec_19)
+      shown = Student::CancelPage.new(lesson, scope: "this_lesson", now: now).shown_cost
+      lesson.update!(reserved_credit_minutes: 30)
+      assert_raises(::Requests::Refused) { CancelByStudent.new(users(:lisa), lesson, scope: "this_lesson", now: now, shown_cost: shown).call }
+      assert_equal "confirmed", lesson.reload.status
+    end
+
+    test "a page from before the days were compared cancels as before" do
+      CancelByStudent.new(users(:lisa), lessons(:chloe_dec_19), scope: "all_later", now: now, shown_cost: "0-0-0").call
+      assert_equal "cancelled", chloe.reload.status
+    end
+
     test "a lesson the coach made longer since the page was opened costs more, on the card or in credit: nothing is cancelled" do
       { priya_next_sunday: 0, chloe_today: 90 }.each do |fixture, credit|
         lesson = lessons(fixture)

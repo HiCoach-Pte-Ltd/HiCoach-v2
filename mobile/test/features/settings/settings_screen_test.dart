@@ -951,14 +951,10 @@ void main() {
 
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
+    // Not the distances: another phone may have changed them since.
     expect(patchSent(app), {
-      'surcharge_tiers': [
-        {'km': 5, 'dollars': 30},
-        {'km': 10, 'dollars': 40},
-      ],
       'trips_start_from': 'Kallang Tennis Centre',
       'trips_start_place_id': 'place-1',
-      'surcharge_when_no_trip': false,
     });
     expect(find.text('Distance charge saved.'), findsOneWidget);
   });
@@ -978,9 +974,9 @@ void main() {
           ),
         ),
         ('PATCH', '/api/v1/coach/settings'): (o) =>
-            (o.data as Map).containsKey('trips_start_place_id')
-            ? jsonReply(200, settingsWith())
-            : errorReply(422, 'place_pick'),
+            (o.data as Map)['trips_start_from'] == 'My home'
+            ? errorReply(422, 'place_pick')
+            : jsonReply(200, settingsWith()),
       },
     );
     await openSettings(t, app);
@@ -1008,7 +1004,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
-    expect(patchSent(app)!['trips_start_place_id'], 'place-1');
+    expect(patchSent(app), isEmpty, reason: 'as it was, so nothing changed');
     expect(find.text('Distance charge saved.'), findsOneWidget);
   });
 

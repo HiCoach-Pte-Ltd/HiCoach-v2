@@ -15,8 +15,8 @@ module GroupClasses
   # however many students are in it (Cancellations::Rules.class_penalty_reason). Weather gives none.
   # A class nobody is in is taken back like a lesson link nobody accepted: no reason and no point.
   #
-  # The app sends back what the sheet said (shown: Details' cancel_choices). When the penalty points have changed since,
-  # nothing is cancelled.
+  # The app sends back what the sheet said (shown: Details' cancel_choices). When the penalty points, or how many classes
+  # are cancelled, have changed since, nothing is cancelled.
   #
   # Refused (Requests::Refused): shown_changed; class_started once the class has started, or when it isn't open;
   # class_scope for a scope that isn't one of these (all_later on a one-off class too);
@@ -70,8 +70,8 @@ module GroupClasses
       classes.select { Cancellations::Rules.class_penalty_reason(_1, kind: kind, joined: joined[_1.id], set_at: now) }
     end
 
-    # What cancelling for this reason now gives the coach, to compare and never to show: the penalty points.
-    def self.shown(classes, joined, kind:, now:) = with_point(classes, joined, kind: kind, now: now).size.to_s
+    # What cancelling for this reason now does, to compare and never to show: how many classes, and the penalty points.
+    def self.shown(classes, joined, kind:, now:) = [ classes.size, with_point(classes, joined, kind: kind, now: now).size ].join("-")
 
     # What the sheet says about penalty points under a reason, or nil when there is nothing to say.
     def self.penalty_line(classes, joined, reason:, now:)

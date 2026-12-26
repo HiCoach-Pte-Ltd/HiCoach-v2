@@ -73,6 +73,12 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   bool _otherHours = false;
   String _payout = payoutPerLesson;
 
+  /// The package as the form was filled from it: only what the coach changed
+  /// is sent, so an old screen can't undo another phone's change.
+  /// Null for a new package, and once an answer was lost: the change may be
+  /// saved, so all of it is sent.
+  CoachPackage? _opened;
+
   String? _sportError;
   String? _hoursError;
   String? _discountError;
@@ -109,6 +115,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   void _fill(CoachPackages data, CoachPackage? package) {
     if (_filled) return;
     _filled = true;
+    _opened = package;
     _weeks.text = '${package?.expiryWeeks ?? data.expiryWeeks}';
     if (package != null) {
       _price.text = SgFormat.money(package.priceCents).substring(2);
@@ -151,6 +158,21 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     return cents == null ? null : TypedPrice(cents);
   }
 
+  /// What of the form was changed ([_opened]), null for what stays.
+  PackagePrice? _changedPrice(PackagePrice price) {
+    final same = switch ((price, _opened)) {
+      (_, null) => false,
+      (DiscountPrice(:final percent), final was?) =>
+        percent == was.discountPercent,
+      (TypedPrice(:final cents), final was?) =>
+        was.discountPercent == null && cents == was.priceCents,
+    };
+    return same ? null : price;
+  }
+
+  int? _changedWeeks(int weeks) => weeks == _opened?.expiryWeeks ? null : weeks;
+  String? get _changedPayout => _payout == _opened?.payout ? null : _payout;
+
   /// Asks what the package would be as the form stands, for the line under
   /// the price. Nothing is asked, and no line shows, until the sport, the
   /// hours and a price or discount are there.
@@ -180,9 +202,11 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         id: package?.id,
         sportId: package == null ? sportId : null,
         hours: package == null ? hours : null,
-        price: price,
-        expiryWeeks: parsePackageWeeks(_weeks.text) ?? minPackageWeeks,
-        payout: _payout,
+        price: _changedPrice(price),
+        expiryWeeks: _changedWeeks(
+          parsePackageWeeks(_weeks.text) ?? minPackageWeeks,
+        ),
+        payout: _changedPayout,
       );
     } on ApiError catch (e) {
       error = e.message;
@@ -242,9 +266,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         id: package?.id,
         sportId: package == null ? sportId : null,
         hours: package == null ? hours : null,
-        price: price,
-        expiryWeeks: weeks,
-        payout: _payout,
+        price: _changedPrice(price),
+        expiryWeeks: _changedWeeks(weeks),
+        payout: _changedPayout,
       );
       if (!mounted) return;
       setState(() => _preview = preview);
@@ -267,7 +291,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   /// Runs [call], then goes back to the list. Shows the API's refusal.
-  Future<void> _send(Future<void> Function() call) async {
+  Future<void> _send(
+    CoachPackage? package,
+    Future<void> Function() call,
+  ) async {
     setState(() {
       _sending = true;
       _error = null;
@@ -279,7 +306,15 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       leaveSaved(context, Routes.settingsPackages);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
-      setState(() => _error = refusalMessage(e));
+      // The package at its price now, under the refusal: one more press saves it.
+      if (e is ApiError && e.code == shownChanged) {
+        await _check(package);
+        if (!mounted) return;
+      }
+      setState(() {
+        if (answerLost(e)) _opened = null;
+        _error = refusalMessage(e);
+      });
       // Changed or deleted on another phone; the fields stay as typed.
       if (e is ApiError && const {404, 409}.contains(e.status)) {
         ref.invalidate(packagesProvider);
@@ -294,7 +329,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final hours = package?.hours ?? _readHours(null)!;
     final price = _readPrice(hours)!;
     final weeks = parsePackageWeeks(_weeks.text)!;
+    final shown = _preview?.shown;
     return _send(
+      package,
       () => package == null
           ? notifier.add(
               sportId: _sportId!,
@@ -302,12 +339,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
               price: price,
               expiryWeeks: weeks,
               payout: _payout,
+              shown: shown,
             )
           : notifier.change(
               package.id,
-              price: price,
-              expiryWeeks: weeks,
-              payout: _payout,
+              price: _changedPrice(price),
+              expiryWeeks: _changedWeeks(weeks),
+              payout: _changedPayout,
+              shown: shown,
             ),
     );
   }
@@ -333,7 +372,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       ),
     );
     if (sure != true || !mounted) return;
-    await _send(() => ref.read(packagesProvider.notifier).remove(package.id));
+    await _send(
+      package,
+      () => ref.read(packagesProvider.notifier).remove(package.id),
+    );
   }
 
   @override
@@ -510,6 +552,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
             onPressed: _busy
                 ? null
                 : () => _send(
+                    package,
                     () => ref
                         .read(packagesProvider.notifier)
                         .change(

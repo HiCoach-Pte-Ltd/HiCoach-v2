@@ -34,8 +34,9 @@ module LessonLinks
     # location_detail: the optional "Court or meeting point" line for a place the student chooses.
     # shown_cents: Page#shown_cents as the page was drawn; nil from an app build that doesn't send it, and then nothing
     # is compared. shown_place: the picked place's name as it was drawn, "" for none yet, compared the same way.
+    # shown: Page#shown, the same.
     def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil,
-                   shown_place: nil)
+                   shown_place: nil, shown: nil)
       @link = link
       @user = user
       @now = now
@@ -45,6 +46,7 @@ module LessonLinks
       @location_detail = location_detail.to_s.squish.presence
       @shown = shown_cents.to_s.strip.presence
       @shown_place = shown_place
+      @shown_lesson = shown
       @coach = link.coach_profile
     end
 
@@ -152,7 +154,13 @@ module LessonLinks
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
+      check_lesson(page.shown) if @shown_lesson
       refuse_other_price(page.shown_cents)
+    end
+
+    def check_lesson(shown)
+      same_place = @shown_lesson.split("-").first == shown.split("-").first
+      Shown.check!(@shown_lesson, shown, same_place ? Copy.other_weeks("lesson") : Copy.refusal("link_does_other"))
     end
 
     def refuse_other_price(cents)

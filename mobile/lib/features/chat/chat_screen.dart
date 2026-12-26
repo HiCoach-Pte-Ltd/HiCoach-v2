@@ -17,6 +17,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_foot.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
@@ -271,8 +272,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     } else {
-      body = (_) =>
-          Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = (_) => const Center(child: HcWaiting());
     }
 
     return Scaffold(

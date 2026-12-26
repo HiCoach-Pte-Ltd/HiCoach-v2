@@ -160,6 +160,7 @@ class MyHolidayReview {
         for (final day in ['seen_starts_on', 'seen_ends_on'])
           if (j.containsKey(day)) day: jsonString(j, day),
       },
+      shown = j['shown'] as String?,
       learnerIds = j.containsKey('learner_ids')
           ? jsonStrings(j, 'learner_ids')
           : const [];
@@ -196,5 +197,9 @@ class MyHolidayReview {
   /// The dates the holiday had when this was asked, to send back: changed by
   /// somebody since, nothing is done. Empty for a new holiday.
   final Map<String, String> seen;
+
+  /// What this review says, to send back: when setting, changing or removing
+  /// would do something else by now, nothing is done (`shown_changed`).
+  final String? shown;
   final List<String> learnerIds;
 }

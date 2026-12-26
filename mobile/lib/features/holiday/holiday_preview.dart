@@ -157,6 +157,7 @@ class HolidayPreview {
     required this.whatHappens,
     required this.done,
     this.classes = const [],
+    this.shown,
   });
 
   /// Midnight UTC of the Singapore date (read year, month, day directly).
@@ -178,6 +179,10 @@ class HolidayPreview {
   final HolidayRequests requests;
   final List<HolidayStudent> students;
   final List<String> whatHappens;
+
+  /// What this review says, to send back: when setting it would do something
+  /// else by now, nothing is done (`shown_changed`).
+  final String? shown;
   final HolidayDone? done;
 
   factory HolidayPreview.fromJson(Map<String, dynamic> json) {
@@ -193,6 +198,7 @@ class HolidayPreview {
       requests: HolidayRequests.fromJson(jsonMap(json, 'requests')),
       students: jsonList(json, 'students', HolidayStudent.fromJson),
       whatHappens: jsonStrings(json, 'what_happens'),
+      shown: json['shown'] as String?,
       done: done == null ? null : HolidayDone.fromJson(done),
     );
   }

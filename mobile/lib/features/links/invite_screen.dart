@@ -20,6 +20,7 @@ import '../../core/widgets/refusal.dart' show bringIntoView;
 import '../../core/widgets/typed_text.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/label_and_value.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -282,7 +283,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                 ),
               ],
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       children: [if (value != null) _body(context, value)],
     );
   }

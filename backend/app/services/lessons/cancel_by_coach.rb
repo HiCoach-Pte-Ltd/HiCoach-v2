@@ -92,14 +92,17 @@ module Lessons
     end
 
     # What cancelling these lessons now does, to compare and never to show: when the lesson is, how many are cancelled
-    # and charged, the credit and card money taken, the credit given for weather, and the penalty points.
+    # and charged, the credit and card money taken, the credit given for weather, the penalty points, the credit that goes
+    # back, and how many are owed, as no card can pay.
     def self.shown(lesson, lessons, kind:, now:)
       decisions = lessons.map { Cancellations::Rules.decide(lesson: _1, kind: kind, now: now) }
       charged, free = lessons.zip(decisions).partition { |_, decision| decision.charged }
       payments = charged.map { |one, _| Payment.new(one, now: now) }
-      credit_minutes = payments.sum(&:credit_minutes) + free.sum { |one, _| Credits.freed_by_cancelling(one, now: now).expired_minutes }
+      freed = free.map { |one, _| Credits.freed_by_cancelling(one, now: now) }
+      credit_minutes = payments.sum(&:credit_minutes) + freed.sum(&:expired_minutes)
       [ lesson.starts_at.to_i, lessons.size, charged.size, credit_minutes, payments.sum(&:no_trip_card_cents),
-        decisions.sum(&:credit_back_minutes), decisions.count(&:penalty_reason) ].join("-")
+        decisions.sum(&:credit_back_minutes), decisions.count(&:penalty_reason), freed.sum { _1.back.minutes },
+        payments.count { _1.no_trip_card_cents.positive? && _1.no_card? } ].join("-")
     end
 
     # The lesson's series ends from this lesson on ("all later", by the coach or the student): it

@@ -378,7 +378,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
           (s) => [for (final g in s.groupClasses) (g.id, g.startsAt)],
         ),
         send: () async => GroupClassDetails.fromJson(
-          await api.post('/api/v1/coach/group_classes', body: form),
+          await api.post(
+            '/api/v1/coach/group_classes',
+            body: {...form, 'shown': ?_check?.value?.shown},
+          ),
         ).id,
       );
       // A weekly class takes its time at once: the requests for it are declined.
@@ -402,6 +405,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
+      if (e is ApiError && e.code == shownChanged) _runCheck();
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -532,7 +536,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
     final c = context.colors;
     final state = _check;
     if (state == null || state.isLoading) {
-      return const LinearProgressIndicator();
+      return const LinearProgressIndicator(semanticsLabel: 'Loading');
     }
     final check = state.value;
     if (state.hasError || check == null) {

@@ -101,6 +101,57 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 9000, nil, nil, nil ], ravi.reload.values_at(:rate_cents, :next_rate_cents, :next_rate_from, :price_change_id)
   end
 
+  def price_list(cents)
+    get "/api/v1/coach/sports/#{@tennis.id}/price_change", params: { hourly_rate_cents: cents }, headers: auth(:daniel)
+    body["shown"]
+  end
+
+  test "a weekly lesson that began after the list was shown keeps its price and is named, also when it is sent again" do
+    late = recurring_series(:chloe_saturdays)
+    at_sample_time do
+      late.update_columns(status: "waiting_for_coach")
+      shown = price_list(9000)
+      late.update_columns(status: "active")
+      2.times { change_rate(9000, applies_to: "all_series", shown: shown) }
+    end
+    assert_response :ok
+    assert_includes body["lines"], "Chloe's weekly lesson, Saturdays at 11:00 am, wasn't on the list you saw, so it keeps S$80 an hour. " \
+                                   "To change it too, set the rate again and pick it."
+    assert_nil late.reload.next_rate_cents
+    assert_equal 9000, recurring_series(:ravi_mondays).reload.next_rate_cents
+    assert_equal 2, Notification.where(kind: "price_rise").count
+
+    at_sample_time { change_rate(9000, applies_to: "all_series", shown: price_list(9000)) }
+    assert_equal 9000, late.reload.next_rate_cents
+  end
+
+  test "a new rate that would do something else than the list said changes nothing, and one more press does what it says now" do
+    ravi = recurring_series(:ravi_mondays)
+    at_sample_time do
+      shown = price_list(9000)
+      # Another phone put his weekly lesson up meanwhile: the rise the list told of would be a drop at once.
+      ravi.update_columns(rate_cents: 10_000)
+      change_rate(9000, applies_to: "some_series", series_ids: [ ravi.id ], shown: shown)
+      assert_equal [ 409, "shown_changed", "What the new rate does to your weekly lessons has changed, so nothing is changed yet. Check it and press again." ],
+                   [ response.status, error_code, error_message ]
+      assert_equal [ 10_000, 8000 ], [ ravi.reload.rate_cents, @tennis.reload.hourly_rate_cents ]
+
+      now = price_list(9000)
+      2.times { change_rate(9000, applies_to: "some_series", series_ids: [ ravi.id ], shown: now) }
+      assert_response :ok
+      assert_equal [ 9000, 9000 ], [ ravi.reload.rate_cents, @tennis.reload.hourly_rate_cents ]
+      assert_equal 1, Notification.where(kind: "price_drop").count
+    end
+  end
+
+  test "the list reads a rise that has started as the rate now, before the nightly job" do
+    ravi = recurring_series(:ravi_mondays)
+    ravi.update_columns(next_rate_cents: 9000, next_rate_from: t("2026-12-12 00:00"))
+    at_sample_time { price_list(9000) }
+    assert_equal [ "S$90 an hour", "same", nil ], body["series"].find { _1["id"] == ravi.id }.values_at("rate_label", "change", "planned_line")
+    assert_equal 8000, ravi.reload.rate_cents
+  end
+
   test "a rise for some recurring classes from a later date the coach picks" do
     at_sample_time do
       change_rate(9000, applies_to: "some_series", series_ids: [ recurring_series(:ravi_mondays).id ], starts_on: "2027-01-01")

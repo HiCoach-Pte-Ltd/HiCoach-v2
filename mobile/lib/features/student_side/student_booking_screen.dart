@@ -411,8 +411,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     }
   }
 
-  String _cost(BookingDetails details) =>
-      [?details.line, ?details.promoLine, details.moneyLine].join(' ');
+  String _cost(BookingDetails details) => [
+    ?details.line,
+    ?details.promoLine,
+    details.moneyLine,
+    ?details.weatherLine,
+  ].join(' ');
 
   @override
   bool get halfDone => _sending || _asking || _detailsLoading || _customLoading;
@@ -641,7 +645,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// Sends the request. The body is made from the form alone, so a retry
   /// after a dropped connection sends the very same request, which the
   /// server answers as the first. [shown] is what the screen said the card
-  /// pays: when it is no longer that, nothing is booked or held.
+  /// pays: when it is no longer that, nothing is booked or held. Nor when the
+  /// coach's rules aren't what it said any more ([BookingDetails.shown]).
   Future<void> _send(BookingScreen screen, {required int? shown}) async {
     setState(() {
       _sending = true;
@@ -657,6 +662,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       },
       ...form.body(weekly: custom == null),
       'shown_cents': ?shown,
+      'shown': ?_details?.shown,
     };
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
@@ -726,8 +732,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         // The code stays in its row, opened to fix it or take it out.
         if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
-      // The new price shows, with everything else as it was typed.
-      if (code == 'book_price_changed') return _readDetails(screen);
+      // The new price or rule shows, with everything else as it was typed; on
+      // the times and the custom time too, for who goes back.
+      if (code == 'book_price_changed' || code == shownChanged) {
+        ref.invalidate(bookingScreenProvider(_key));
+        if (custom != null) await _readCustom(custom.query);
+        if (mounted && _step == _Step.details) await _readDetails(screen);
+        return;
+      }
       if (e is! ApiError || !_cardRefusals.contains(code)) return;
       // "Your card", to add a card or pay what is owed. A card saved there
       // sends this same booking (Joshua, 22 Dec 2026: "Pick time first");

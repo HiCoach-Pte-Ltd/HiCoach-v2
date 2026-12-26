@@ -10,6 +10,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../student_side/report_widgets.dart' show ReportSheet;
 import '../student_side/review_widgets.dart';
@@ -73,7 +74,6 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(coachOwnReviewsProvider);
     final page = state.value;
     final error = state.error;
@@ -83,12 +83,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
         title: page?.title ?? 'Reviews',
       ),
       onRefresh: () => ref.refresh(coachOwnReviewsProvider.future),
-      fill: page == null && error == null
-          ? CircularProgressIndicator(
-              color: c.emerald700,
-              semanticsLabel: 'Loading your reviews',
-            )
-          : null,
+      fill: page == null && error == null ? const HcWaiting() : null,
       children: [
         if (page != null)
           ..._list(page)
