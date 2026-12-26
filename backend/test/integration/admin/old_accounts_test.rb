@@ -14,6 +14,29 @@ class AdminOldAccountsTest < ActionDispatch::IntegrationTest
   def page = CGI.unescapeHTML(response.body).squish
   def path = admin_student_old_account_path(@lisa)
 
+  test "a new account without a name or a number is asked for both after the code, and then reads that the code was right" do
+    @new.update!(whatsapp_number: nil, name_needed: true)
+    sign_in_approver
+    perform_enqueued_jobs { post path, params: { email: @new.email } }
+    code = ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/]
+    student = open_session
+    student.post "/auth/password", params: { email: @new.email, password: "correct-horse", return_to: "/account/earlier" }
+    student.post "/account/earlier", params: { code: code }
+    student.follow_redirect!
+    student.assert_select "h1", "Your name"
+    student.post "/account/name", params: { name: "Lisa Moh", return_to: "/account" }
+    student.follow_redirect!
+    student.assert_select "h1", "Your WhatsApp number"
+    student.post "/account/whatsapp_number", params: { whatsapp_number: "1", return_to: "/account" }
+    student.follow_redirect!
+    student.assert_select "#whatsapp-number-error"
+    student.post "/account/whatsapp_number", params: { whatsapp_number: "91234567", return_to: "/account" }
+    student.follow_redirect!
+    student.assert_select ".web-notice", /That's the right code/
+    student.get "/account"
+    student.assert_select ".web-notice", 0
+  end
+
   test "an approver starts it, the student types the code on the new account, and the approver moves it" do
     old_email = @lisa.email
     student = open_session

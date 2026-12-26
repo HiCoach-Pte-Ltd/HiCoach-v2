@@ -40,8 +40,13 @@
   <% elsif Identity::Access.closed?(user) %>
     <p class="admin-hint">The account is closed, so <%= user.name %> can't book.</p>
   <% else %>
-    <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
-      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: <%= tell_them(user) %>.</p>
+    <% if Identity::Access.refused?(user) %>
+      <p class="admin-hint">The account is switched off, so <%= user.name %> can't sign in, book, move or cancel anything. A stop put on now
+        still stands once the account is switched on again.</p>
+    <% else %>
+      <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
+        They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: <%= tell_them(user) %>.</p>
+    <% end %>
     <%= form_with url: admin_student_booking_stop_path(user), method: :post, class: "admin-inline-form" do %>
       <label class="admin-field">
         <span class="admin-label">Why can't they book?</span>
