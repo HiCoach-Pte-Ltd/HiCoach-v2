@@ -330,7 +330,7 @@ module Student
           hold.update!(settled_at: booked.cancellation.cancelled_at - 1.minute)
           assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged.", intro.(lisa)
           hold.update!(status: "held", settled_at: nil, charged_cents: 8000)
-          assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged.", intro.(lisa)
+          assert_equal "You cancelled this lesson on Wed 16 Dec. HiCoach is still checking the payment.", intro.(lisa)
         end
       end
     end

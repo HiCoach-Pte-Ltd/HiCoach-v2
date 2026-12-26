@@ -123,6 +123,14 @@ module Cancellations
       end
     end
 
+    test "an hour before the lesson, only the coach's own reason and their holiday give a point" do
+      lesson = lessons(:priya_next_sunday)
+      with_point = Cancellations::Rules::KINDS.keys.select do |kind|
+        Cancellations::Rules.decide(lesson: lesson, kind: kind, now: lesson.starts_at - 1.hour).penalty_reason
+      end
+      assert_equal %w[coach_holiday coach_other], with_point.sort
+    end
+
     test "an unknown kind is refused" do
       assert_equal "invalid_reason", assert_raises(Requests::Refused) { decide(:priya_next_sunday, "changed_my_mind") }.code
     end

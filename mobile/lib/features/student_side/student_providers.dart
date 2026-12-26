@@ -889,10 +889,11 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages>
   Future<({String notice, bool renewed})> send(
     String apiPath, {
     int? shownCents,
+    String? shown,
   }) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(apiPath, body: {'shown_cents': ?shownCents});
+        .post(apiPath, body: {'shown_cents': ?shownCents, 'shown': ?shown});
     final answer = (
       notice: jsonString(json, 'notice'),
       renewed: json.containsKey('renewed') && jsonBool(json, 'renewed'),

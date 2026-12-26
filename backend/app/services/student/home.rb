@@ -62,8 +62,8 @@ module Student
     # renews by itself now. now_cents: what turning it on takes from the card at once, because that buys the next
     # package (Packages::Renew#price_now_cents); else nil. now_line says it before it is turned on (Recommended: Claude's
     # choice, 16 Dec 2026).
-    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents, :now_line) do
-      def initialize(now_cents: nil, now_line: nil, **rest) = super
+    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents, :now_line, :shown) do
+      def initialize(now_cents: nil, now_line: nil, shown: nil, **rest) = super
 
       # "Turn on and pay S$955" when it is paid now.
       def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
@@ -315,9 +315,10 @@ module Student
         now_cents = Packages::Renew.new(purchase, now: @now).price_now_cents
         if now_cents
           now_line = Packages::AutoRenew.buying_line(purchase, "Turning this on buys the next package now: #{Copy.money(now_cents)} from your card.", now: @now)
+          shown = Packages::RenewsAgain.call(purchase.package, @user, now: @now).shown
         end
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true,
-                    now_cents: now_cents, now_line: now_line)
+                    now_cents: now_cents, now_line: now_line, shown: shown)
       else
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
                     path: "/account/card", post: false)

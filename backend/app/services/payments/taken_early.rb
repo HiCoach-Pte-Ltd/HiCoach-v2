@@ -476,7 +476,7 @@ module Payments
       if words && lesson.old_app_money_back?
         return words.include?(Copy.old_app_money_back) ? words : in_place(words, Copy.old_app_money_back)
       end
-      return words unless words && taken&.status == "credited"
+      return checked(words, lesson) unless words && taken&.status == "credited"
 
       yours = whose == "your"
       in_place(words, [ came_back_line(taken, whose: whose, settling: yours), (PromoCodes::Uses.kept_line(lesson) if yours) ].compact.join(" "))
@@ -498,6 +498,19 @@ module Payments
       return if batches.empty?
 
       "#{Copy.money(batches.sum { _1.package_purchase.price_cents })} taken before the lesson came back as #{Copy.credits(batches.sum(&:minutes))}"
+    end
+
+    # Words that say "Nothing is charged." say that HiCoach is still checking the payment while that isn't known.
+    def self.checked(words, lesson) = words && unsure?(lesson) ? words.sub(NOTHING_CHARGED, CardPayment::STILL_CHECKING) : words
+
+    # Whether it isn't known yet that nothing was taken for a lesson called off. One called off for its payment, or because
+    # the coach didn't show up, also counts a payment the bank may have approved (CardPayment.still_checking?), but not when
+    # it wasn't approved in time: the bank was asked first (AskApprovals).
+    def self.unsure?(lesson)
+      cancellation = lesson.cancellation if lesson.card_payments.any?
+      return false if cancellation&.not_approved? || cancellation&.approval_shut?
+
+      %w[failed_hold coach_no_show].include?(cancellation&.reason) ? CardPayment.still_checking?(lesson) : CardPayment.maybe_taken?(lesson)
     end
 
     # line in place of "Nothing is charged.", or after the words.

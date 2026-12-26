@@ -510,7 +510,7 @@ void main() {
         'auto_renew': false,
         'promo_code': 'SUMMER',
         'shown_cents': 99900,
-        'shown': '52',
+        'shown': '52+0',
         'shown_card': 'Visa ending 4242',
         'latest_purchase': 'none',
       });

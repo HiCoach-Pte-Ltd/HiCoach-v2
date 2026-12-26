@@ -4,24 +4,32 @@ module Packages
   # itself renews in the same minute, and again while the newest is all taken. This says so before they pay (spec,
   # "Charging and credits", 6). It decides nothing: Renew does, one package at a time.
   module RenewsAgain
+    # words: what is said, below; nil when nothing is. shown: the same to compare a press with, the cents, "soon" before
+    # them while it only can ("15000", "soon15000"; "0" for nothing).
+    Said = Data.define(:words, :shown)
+    NOTHING = Said.new(words: nil, shown: "0")
+
     # "it renews at once: another S$150 is taken from your card, as your coming lessons use all of its credit.", to end a
-    # sentence with; or nil. A renewal is at the full price. "up to" while one of the lessons, or a weekly lesson, waits for the
+    # sentence with. A renewal is at the full price. "up to" while one of the lessons, or a weekly lesson, waits for the
     # coach, as a package renews only once they accept, or while something is owed, which their card may pay first.
-    def self.words(package, payer, now:)
-      return unless Payments.on? && payer.usable_card(Credits.today(now))
+    def self.call(package, payer, now:)
+      return NOTHING unless payer && Payments.on? && payer.usable_card(Credits.today(now))
 
       booked = booked_minutes(package, payer, now)
       owed = owed_minutes(package, payer, now)
       asked = asked_weekly_minutes(package, payer, now)
       times = (booked.values.sum + owed + asked) / (package.hours * 60)
-      return if times.zero?
+      return NOTHING if times.zero?
 
       more = Copy.money(times * package.price_cents)
-      if owed.positive? || asked.positive? || booked.keys.any? { _1.status == "waiting_for_coach" }
-        "it can renew soon: up to #{more} more is taken from your card, as #{'what you still owe and ' if owed.positive?}your coming lessons can use all of its credit."
-      elsif times == 1 then "it renews at once: another #{more} is taken from your card, as your coming lessons use all of its credit."
-      else "it renews at once: another #{more} is taken from your card for #{times} more packages, as your coming lessons use all of their credit."
-      end
+      soon = owed.positive? || asked.positive? || booked.keys.any? { _1.status == "waiting_for_coach" }
+      words =
+        if soon
+          "it can renew soon: up to #{more} more is taken from your card, as #{'what you still owe and ' if owed.positive?}your coming lessons can use all of its credit."
+        elsif times == 1 then "it renews at once: another #{more} is taken from your card, as your coming lessons use all of its credit."
+        else "it renews at once: another #{more} is taken from your card for #{times} more packages, as your coming lessons use all of their credit."
+        end
+      Said.new(words: words, shown: "#{'soon' if soon}#{times * package.price_cents}")
     end
 
     # The lessons TopUp gives credit to, each with the minutes no credit pays for yet.

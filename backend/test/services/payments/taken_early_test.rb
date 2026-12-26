@@ -1142,6 +1142,24 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "cancelled", [ 60 ] ], [ lesson.reload.status, batches.map(&:second) ]
   end
 
+  test "days off that take the request back say what becomes of the money, and a review from before it was taken changes nothing" do
+    lesson.update!(status: "waiting_for_coach")
+    day = lesson.starts_at.in_time_zone.to_date
+    plan = -> { StudentHolidays::Plan.new(User.find(sarah.id), learners: [ learners(:sarah_koh) ], starts_on: day, ends_on: day, now: Time.current) }
+    said = -> { Student::HolidayReview.new(plan.call, sarah, now: Time.current).lines.map(&:detail) }
+    set = ->(shown) { StudentHolidays::Set.new(sarah, learners: [ learners(:sarah_koh) ], starts_on: day, ends_on: day, now: Time.current, shown: shown).call }
+    old = plan.call.shown
+    assert_equal [ "The request is taken back. Nothing is charged." ], said.call
+    taken
+
+    assert_equal "shown_changed", assert_raises(Requests::Refused) { set.(old) }.code
+    assert_equal [ "waiting_for_coach", [] ], [ lesson.reload.status, batches ]
+    assert_equal [ "The request is taken back. The S$80 already taken from the card comes back as 1 h of credit." ], said.call
+
+    set.(plan.call.shown)
+    assert_equal [ "cancelled", [ 60 ] ], [ lesson.reload.status, batches.map(&:second) ]
+  end
+
   test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
     lesson(minutes: 120)

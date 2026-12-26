@@ -51,11 +51,15 @@ module Push
       # "Nothing is charged.", as a notice about one lesson says it (Words#message). days: only the lessons on these, for a
       # holiday that was changed: the others were told of before.
       def holiday_money(body, days: nil, lessons: holiday_lessons(days))
-        lessons.reduce(body) do |words, lesson|
+        said = lessons.reduce(body) do |words, lesson|
           next Payments::TakenEarly.said(words, lesson) unless lesson.old_app_money_back?
 
           "#{words} #{Copy.old_app_money_back("#{named(lesson.learner.name).upcase_first} lesson on #{Copy.day(lesson.starts_at)}")}"
         end
+        # Another lesson's money can have the place of "Nothing is charged." already.
+        return said if said.include?(CardPayment::STILL_CHECKING) || lessons.none? { Payments::TakenEarly.unsure?(_1) }
+
+        "#{said} #{CardPayment::STILL_CHECKING}"
       end
 
       # Their lessons the holiday cancelled; none once it is removed.
@@ -227,9 +231,10 @@ module Push
         return if lessons.any? { _1["charged"] || _1["id"].nil? } || classes.any? { _1["paid"] }
 
         theirs, others = Lesson.where(id: lessons.pluck("id")).order(:starts_at).partition { _1.payer_id == user.id }
-        return if others.any? { Payments::TakenEarly.came_back?(_1) || _1.old_app_money_back? }
+        return if others.any? { Payments::TakenEarly.came_back?(_1) || Payments::TakenEarly.unsure?(_1) || _1.old_app_money_back? }
 
-        holiday_money([ "Nothing is charged.", Credits.gone_line(theirs, now: Time.current) ].compact.join(" "), lessons: theirs)
+        nothing = classes.any? { _1["checking"] } ? CardPayment::STILL_CHECKING : "Nothing is charged."
+        holiday_money([ nothing, Credits.gone_line(theirs, now: Time.current) ].compact.join(" "), lessons: theirs)
       end
 
       # The lessons the holiday cancelled late, which are charged: "The lesson on Wed 23 Dec is a late cancellation,
