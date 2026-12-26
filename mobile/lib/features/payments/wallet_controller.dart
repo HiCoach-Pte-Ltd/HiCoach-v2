@@ -38,15 +38,14 @@ class WalletController extends AsyncNotifier<Wallet> {
   /// it is refused; the wallet stays as it was. Answers the withdrawal made,
   /// which can be more than the wallet showed.
   Future<WalletWithdrawal> withdraw() async {
+    final container = ref.container;
     final json = await ref
         .read(apiClientProvider)
         .post('/api/v1/coach/withdrawals');
     final wallet = Wallet.fromJson(json);
-    if (ref.mounted) {
-      state = AsyncData(wallet);
-      // Home shows the wallet too.
-      ref.invalidate(homeControllerProvider);
-    }
+    if (ref.mounted) state = AsyncData(wallet);
+    // Home shows the wallet too, and the coach may be there by now.
+    container.invalidate(homeControllerProvider);
     return wallet.withdrawals.first;
   }
 }
