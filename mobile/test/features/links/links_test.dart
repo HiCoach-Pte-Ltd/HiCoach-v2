@@ -2022,6 +2022,38 @@ void main() {
       expect(find.text('Strangers can find you.'), findsOneWidget);
     });
 
+    testPhone('it asks where the trips start until the coach has picked it', (
+      t,
+    ) async {
+      final settings = readExample('coach_settings')! as Map<String, dynamic>;
+      final mine = settings['settings'] as Map<String, dynamic>;
+      Future<void> openWith(String? placeId) => open(
+        t,
+        linksApp(
+          reply: (o) => o.path == '/api/v1/coach/settings'
+              ? jsonReply(200, {
+                  ...settings,
+                  'settings': {...mine, 'trips_start_place_id': placeId},
+                })
+              : null,
+        ),
+        Routes.invite,
+      );
+      const line =
+          'Students who pick an area see the nearest coaches first. '
+          'Add where your trips start.';
+      await openWith('p1');
+      expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      await openWith(null);
+      expect(find.text(line), findsOneWidget);
+      await tapText(t, 'Pick where your trips start');
+      expect(
+        find.text('Where your trips start (an address or postal code)'),
+        findsOneWidget,
+      );
+    });
+
     testPhone('Done asks before a half-typed student is lost', (t) async {
       await open(t, linksApp(), Routes.invite);
       await typeIn(t, 'Name', 'Ann Lee');
