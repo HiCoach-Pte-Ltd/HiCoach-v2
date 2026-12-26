@@ -80,6 +80,26 @@ void main() {
     });
   }
 
+  for (final (button, title, next) in [
+    ('Reschedule', 'Reschedule which lessons?', 'Pick a new time'),
+    ('Cancel', 'Cancel which lessons?', 'Why are you cancelling?'),
+    ('Edit details', 'Change which lessons?', 'Save'),
+  ]) {
+    testPhone('$button, then Go back: nothing more is asked', (t) async {
+      await pumpLesson(t);
+      await t.ensureVisible(find.text(button));
+      await t.pumpAndSettle();
+      await t.tap(find.text(button));
+      await t.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      await t.tap(find.text('Go back'));
+      await t.pumpAndSettle();
+      expect(find.text(title), findsNothing);
+      expect(find.text(next), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+  }
+
   testPhone('a one-off lesson goes straight to the picker', (t) async {
     await pumpLesson(
       t,

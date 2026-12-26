@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
+import 'package:hi_coach/features/lesson/lesson_controller.dart';
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../support/fake_api.dart';
@@ -113,8 +115,13 @@ const lostHoldLine =
 const lostHoldAnswerBy =
     "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on.";
 
-/// A coach whose lesson lost its card hold, waiting for his choice.
-TestApp lostHoldApp({bool alarm = false}) {
+/// A coach whose lesson lost its card hold, waiting for his choice. [answer]
+/// answers the two buttons; with [stays] the choice still waits after it.
+TestApp lostHoldApp({
+  bool alarm = false,
+  ResponseBody Function()? answer,
+  bool stays = false,
+}) {
   var waiting = true;
   final entry = {
     'answer_by': '2026-12-12T11:00:00+08:00',
@@ -127,13 +134,20 @@ TestApp lostHoldApp({bool alarm = false}) {
     now: saturdayMorning,
     reply: (o) {
       if (o.method == 'POST' && o.path.startsWith('$lessonPath/lost_hold/')) {
-        waiting = false;
-        return jsonReply(200, lesson(waiting: false));
+        waiting = stays;
+        return answer?.call() ?? jsonReply(200, lesson(waiting: false));
       }
+      final count = waiting ? 1 : 0;
       return switch (o.path) {
         '/api/v1/me' => jsonReply(200, {'user': userJson()}),
-        '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
-        '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
+        '/api/v1/coach/home' => jsonReply(
+          200,
+          example('coach_home')..['requests_waiting'] = count,
+        ),
+        '/api/v1/coach/schedule' => jsonReply(
+          200,
+          example('coach_schedule')..['requests_waiting'] = count,
+        ),
         '/api/v1/coach/requests' => jsonReply(
           200,
           example('coach_requests')
@@ -368,6 +382,96 @@ void main() {
     );
     expect(section, findsNothing);
     expect(find.textContaining('Lesson called off.'), findsOneWidget);
+  });
+
+  group('a lost hold', () {
+    /// Opens [page] with the lesson loaded too, and answers how often the
+    /// lesson has been read again since.
+    Future<int Function()> open(
+      WidgetTester t,
+      TestApp app,
+      String page,
+    ) async {
+      await app.pump(t);
+      app.container
+        ..listen(lessonDetailsProvider(lessonId), (_, _) {})
+        ..read(routerProvider).go(page);
+      await t.pumpAndSettle();
+      int reads() => app.requestsTo('GET', lessonPath).length;
+      final before = reads();
+      return () => reads() - before;
+    }
+
+    for (final (what, answer, said) in [
+      (
+        'refused',
+        () => errorReply(409, 'not_waiting'),
+        'test message for not_waiting',
+      ),
+      (
+        "whose answer can't be read",
+        () => jsonReply(200, <String, dynamic>{}),
+        unreadableAnswer,
+      ),
+    ]) {
+      for (final page in [Routes.lesson(lessonId), Routes.scheduleRequests]) {
+        testPhone('"Teach it" $what on $page says so, reads again and can be '
+            'pressed again', (t) async {
+          final app = lostHoldApp(answer: answer, stays: true);
+          final lessonReads = await open(t, app, page);
+          final readAgain = await holdPages(t, app);
+          await t.tap(find.text('Teach it'));
+          await t.pumpAndSettle();
+          expect(find.text(said), findsOneWidget);
+          expect(readAgain(), contains('requests'));
+          if (page != Routes.scheduleRequests || said != unreadableAnswer) {
+            expect(readAgain(), containsAll(['home', 'schedule']));
+            expect(lessonReads(), 1);
+          }
+          await t.tap(find.text('Teach it'));
+          await t.pumpAndSettle();
+          expect(
+            app.requestsTo('POST', '$lessonPath/lost_hold/agree'),
+            hasLength(2),
+          );
+        });
+      }
+    }
+
+    testPhone('answered on Requests: Home, Schedule and the lesson are read '
+        'again', (t) async {
+      final app = lostHoldApp();
+      final lessonReads = await open(t, app, Routes.scheduleRequests);
+      final readAgain = await holdPages(t, app);
+      await t.tap(find.text('Call it off'));
+      await t.pumpAndSettle();
+      expect(readAgain(), containsAll(['home', 'schedule']));
+      expect(lessonReads(), 1);
+    });
+
+    testPhone('on Requests only one answer goes, and a screen reader never '
+        'hears that the student sent it', (t) async {
+      final app = lostHoldApp();
+      await open(t, app, Routes.scheduleRequests);
+      expect(
+        find.bySemanticsLabel(RegExp('^Payment not held, Chloe')),
+        findsOneWidget,
+      );
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      await t.tap(find.text('Teach it'));
+      await t.pump();
+      await t.tap(find.text('Sending…'));
+      await t.tap(find.text('Call it off'));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(
+        app.adapter.requests.where((o) => o.path.contains('/lost_hold/')),
+        hasLength(1),
+      );
+    });
   });
 
   testPhone('a lesson with no report waiting has no section', (t) async {

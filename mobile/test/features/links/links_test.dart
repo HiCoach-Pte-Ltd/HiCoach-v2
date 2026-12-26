@@ -1890,6 +1890,30 @@ void main() {
       );
     });
 
+    testPhone('for all future lessons the form says so, and asks the distance '
+        'charge for them all', (t) async {
+      const path = '/api/v1/coach/lessons/$lessonId/place_charge';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: deepCopy(readExample('coach_lesson')) as Map<String, dynamic>,
+          reply: (o) => o.path == path
+              ? jsonReply(200, readExample('coach_place_charge'))
+              : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This and all future lessons');
+      expect(find.text('This and all future lessons.'), findsOneWidget);
+      expect(find.text('This lesson only.'), findsNothing);
+      await typeIn(t, 'Place', '');
+      expect(sentBody(app, 'POST', path), {
+        'scope': 'all_later',
+        'location_name': '',
+      });
+    });
+
     testPhone('a lesson outside a series skips the scope question', (t) async {
       final lesson =
           deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;

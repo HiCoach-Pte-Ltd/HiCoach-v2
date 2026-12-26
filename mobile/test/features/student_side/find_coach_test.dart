@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/booking_coach.dart';
@@ -997,6 +998,37 @@ void main() {
       await t.pumpAndSettle();
       await _tap(t, find.text('Change your card'));
       expect(_path(app), Routes.studentCard);
+    });
+
+    testPhone('says a payment to fix in the words of the API', (t) async {
+      const lost =
+          "We can't hold the payment for Chloe's lesson on Sat 12 Dec, "
+          "11:00 am any more. Fix it now: until it's held, Daniel can call "
+          'the lesson off.';
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(200, {
+                ..._example('home'),
+                'to_approve': {
+                  'title': '1 payment to fix',
+                  'payments': [
+                    {
+                      'line': lost,
+                      'approve': {
+                        'label': 'Fix the payment',
+                        'api_path': '/api/v1/student/payments/lessons/7',
+                      },
+                    },
+                  ],
+                },
+              })
+            : null,
+      );
+      await app.pump(t);
+      expect(find.text('1 payment to fix'), findsOneWidget);
+      expect(find.text(SgFormat.wholeTimes(lost)), findsOneWidget);
+      await _tap(t, find.text('Fix the payment'));
+      expect(_path(app), '/my/payments/lessons/7');
     });
 
     test('a Home kept from before the API said what is owed still reads', () {
