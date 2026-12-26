@@ -178,7 +178,8 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
     final api = ref.read(apiClientProvider);
     final shown = state.value;
     return _once(
-      '$to ${jsonEncode(body)}',
+      // Not the price a lesson showed: read again, it is the same lesson.
+      '$to ${jsonEncode({...body}..remove('shown'))}',
       before: shown == null ? null : ownMessages(shown.messages, isIt),
       now: () async {
         final fresh = ChatThread.fromJson(await api.get(_path));

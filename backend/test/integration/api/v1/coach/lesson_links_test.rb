@@ -18,6 +18,24 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
       title: "Chloe's serve" }.merge(overrides)
   end
 
+  test "a lesson link is at the price the form showed, or isn't sent, and one more press sends it at the price now" do
+    price = lambda do
+      get "/api/v1/coach/lesson_links/check", params: link_body.slice(:starts_at, :duration_minutes, :repeats, :place_chosen_by), headers: auth(:daniel)
+      response.parsed_body["shown"]
+    end
+    at_sample_time do
+      shown = price.call
+      coach.coach_sports.sole.update!(hourly_rate_cents: 12_000)
+      assert_no_difference(-> { LessonLink.count }) { post "/api/v1/coach/lesson_links", params: link_body(shown: shown), headers: auth(:daniel), as: :json }
+      assert_equal [ 409, "shown_changed", "The price of this lesson has changed, so it isn't sent or booked yet. Check it and press again." ],
+                   [ response.status, *response.parsed_body["error"].values_at("code", "message") ]
+
+      post "/api/v1/coach/lesson_links", params: link_body(shown: price.call), headers: auth(:daniel), as: :json
+      assert_response :created
+      assert_equal 12_000, Lesson.find(response.parsed_body["lesson_id"]).price_cents
+    end
+  end
+
   test "the student picker lists the coach's students" do
     at_sample_time { get "/api/v1/coach/students", params: { query: "chl" }, headers: auth(:daniel) }
     assert_response :ok
@@ -82,7 +100,7 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No distance charge.", "price_line_opens" => nil,
-                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil, "shown" => "", "confirm" => nil },
+                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil, "shown" => "8000", "confirm" => nil },
                  response.parsed_body)
 
     at_sample_time do
