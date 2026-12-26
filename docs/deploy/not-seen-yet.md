@@ -61,16 +61,13 @@ Most of the list needs your sign-in or a phone, and Claude has neither. It can d
 
 - [ ] **1. Staff sign-in** (2 minutes). Sign in with your @hicoach.app Google account.
   - Good: the admin panel opens. **"... isn't on HiCoach's staff list" is good too:** Google's part worked, and only the list is empty. Nobody wrote down whether you are on the test site's.
-    Then paste this in Cloud Shell, type your address, and sign in again. Any other sentence: send it to Claude.
+    Then paste this in Cloud Shell. It shows who is on the list, asks for the address to add, and asks once more before it adds it. It only knows the test site. After that, sign in again.
 
     ```sh
-    (
-    read -r -p "Your @hicoach.app address: " who
-    [[ $who =~ ^[A-Za-z0-9._+-]+@hicoach\.app$ ]] || { echo "That isn't an @hicoach.app address. Nothing was changed."; exit 1; }
-    gcloud run jobs execute hicoach-staging-sample-week --project hicoach-app --region asia-southeast1 --wait \
-      --args=admin:payout_approver --update-env-vars="EMAIL=$who" && echo "Done. Sign in again."
-    )
+    curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/staging/staff.sh -o staff.sh && bash staff.sh
     ```
+
+    Any other sentence: send it to Claude.
 - [ ] **2. A place** (3 minutes). Open <https://coach.hicoach.app> and sign in as `daniel@example.sg`, with the sample people's password. Under **Students**, press **New lesson** beside Lisa. Under **Place and court**, type `Kallang Tennis`.
   - Good: suggestions show while you type. Pick one, and save the lesson for a day next week. Open the lesson and press **Open in Google Maps**: it shows the same place.
   - Then cancel that lesson.
