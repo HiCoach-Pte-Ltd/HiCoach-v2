@@ -641,7 +641,7 @@ run_import_job() {
   say ""
   if [ -n "$execution" ]; then
     gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$IMPORT_JOB\" AND labels.\"run.googleapis.com/execution_name\"=\"$execution\"" \
-      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | sed -E 's/[^[:space:]"/]+@[^[:space:]"]+/(address left out)/g' | grep -v '^$' || true
+      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | sed -E 's/[^[:space:]"/]+(@|%40)[^[:space:]"]+/(address left out)/g' | grep -v '^$' || true
   fi
   say ""
   say "Step: $what. It took $((ended - started)) seconds. Send Claude everything between the two blank lines, and this line."

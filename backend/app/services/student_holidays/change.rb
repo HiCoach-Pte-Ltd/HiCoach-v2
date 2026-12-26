@@ -400,6 +400,7 @@ module StudentHolidays
       lesson.cancellation.destroy!
       lesson.move_to!(item.starts_at, item.ends_at, by: @by) unless lesson.starts_at == item.starts_at
       lesson.update!(status: "confirmed")
+      ::Requests::DeclineCompeting.close_classes(lesson.coach_profile, starts_at: lesson.starts_at, ends_at: lesson.ends_at, now: @now)
       if lesson.starts_at == Series::Occurrences.new(item.series).pattern_start(week.usual_starts_at)
         week.destroy!
       else

@@ -59,7 +59,8 @@ module Coach
     def shown = Digest::SHA256.hexdigest(facts.to_json)
 
     def facts
-      [ items.map { [ _1.lesson&.id || _1.series.id, _1.starts_at.to_i, _1.decision&.penalty_reason, _1.payment&.freed&.back&.minutes ] },
+      [ items.map { [ _1.lesson&.id || _1.series.id, _1.starts_at.to_i, _1.decision&.penalty_reason, _1.payment&.freed&.back&.minutes,
+                      *(Payments::TakenEarly.mark([ _1.lesson ]) if _1.lesson) ] },
         classes.map { [ _1.id, _1.starts_at.to_i, late_classes.include?(_1) ] }, declined_requests.map(&:id) ]
     end
 
