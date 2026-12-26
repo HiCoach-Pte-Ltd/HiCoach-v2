@@ -38,7 +38,7 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ { "label" => "From Daniel", "text" => "Bring water." } ], body["notes"]
     assert_equal({ "accept" => "Accept", "decline" => "Decline", "message" => "Message Daniel" }, body["buttons"])
     assert_equal({ "question" => "Decline this lesson?", "line" => "You can't undo this. Nothing is charged, and Daniel is told.",
-                   "button" => "Decline", "keep" => "Keep it" }, body["decline"])
+                   "button" => "Decline", "keep" => "Keep it", "shown" => "0" }, body["decline"])
     assert_equal @link.url, body["web_url"]
     assert_equal "https://hicoach.app/chat/daniel-reyes", body["chat_url"]
   end

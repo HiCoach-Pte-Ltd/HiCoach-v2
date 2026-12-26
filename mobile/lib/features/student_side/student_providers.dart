@@ -207,8 +207,9 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage>
 
   /// Declines it and gives the API's notice. Sent twice, the API answers as
   /// the first time. Home and Lessons are read again. Throws the API's
-  /// refusal; the link stays as it was.
-  Future<String> decline() => _answer('decline');
+  /// refusal; the link stays as it was. [shown] is the question's own.
+  Future<String> decline(String? shown) =>
+      _answer('decline', {'shown': ?shown});
 
   /// Accepts it with what `accept` asked for ([body]) and gives the API's
   /// notice; the link then reads as booked, or as taken when the time went
