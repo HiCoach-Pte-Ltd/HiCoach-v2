@@ -324,7 +324,7 @@ The admin page, "Fee", beside "Promo codes":
 
 Showing the fee where a coach sets a price (Decided, Joshua, 11 Dec 2026: "this should be shown clearly at time of setting so that they can make informed decisions", with "advice like if you want to earn this much then you'll need to charge this much"):
 
-- Where (Decided): every place a coach types a price. These are the hourly rate in first-time setup, the new-rate screen in Settings, the package form, the hourly rate box of New lesson, and a group class's rates by class size.
+- Where (Decided): every place a coach types a price. These are the hourly rate in first-time setup, the new-rate screen in Settings, the package form, the hourly rate box of New lesson, a group class's rates by class size, and the lower price of one booked lesson under "Edit details" (M169; since 26 Dec 2026). That last one shows only what the coach receives, at the fee the lesson was booked at, and suggests no higher price, because the price can only go down (Recommended: Claude's choice, 26 Dec 2026).
 - What shows under the price as it is typed (Decided: two lines and a button; the wording is Recommended):
   - What the coach receives, and the fee with its rule: "For a 1-hour lesson you receive S$76.12 after HiCoach's S$3.88 fee (3.6% + S$1)." For a package: "You receive S$717.50 after the S$32.50 fee (3.6% + S$0.50 + S$0.50 an hour): S$71.75 for each hour a student uses."
   - The advice. The price typed is taken as what the coach wants to receive, and the app says what to charge for that: "To receive S$80, charge S$85." A button beside it, "Use S$85", puts that price in the box.

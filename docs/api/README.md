@@ -1720,7 +1720,7 @@ The sports the coach teaches (spec, "Multiple sports"). `200`, example `docs/api
 
 What shows under an hourly rate as the coach types it (spec, "Showing the fee where a coach sets a price"; `Coach::PriceAdvice`): first-time setup, a new rate in Settings, New lesson's own rate and a group class's rates. A package's advice comes with its preview (below). The app shows these sentences and never works out a fee.
 
-Query: `rate_cents`, whole cents from 104 to 100000 (`422 invalid_rate` otherwise; the app then shows no lines), and `per=student` for a group class rate. `200`, example `docs/api/examples/coach_price_advice.json`:
+Query: `rate_cents`, whole cents from 104 to 100000 (`422 invalid_rate` otherwise; the app then shows no lines), and `per=student` for a group class rate. `lesson=<id>` for the price of one of the coach's own booked lessons ("Edit details"): the line is then at the fee that lesson was booked at, and `advice_line`, `suggested_cents` and `use_label` are null, because its price can only go down (`404` for a lesson that isn't theirs). `200`, example `docs/api/examples/coach_price_advice.json`:
 
 - `receive_line`: one payment for a one-hour lesson, because the S$1 is taken on each payment whatever the lesson's length. "For a 1-hour lesson you receive S$76.12 after HiCoach's S$3.88 fee (3.6% + S$1)." With `per=student`: "From each student in a 1-hour class you receive S$76.12 after HiCoach's S$3.88 fee (3.6% + S$1)."
 - `advice_line`, `suggested_cents`, `use_label`: the rate typed is taken as what the coach wants to receive. "To receive S$80, charge S$85.", `8500`, "Use S$85": the next whole dollar that brings at least that much. All three are `null` when that rate would pass S$1,000.

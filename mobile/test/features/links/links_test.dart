@@ -1625,6 +1625,7 @@ void main() {
       final lesson =
           deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
       const hint = 'For this lesson only. You can lower it.';
+      const received = r'For a 1-hour lesson you receive S$56.84.';
       lesson['edit'] = {
         'scopes': ['this_lesson', 'all_later'],
         'price': {'hourly_rate_cents': 8000, 'hint': hint},
@@ -1633,7 +1634,16 @@ void main() {
         t,
         linksApp(
           lesson: lesson,
-          reply: (o) => o.method == 'PATCH' ? jsonReply(200, lesson) : null,
+          reply: (o) => switch ((o.method, o.path)) {
+            ('PATCH', _) => jsonReply(200, lesson),
+            ('GET', priceAdvicePath) => jsonReply(200, const {
+              'receive_line': received,
+              'advice_line': null,
+              'suggested_cents': null,
+              'use_label': null,
+            }),
+            _ => null,
+          },
         ),
         Routes.lesson(lessonId),
       );
@@ -1655,6 +1665,14 @@ void main() {
         );
       }
       await typeIn(t, r'S$ an hour', '60');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      // What the coach receives of it, at this lesson's own fee.
+      expect(find.text(received), findsOneWidget);
+      expect(app.requestsTo('GET', priceAdvicePath).last.queryParameters, {
+        'rate_cents': '6000',
+        'lesson': lessonId,
+      });
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'this_lesson',
