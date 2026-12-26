@@ -1332,20 +1332,21 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   /// What Pay sends, and the bank's approval after it.
   Map<String, Object> _choice(
     bool autoRenew,
-    int? shownCents,
+    PackageShown shown,
     PackageHad had,
   ) => {
     'auto_renew': autoRenew,
     if (_promo.isNotEmpty) 'promo_code': _promo,
-    'shown_cents': ?shownCents,
+    'shown_cents': ?shown.cents,
+    'shown': ?shown.credit,
     'have_minutes': ?had.minutes,
     'latest_purchase': ?(had.minutes == null ? _latest : had.latest),
   };
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
-  /// [shownCents] is the price the pressed button was drawn with
-  /// ([PackageBuy.shownCents]): the API charges nothing when the price has
+  /// [shown] is the price the pressed button was drawn with, and how long the
+  /// page said the credit lasts: the API charges nothing when either has
   /// changed since. [had] is the page's, or that of [PackageAnother] with a yes.
   /// Sent twice, the API answers as the first time. Home and
   /// "Your packages" are read again. Throws the API's refusal; the link
@@ -1353,14 +1354,14 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   Future<String> buy(
     String apiPath, {
     required bool autoRenew,
-    required int? shownCents,
+    required PackageShown shown,
     required PackageHad had,
   }) async {
     try {
       return _bought(
         await ref
             .read(apiClientProvider)
-            .post(apiPath, body: _choice(autoRenew, shownCents, had)),
+            .post(apiPath, body: _choice(autoRenew, shown, had)),
       );
     } on ApiError catch (e) {
       // The question tells them of it.
@@ -1378,12 +1379,12 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   Future<({CardSession? session, String? notice})> startApproval(
     PackageApproval step, {
     required bool autoRenew,
-    required int? shownCents,
+    required PackageShown shown,
     required PackageHad had,
   }) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(step.setupPath, body: _choice(autoRenew, shownCents, had));
+        .post(step.setupPath, body: _choice(autoRenew, shown, had));
     return json.containsKey('session')
         ? (
             session: CardSession.fromJson(jsonMap(json, 'session')),

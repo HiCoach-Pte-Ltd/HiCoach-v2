@@ -61,9 +61,10 @@ class _StudentPackageLinkScreenState
   /// promo code ([promo]) is said under its box.
   ({String message, String? webUrl, bool promo})? _refusal;
 
-  /// The bank wants to approve the payment: its step, with the box and the
-  /// price as Pay sent them. Null while it doesn't, and after "Not now".
-  ({PackageApproval step, bool autoRenew, int? shownCents, PackageHad had})?
+  /// The bank wants to approve the payment: its step, with the box, the
+  /// price and how long the credit lasts as Pay sent them. Null while it
+  /// doesn't, and after "Not now".
+  ({PackageApproval step, bool autoRenew, PackageShown shown, PackageHad had})?
   _approval;
 
   /// Airwallex's screen has closed and the server is checking the payment.
@@ -150,7 +151,7 @@ class _StudentPackageLinkScreenState
   Future<void> _buy(
     String apiPath,
     bool autoRenew,
-    int? shownCents,
+    PackageShown shown,
     PackageHad had,
   ) async {
     if (_sending) return;
@@ -167,7 +168,7 @@ class _StudentPackageLinkScreenState
         final notice = await control.buy(
           apiPath,
           autoRenew: autoRenew,
-          shownCents: shownCents,
+          shown: shown,
           had: had,
         );
         // Still here: the page's own first line now says it.
@@ -195,7 +196,7 @@ class _StudentPackageLinkScreenState
           _approval = (
             step: PackageApproval.fromJson(step),
             autoRenew: autoRenew,
-            shownCents: shownCents,
+            shown: shown,
             had: had,
           );
         });
@@ -219,7 +220,7 @@ class _StudentPackageLinkScreenState
       if (!mounted) return;
       setState(() => _asking = false);
       if (yes ?? false) {
-        await _buy(apiPath, autoRenew, shownCents, asked.had);
+        await _buy(apiPath, autoRenew, shown, asked.had);
       } else {
         // The page may be from before they had it: it says what they have.
         ref.invalidate(_provider);
@@ -248,8 +249,9 @@ class _StudentPackageLinkScreenState
     if (saidOnceClosed(this, messenger, e)) return;
     final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
     final promo = e is ApiError && e.code == 'promo_code';
-    // Closed meanwhile, no longer this login's, the price changed, or the
-    // code can't be used any more: the page says how it stands now.
+    // Closed meanwhile, no longer this login's, the price or how long the
+    // credit lasts changed, or the code can't be used any more: the page says
+    // how it stands now.
     if (e is ApiError &&
         (e.status == 404 || (e.status == 409 && webUrl == null) || promo)) {
       ref.invalidate(_provider);
@@ -267,7 +269,7 @@ class _StudentPackageLinkScreenState
   /// "Approve with your bank": Airwallex's screen, then the server asks
   /// Airwallex what happened. Closed halfway, nothing is sent or taken.
   Future<void> _approve(
-    ({PackageApproval step, bool autoRenew, int? shownCents, PackageHad had})
+    ({PackageApproval step, bool autoRenew, PackageShown shown, PackageHad had})
     approval,
     CardForm form,
   ) async {
@@ -284,7 +286,7 @@ class _StudentPackageLinkScreenState
         final started = await control.startApproval(
           step,
           autoRenew: approval.autoRenew,
-          shownCents: approval.shownCents,
+          shown: approval.shown,
           had: approval.had,
         );
         var notice = started.notice;
@@ -343,6 +345,14 @@ class _StudentPackageLinkScreenState
           case (final was?, final price?) when was != price) {
         _refusal = (
           message: 'The price changed. Check it before you pay.',
+          webUrl: null,
+          promo: false,
+        );
+      } else if ((before.buy?.shown, now.buy?.shown)
+          case (final was?, final credit?) when was != credit) {
+        _refusal = (
+          message:
+              'How long the credit lasts has changed. Check it before you pay.',
           webUrl: null,
           promo: false,
         );
@@ -424,7 +434,7 @@ class _StudentPackageLinkScreenState
 
   /// The bank's approval, in the buying box's place.
   Widget _approvalBox(
-    ({PackageApproval step, bool autoRenew, int? shownCents, PackageHad had})
+    ({PackageApproval step, bool autoRenew, PackageShown shown, PackageHad had})
     approval,
     CardForm form,
   ) {
@@ -624,12 +634,10 @@ class _StudentPackageLinkScreenState
                               _priceFailed ||
                               apiPath == null
                           ? null
-                          : () => _buy(
-                              apiPath,
-                              autoRenew,
-                              buy.shownCents,
-                              buy.had,
-                            ),
+                          : () => _buy(apiPath, autoRenew, (
+                              cents: buy.shownCents,
+                              credit: buy.shown,
+                            ), buy.had),
                       child: _sending
                           ? StudentSending(label: buy.button)
                           : Text(buy.button, textAlign: TextAlign.center),

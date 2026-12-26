@@ -138,7 +138,7 @@ module Web
       end
 
       pick = ::Places::Chosen.read(@coach, params[:ticket], by: current_user, now: Time.current, session: params[:session])
-      render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents,
+      render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents, shown: ::Requests::Book.place_shown(@coach),
                      charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
     rescue Requests::Refused => e
       render json: { error: { code: e.code, message: e.message } }, status: :unprocessable_entity
@@ -146,7 +146,8 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, title, note, promo_code, shown_cents (what the money line said the card pays)}; for a custom time
+    # court_booker, title, note, promo_code, shown_cents (what the money line said the card pays), shown and
+    # place_shown (what the page said of the coach's rules and of the distance charge)}; for a custom time
     # {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
@@ -163,7 +164,8 @@ module Web
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
                                                           class_size: params[:class_size], promo_code: text_param(:promo_code), again: true,
-                                                          shown_cents: params[:shown_cents])
+                                                          shown_cents: params[:shown_cents], shown: text_param(:shown),
+                                                          place_shown: text_param(:place_shown))
       result = book.call
       made = result.lessons + result.series
       flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?,
@@ -217,7 +219,8 @@ module Web
       @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with(book), sending: page.asking_sending, steps: page.steps(book),
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: money_words(page, book),
-                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents) }
+                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents,
+                                                                                                          "shown" => ::Requests::Book.shown(@coach)) }
       # Going back by the page's own link finds the picks as they were.
       flash[:book_kept] = keep_picks
       render "web/cards/show"
@@ -226,9 +229,9 @@ module Web
     # What the form sent that the page puts back after a refusal: the starts ticked, who it is for, the
     # switch, the place, the court and the note.
     KEPT = %w[sport_id repeat learner_id child_name child_birth_year class_size court_booker location_name location_detail
-              place_ticket place_charge_cents place_session title note promo_code].freeze
+              place_ticket place_charge_cents place_shown place_session title note promo_code].freeze
     # The typed words, left out when keeping them would make the session cookie too big.
-    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session title note].freeze
+    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_shown place_session title note].freeze
     KEPT_BYTES = 1500
 
     # shortcut: kept in the session cookie, so long typed words (over KEPT_BYTES) are dropped rather than

@@ -335,6 +335,15 @@ module Copy
     "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
   end
 
+  # shown_changed (Shown), when a student buys or books. things: what isn't as their screen said any more, nil for what
+  # still is. undone: "bought". "The price and how long the credit lasts have changed, so nothing is bought yet. Check
+  # them and press again."
+  def self.shown_changed(things, undone)
+    things = things.compact
+    has, them = things.one? ? %w[has it] : %w[have them]
+    "#{things.to_sentence.upcase_first} #{has} changed, so nothing is #{undone} yet. Check #{them} and press again."
+  end
+
   def self.refusal(code)
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
@@ -582,6 +591,12 @@ module Copy
   def self.book_charge_changed(coach_profile, quote)
     "#{first_name(coach_profile.user.name)}'s distance charge for this place is now #{money(quote.cents)} a lesson. " \
       "Pick the place again to see it, then ask."
+  end
+
+  # Asking was refused because the coach now charges it when no trip is made too, and the page said they don't.
+  def self.book_charge_no_trip(coach_profile)
+    "#{first_name(coach_profile.user.name)}'s distance charge for this place is now also charged if you cancel late or the lesson is " \
+      "cancelled for bad weather, so nothing is booked yet. Pick the place again to see it, then ask."
   end
 
   # "5 km or more from where your trips start", "... where Daniel's trips start".
