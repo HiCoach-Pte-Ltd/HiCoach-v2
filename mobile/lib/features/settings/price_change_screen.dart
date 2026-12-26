@@ -260,7 +260,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           key: const ValueKey('price-rate'),
           label: 'S\$ an hour',
           controller: _rate,
-          enabled: !_sending,
+          enabled: !_sending && !_checking,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           errorText: _rateError,
           onChanged: (_) => _edited(),
@@ -268,7 +268,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         ),
         RateAdvice(
           controller: _rate,
-          enabled: !_sending,
+          enabled: !_sending && !_checking,
           onUse: (_) => _edited(),
         ),
         if (p != null) ...[
