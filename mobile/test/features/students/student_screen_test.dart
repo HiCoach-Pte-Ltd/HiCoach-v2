@@ -738,6 +738,28 @@ void main() {
     expect(find.text('Serve is better'), findsOneWidget);
   });
 
+  testPhone('words typed while the note is being saved stay in the box', (
+    t,
+  ) async {
+    final answer = Completer<ResponseBody>();
+    await openChloe(t, save: (_) => answer.future);
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'Serve is better. Try a match');
+    await t.pump();
+    answer.complete(
+      jsonReply(200, {
+        'note': {'text': 'Serve is better', 'saved_on': 'Sat 12 Dec'},
+      }),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Saved Sat 12 Dec · only you see this'), findsOneWidget);
+    expect(find.text('Serve is better. Try a match'), findsOneWidget);
+    expect(t.widget<FilledButton>(_save).enabled, isTrue);
+  });
+
   testPhone('a save with no connection keeps the text', (t) async {
     await openChloe(t, save: offline);
     await t.enterText(find.byType(TextField), 'Serve is better');

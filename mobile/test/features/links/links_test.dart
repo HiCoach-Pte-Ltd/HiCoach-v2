@@ -1489,6 +1489,73 @@ void main() {
       expect(asked.queryParameters, isEmpty);
     });
 
+    group('a slow answer about a student', () {
+      Map<String, dynamic> marcus() => {
+        ...studentsJson['students']!.single,
+        'learner_id': 'l2',
+        'payer_id': 'p2',
+        'name': 'Marcus Tan',
+      };
+
+      testPhone('to words since typed over is not shown', (t) async {
+        final slow = Completer<void>();
+        await open(
+          t,
+          linksApp(
+            reply: (o) =>
+                o.path == '/api/v1/coach/students/search' &&
+                    (o.data as Map)['query'] == 'mar'
+                ? slow.future.then(
+                    (_) => jsonReply(200, {
+                      'students': [marcus()],
+                    }),
+                  )
+                : null,
+          ),
+          Routes.lessonLink,
+        );
+        for (final words in ['mar', 'lis']) {
+          await t.enterText(find.byType(TextField).first, words);
+          await t.pump(const Duration(milliseconds: 400));
+        }
+        await t.pumpAndSettle();
+        expect(find.text('Lisa Moh'), findsOneWidget);
+        slow.complete();
+        await t.pumpAndSettle();
+        expect(find.text('Lisa Moh'), findsOneWidget);
+        expect(find.text('Marcus Tan'), findsNothing);
+      });
+
+      testPhone("doesn't undo that the coach picked a new one", (t) async {
+        final slow = Completer<void>();
+        final app = linksApp(
+          reply: (o) =>
+              o.method == 'GET' &&
+                  o.path == '/api/v1/coach/students' &&
+                  o.queryParameters.containsKey('payer_id')
+              ? slow.future.then(
+                  (_) => jsonReply(200, {
+                    'students': [marcus()],
+                  }),
+                )
+              : null,
+        );
+        await app.pump(t);
+        app.container
+            .read(routerProvider)
+            .push(Routes.lessonLinkFor('l2', 'p2'));
+        // The list is still being read, too.
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await t.tap(find.text('New student'));
+        await t.pump(const Duration(seconds: 1));
+        slow.complete();
+        await t.pumpAndSettle();
+        expect(find.text('Marcus Tan'), findsNothing);
+        expect(find.text('New student'), findsOneWidget);
+      });
+    });
+
     testPhone('a search nobody matches says so', (t) async {
       final app = linksApp(
         reply: (o) => o.path == '/api/v1/coach/students/search'
@@ -2201,6 +2268,30 @@ void main() {
       );
       expect(find.widgetWithText(TextField, 'Ben Ong'), findsOneWidget);
       expect(find.widgetWithText(TextField, '9876 5432'), findsNothing);
+    });
+
+    testPhone('a mobile number typed while a student is being added stays', (
+      t,
+    ) async {
+      final answer = Completer<ResponseBody>();
+      await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.method == 'POST' && o.path.endsWith('invited_students')
+              ? answer.future
+              : null,
+        ),
+        Routes.invite,
+      );
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '9876 5432');
+      await tapText(t, 'Add student');
+      await typeIn(t, 'Mobile', '9111 2222');
+      answer.complete(jsonReply(201, inviteJson()));
+      await t.pumpAndSettle();
+      expect(boxText(t, 'Name'), isEmpty);
+      expect(boxText(t, 'Mobile'), '9111 2222');
     });
 
     testPhone('adding a student, and a wrong number', (t) async {

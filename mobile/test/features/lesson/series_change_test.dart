@@ -132,6 +132,17 @@ void main() {
     expect(done.dates, [DateTime.utc(2027, 1, 18)]);
   });
 
+  testPhone('another week starts with no time chosen for a weekly lesson', (
+    t,
+  ) async {
+    await openSeriesPicker(t, label: 'From this lesson until…');
+    await tapScrolled(t, find.text('9:00 am'));
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+    await tapScrolled(t, find.byTooltip('Next week'));
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsNothing);
+    expect(find.text('Pick a time'), findsOneWidget);
+  });
+
   testPhone('"From this lesson until…" opens the end picker of the series\' '
       'own dates', (t) async {
     await pumpLesson(t, optionsReply: periodOptions);
