@@ -22,7 +22,8 @@ module Web
     before_action -> { head :forbidden unless current_user }, only: %i[setup create]
     before_action :find_approval, if: :current_user
     # A booking the bank approves here has been sent already: its lesson's page still says so afterwards.
-    before_action -> { %i[sent calendar_offer].each { flash.keep(_1) } }
+    # What was typed on a lesson link is still to be sent (LessonLinksController#keep_typed).
+    before_action -> { %i[sent calendar_offer learner_name birth_year location_name location_detail].each { flash.keep(_1) } }
 
     # GET /account/pay/:lesson_id?return_to=/l/CODE
     def show
