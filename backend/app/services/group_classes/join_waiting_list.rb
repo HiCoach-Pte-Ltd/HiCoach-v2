@@ -31,6 +31,7 @@ module GroupClasses
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
         check_shown("class_wait_changed", :shown)
+        check_shown_card if card_pays?
 
         fresh.each { GroupClassWait.create!(group_class: @class, learner: _1, payer: @user, way: @way) }
       end

@@ -117,6 +117,25 @@ class CardAsShownTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a class pressed again while the bank's approval waits: not on a card saved since" do
+    with_payments do |fake|
+      group_class = make_class
+      fake.needs_action = true
+      old = step(group_class, "join")
+      press(old)
+      assert_equal "card_needs_approval", body.dig("error", "code")
+      another_card
+      fake.needs_action = false
+      press(old)
+      assert_changed
+      assert_empty fake.held
+
+      press(step(group_class, "join"))
+      assert_response :ok
+      assert_equal 1, fake.held.size
+    end
+  end
+
   test "the waiting list: only 'Join automatically' pays, so only that is stopped" do
     with_payments do
       group_class = make_class
