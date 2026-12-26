@@ -122,6 +122,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson whose payments were read before it is called off has them as they are after" do
+    taken
+    read = Lesson.find(lesson.id)
+    assert_equal [ "held" ], read.card_payments.map(&:status)
+    read.update!(status: "declined")
+    assert_equal [ "credited" ], read.card_payments.map(&:status)
+  end
+
   test "another parent of the child cancels, with what the screen said sent back: the one who paid reads what became of the money" do
     lisa = users(:lisa)
     [ sarah, lisa ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }

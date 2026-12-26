@@ -148,7 +148,7 @@ module Credits
         @changed = true unless Payments::TakenEarly.anothers?(taken, @lesson)
       end
       Payments::TakenEarly.take_back(@lesson, now: @now) if state == :booked
-      # The payments changed as rows of their own. The lesson in hand can have them loaded from before (CancelByCoach.shown),
+      # The payments changed as rows of their own. The lesson in hand can have them loaded from before,
       # and what tells the student of it reads them there.
       @lesson.card_payments.reset
       return if @lesson.payer_id.nil?
