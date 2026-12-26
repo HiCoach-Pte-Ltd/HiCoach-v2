@@ -548,7 +548,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     if (_sending || _detailsLoading) return;
     // A class with no place yet, or a new child with no name or birth year,
     // is refused first, so the weekly question isn't asked for nothing.
-    if (_details?.weekly case final weekly?
+    // The price and rules sent are the ones they saw: a place picked on a slow line can
+    // add its distance charge behind the question, and the API then refuses.
+    final details = _details;
+    if (details?.weekly case final weekly?
         when !form.repeat &&
             !form.needsPlace &&
             !form.needsChild &&
@@ -565,14 +568,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         _justThese = '${weekly.lines}';
       }
     }
-    await _send(screen, shown: _shownCents);
+    await _send(screen, shown: _shownCents(details), rules: details?.shown);
   }
 
-  /// What the screen says the card pays for the request as it is now: after a
+  /// What the screen said the card pays, in [details]: after a
   /// yes to the weekly question, the price in the question.
-  int? get _shownCents => form.repeat && _details?.weekly != null
-      ? _details?.weeklyShownCents
-      : _details?.shownCents;
+  int? _shownCents(BookingDetails? details) =>
+      form.repeat && details?.weekly != null
+      ? details?.weeklyShownCents
+      : details?.shownCents;
 
   Future<bool?> _askWeekly(
     ({
@@ -647,7 +651,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// server answers as the first. [shown] is what the screen said the card
   /// pays: when it is no longer that, nothing is booked or held. Nor when the
   /// coach's rules aren't what it said any more ([BookingDetails.shown]).
-  Future<void> _send(BookingScreen screen, {required int? shown}) async {
+  Future<void> _send(
+    BookingScreen screen, {
+    required int? shown,
+    required String? rules,
+  }) async {
     setState(() {
       _sending = true;
       _refusal = null;
@@ -662,7 +670,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       },
       ...form.body(weekly: custom == null),
       'shown_cents': ?shown,
-      'shown': ?_details?.shown,
+      'shown': ?rules,
     };
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
@@ -755,7 +763,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       _cardAdded = true;
       _askedSteps = asking?.steps;
       // "Your card" said what is held once it is sent.
-      await _send(screen, shown: asking?.shownCents ?? shown);
+      await _send(screen, shown: asking?.shownCents ?? shown, rules: rules);
     }
   }
 
