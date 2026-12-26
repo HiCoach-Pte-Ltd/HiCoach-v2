@@ -67,13 +67,14 @@ Map<String, dynamic> _answer(Map<String, dynamic> screen, RequestOptions o) => {
 
 /// Lisa's phone (or the browser build, [web]), signed in on the student side.
 /// [reply] answers first; [screen] is what the calendar screen reads each
-/// time; Google's page opens into [opened].
+/// time; Google's page opens into [opened], or doesn't ([opens] false).
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   Map<String, dynamic> Function()? screen,
   List<Uri>? opened,
   Sharing? sharing,
   bool web = false,
+  bool opens = true,
   List<String> sides = const ['student'],
 }) => TestApp(
   token: 'tok',
@@ -81,7 +82,7 @@ TestApp _app({
   overrides: [
     openGoogleProvider.overrideWithValue((uri) async {
       opened?.add(uri);
-      return true;
+      return opens;
     }),
     if (sharing != null) sharingProvider.overrideWithValue(sharing),
   ],
@@ -414,6 +415,57 @@ void main() {
     expect(find.text(said), findsOneWidget);
   });
 
+  testPhone('disconnected: the server\'s own notice, and what was said about '
+      'the Google account used before goes', (t) async {
+    const said = 'Your lessons left it.';
+    var screen = _connected;
+    await _onCalendar(
+      t,
+      _app(
+        screen: () => screen,
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          screen = _notConnected;
+          return jsonReply(200, {
+            'notice': said,
+            'lessons_left': false,
+            'screen': _answer(_notConnected, o),
+          });
+        },
+      ),
+      '?calendar=connected_left',
+    );
+    expect(find.text(_results['connected_left']!), findsOneWidget);
+    await _tap(t, _disconnect);
+    await _tap(t, _sure);
+    expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+
+    // Read again at the same address, the server says it again.
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.text(_results['connected_left']!), findsNothing);
+  });
+
+  testPhone('a refused connect says why under the button', (t) async {
+    await _onCalendar(
+      t,
+      _app(
+        screen: () => _notConnected,
+        reply: (o) => o.method == 'POST' ? errorReply(422, 'refused') : null,
+      ),
+    );
+    await _tap(t, _connect);
+    expect(find.text('test message for refused'), findsOneWidget);
+    expect(_connect, findsOneWidget);
+  });
+
+  testPhone('says so when Google\'s page doesn\'t open', (t) async {
+    await _onCalendar(t, _app(screen: () => _notConnected, opens: false));
+    await _tap(t, _connect);
+    expect(find.text("Google's page couldn't be opened."), findsOneWidget);
+  });
+
   testPhone('a refused disconnect says why under the button', (t) async {
     const said = 'Something went wrong.';
     await _onCalendar(
@@ -683,6 +735,44 @@ void main() {
   });
 
   group('leaving before the answer', () {
+    testPhone('Google\'s page doesn\'t open over the page gone to', (t) async {
+      final opened = <Uri>[];
+      final app = _app(screen: () => _notConnected, opened: opened);
+      await _onCalendar(t, app);
+      // Still sliding away when the answer lands.
+      await answeredAfter(t, app, _connect, () async {
+        _router(app).pop();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+      });
+      expect(app.requestsTo('POST', '$_path/connect'), hasLength(1));
+      expect(opened, isEmpty);
+    });
+
+    testPhone('lessons that may still be in Google Calendar are told', (
+      t,
+    ) async {
+      const said = 'Your lessons may still be in it. Delete the calendar.';
+      final app = _app(
+        reply: (o) => o.method == 'DELETE'
+            ? jsonReply(200, {
+                'notice': said,
+                'lessons_left': true,
+                'screen': _notConnected,
+              })
+            : null,
+      );
+      await _onCalendar(t, app);
+      await _tap(t, _disconnect);
+      await answeredAfter(
+        t,
+        app,
+        _sure,
+        () => goTo(t, app, Routes.studentHome),
+      );
+      expect(find.text(said), findsOneWidget);
+    });
+
     testPhone('Disconnect refused is told', (t) async {
       final app = _app(
         reply: (o) => o.method == 'DELETE' ? errorReply(422, 'refused') : null,
