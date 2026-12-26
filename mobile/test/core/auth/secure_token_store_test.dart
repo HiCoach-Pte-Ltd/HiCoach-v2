@@ -39,6 +39,26 @@ void main() {
     expect([await s.read(), kept], ['def', 'def']);
   });
 
+  test('a browser that blocks its storage has no sign-in kept, and still takes one until it is closed', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+          (call) async => throw PlatformException(code: 'blocked'),
+        );
+    const browser = SecureTokenStore('hicoach_session_token', true);
+    expect(await browser.read(), isNull);
+    await browser.write('abc');
+    expect(await browser.read(), 'abc');
+    // Nothing to delete either, but this page forgets it.
+    await expectLater(browser.clear(), throwsA(isA<PlatformException>()));
+    expect(await browser.read(), isNull);
+
+    // A locked phone isn't somebody who signed out.
+    const phone = SecureTokenStore('hicoach_session_token', false);
+    await expectLater(phone.read(), throwsA(isA<PlatformException>()));
+  });
+
   test('secure store reads, writes and clears', () async {
     FlutterSecureStorage.setMockInitialValues({});
     final s = SecureTokenStore();

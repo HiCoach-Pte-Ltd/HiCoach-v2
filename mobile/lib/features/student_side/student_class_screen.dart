@@ -302,7 +302,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 ),
               if (page.rows.isNotEmpty)
                 HcList(
-                  children: [for (final row in page.rows) StudentFact(row)],
+                  children: [
+                    for (final row in page.rows)
+                      // The band's heading says it already.
+                      if (row.value != page.when) StudentFact(row),
+                  ],
                 ),
               if (page.notes.isNotEmpty)
                 HcList(

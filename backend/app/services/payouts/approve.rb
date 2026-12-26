@@ -21,7 +21,9 @@ module Payouts
     end
 
     # The Payouts started. Raises Admin::Refused.
-    def call(count: nil, total_cents: nil, bank_account_id: nil)
+    # listed: the ids of the withdrawals the page listed, joined by commas: another one of the same amount isn't sent in
+    # its place.
+    def call(count: nil, total_cents: nil, bank_account_id: nil, listed: nil)
       unless StaffMember.approves_payouts?(@staff)
         raise Admin::Refused, "Only staff named to approve payouts can send them. The Staff page shows who they are."
       end
@@ -34,6 +36,7 @@ module Payouts
       if count && (rows.size != count.to_i || total != total_cents.to_i)
         raise Admin::Refused, CHANGED
       end
+      raise Admin::Refused, CHANGED if listed && listed.split(",").sort != rows.map { _1.withdrawal.id }.sort
 
       check_earlier_ones!(rows.map(&:withdrawal))
       check_balance!(total)

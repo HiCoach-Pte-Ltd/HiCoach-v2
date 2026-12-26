@@ -206,6 +206,14 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 /* Zoomed to 200% on a small phone "Continue" is as wide as the button: the room goes to the word. */
 @media (max-width: 239px) { .web-google-face { gap: var(--space-2); padding-inline: 0; } }
 .web-google-real { position: absolute; top: 50%; left: 50%; width: 400px; height: 44px; opacity: 0; transform: translate(-50%, -50%) scaleY(1.5); }
+/* Inside another app, such as Instagram (web/shared/_inside_app_script): what needs the phone's own browser goes, and
+   how to get there takes its place. */
+.web-outside, .web-inside-only { display: none; }
+.web-inside-app .web-outside { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-inside-app .web-inside-only { display: block; }
+.web-inside-app .web-own-browser { display: none; }
+.web-outside p, .web-outside .web-button { margin: 0; }
+.web-outside [hidden] { display: none; }
 .web-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--grey); font-size: 14px; line-height: 20px; }
 .web-or::before, .web-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .web-email > summary {
@@ -1014,7 +1022,6 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-head .web-book-message:focus-visible, .web-head .web-book-packages:focus-visible { outline-color: var(--emerald-400); }
 .web-book-welcome { margin-bottom: var(--space-6); }
 .web-book-welcome .web-button { margin-top: 0; }
-.web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
   .web-book-ways { flex-direction: row; }
   .web-book-message, .web-book-packages, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
@@ -1606,7 +1613,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 @media print {
   .web-tabs, .web-signout, .web-foot, .web-head-back, .web-history-pages { display: none; }
   .web-tabbed { padding-bottom: 0; }
-  .web-past { break-inside: avoid; }
+  /* Nothing that is there to be pressed. */
+  .web-button, .web-actions, nav.web-switch, .web-app-offer, .web-heart { display: none; }
+  .web-past, .web-agenda { break-inside: avoid; }
   /* A month keeps its name and total with its first payment. */
   .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
   /* !important: a coach's line, rating and marks in the band have stronger rules of their own, in light colours. */

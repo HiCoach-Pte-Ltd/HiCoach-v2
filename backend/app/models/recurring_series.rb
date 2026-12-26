@@ -104,7 +104,7 @@ class RecurringSeries < ApplicationRecord
 
   def settle_rate!(now)
     settle_rate(now)
-    save!
+    save! if has_changes_to_save?
   end
 
   # A weekly lesson the coach booked as confirmed (Lessons::BookConfirmed) is free to cancel until 24

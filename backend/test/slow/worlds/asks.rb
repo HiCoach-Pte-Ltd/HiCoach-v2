@@ -45,6 +45,12 @@ module Asks
     asks.to_h { [ _1["id"] || _1["place_id"], _1["declined"] ] }
   end
 
+  # By when each needs its card, as the notice said.
+  def asked_by(notice)
+    asks = notice.data["lessons"] || [ notice.data.merge("id" => notice.lesson_id || notice.data["place_id"]) ]
+    asks.to_h { [ _1["id"] || _1["place_id"], _1["by"] || _1["add_by"] ] }
+  end
+
   # A card stops working while a lesson days away waits for it, and its payer takes days to add another.
   def do_card_gone
     ahead = lessons.where(status: "confirmed", starts_at: now + 4.days..).where.not(payer_id: @without_card.keys + @gone.keys)
@@ -58,7 +64,8 @@ module Asks
   def add_card(s) = (super unless @without_card[s.id]&.> now)
 
   # Nobody is asked twice about the same lesson on one day, and nobody whose card works. A second notice comes
-  # only when the bank refused another card, or the card for another lesson: it lists them all.
+  # only when the bank refused another card, or the card for another lesson (it lists them all), or when the lesson moved and
+  # the card is needed sooner than the last notice said.
   def check_card_asks
     asks = Notification.where(kind: CARD).order(:created_at).group_by(&:user_id)
     asks.each do |id, notices|
@@ -70,7 +77,7 @@ module Asks
         end
         earlier = notices.select { _1.created_at < notice.created_at && _1.created_at.in_time_zone.to_date == notice.created_at.in_time_zone.to_date }
         @met["asked for a card twice on one day, for another lesson or another card"] += 1 if earlier.any?
-        again = about.keys.select { |lesson| (last = earlier.reverse.find { asked_about(_1).key?(lesson) }) && !CardPayment.exists?(lesson_id: lesson, status: "failed", created_at: last.created_at..notice.created_at) }
+        again = about.keys.select { |lesson| (last = earlier.reverse.find { asked_about(_1).key?(lesson) }) && !sooner?(last, notice, lesson) && !CardPayment.exists?(lesson_id: lesson, status: "failed", created_at: last.created_at..notice.created_at) }
         wrong!("#{@by_id[id]&.name} was asked for a card twice on #{notice.created_at.in_time_zone.to_date}, for #{again}") if again.any? && again.size == about.size
       end
     end
@@ -80,6 +87,11 @@ module Asks
     end
     asked = asks.transform_values { |notices| notices.flat_map { asked_about(_1).keys }.to_set }
     never_asked(asked).each { wrong!("#{name_of(_1)} needs a card, and its payer was never asked for one") }
+  end
+
+  def sooner?(last, notice, lesson)
+    was, by = [ last, notice ].map { asked_by(_1)[lesson] }
+    !was.nil? && !by.nil? && Time.zone.parse(by) < Time.zone.parse(was)
   end
 
   # Lessons whose card was due more than a day ago, or that were cancelled today for want of one, and whose payer had none in

@@ -107,6 +107,7 @@ also has to start the job each time.
 | 9c. The old app asks for the update. **Waits for the answer to Q76** | Whoever runs v1, when Joshua says so | "The old app asks for the update", below | Not known | A phone with the old app says that it needs an update | A store doesn't show 2.0.1 on a phone yet. Wait |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked, the version typed | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
 | 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
+| An hour before the message that HiCoach is open | Joshua | Three servers ready: `live.md`, "When a crowd comes: the opening". Then the message, to 200 people at a time, 5 minutes apart | 2 minutes, then 5 for each group | "Done." | The command fails. Tell Claude first: the message can wait |
 | After "Go", or after a no-go: Claude's key at Amazon off | Joshua | Once Claude says that nothing temporary is left there: `joshua-steps.md`, H, step 4 | 2 minutes | "Inactive" beside the key | |
 | The next morning: the old app's timed jobs | Whoever runs v1 | The findings, section 5, step 9. Only once v2 is out in both stores | 10 minutes **(a guess)** | None left for a lesson v2 has | |
 
@@ -734,6 +735,7 @@ The emptying took away everything that was typed into the live server before the
 5. The three lists for staff, and the lessons of the old app that were never paid: "What the check's lines mean", below, says what to do with each.
 6. Write to the coaches whose weekly lessons still wait for their answer: they have a week from the move ("The first rehearsal", below).
 7. Whoever runs v1 deletes the old app's timed jobs, once v2 is out in both stores (the last row of "The night on one page").
+8. If the message that HiCoach is open has gone out: back to one server, the second line in `live.md`, "When a crowd comes: the opening". Forgotten, it costs about US$26 a month.
 
 ## The first two days
 

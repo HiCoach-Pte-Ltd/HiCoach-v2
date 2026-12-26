@@ -79,7 +79,7 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     [ "pay a coach from HiCoach's money", "Mark whether a class was held, and what a coach told HiCoach about the weather", "left-over payments",
       "Record the refund for a bank's enquiry, or end the enquiry",
       "Make a copy of somebody's data", "Move a student's old account to the email they use now",
-      "Mark money of the old app as given back", "Close and open HiCoach", "switch off another approver's account" ].each { assert_includes rules, _1 }
+      "Mark money of the old app as given back", "Close and open HiCoach", "Turn automatic renewal of packages on and off", "switch off another approver's account" ].each { assert_includes rules, _1 }
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
     assert_redirected_to "/admin/staff"
