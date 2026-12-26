@@ -213,7 +213,7 @@ module GroupClasses
     def check_card = refuse("card_needed", "class_card_needed")
 
     # After those who have what they asked for already are left out: a press sent again reads its first answer.
-    def check_shown(sentence) = Shown.check!(@shown, Page.shown(@class, @now), Copy.refusal(sentence))
+    def check_shown(sentence) = (Shown.check!(@shown, Page.shown(@class, @now), Copy.refusal(sentence)) if @shown)
 
     # The places this account is paying for in this class.
     def paying = @class.places.paying.where(payer: @user)
