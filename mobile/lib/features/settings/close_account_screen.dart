@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import 'close_account_controller.dart';
 import 'close_account_models.dart';
@@ -118,14 +119,9 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
           if (state.hasError)
             _Failed(onRetry: () => ref.invalidate(_provider))
           else
-            Padding(
-              padding: const EdgeInsets.only(top: HiCoachShape.space40),
-              child: Center(
-                child: CircularProgressIndicator(
-                  color: c.emerald700,
-                  semanticsLabel: 'Loading',
-                ),
-              ),
+            const Padding(
+              padding: EdgeInsets.only(top: HiCoachShape.space40),
+              child: Center(child: HcWaiting()),
             ),
         ],
       );
@@ -285,6 +281,7 @@ class _Failed extends StatelessWidget {
           HcTold(
             child: Text(
               "Couldn't load this. Nothing has been closed.",
+              textAlign: TextAlign.center,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
           ),

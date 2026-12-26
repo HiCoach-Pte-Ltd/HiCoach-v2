@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
@@ -80,7 +81,8 @@ List<Map<String, dynamic>> _cardMessages() => [
 /// A signed-in coach on Home: the examples answer, and any of [replies] (by
 /// method and path) answers instead.
 TestApp chatApp({
-  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+  Map<(String, String), FutureOr<ResponseBody> Function(RequestOptions)>
+      replies =
       const {},
   List<Override> overrides = const [],
 }) => TestApp(
@@ -830,6 +832,31 @@ void main() {
     expect(find.text('Book a lesson with Daniel'), findsOneWidget);
     expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
     expect(find.text('Send to Lisa'), findsNothing);
+  });
+
+  testPhone('while the booking page is on its way it can\'t be sent again', (
+    t,
+  ) async {
+    final answer = Completer<ResponseBody>();
+    final app = chatApp(
+      replies: {('POST', '$_chats/$_lisa/messages'): (_) => answer.future},
+    );
+    await openLisa(t, app);
+    final add = find.byKey(const ValueKey('chat-add'));
+    await t.tap(add);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-booking-page')));
+    await t.pumpAndSettle();
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('add-booking-page')), findsNothing);
+
+    answer.complete(errorReply(409, 'chat_blocked'));
+    await t.pumpAndSettle();
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('add-booking-page')), findsOneWidget);
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), hasLength(1));
   });
 
   testPhone('a card the API refuses shows the reason above the box', (t) async {

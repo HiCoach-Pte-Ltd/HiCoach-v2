@@ -72,6 +72,7 @@ class HolidayChange {
     required this.students,
     required this.whatHappens,
     required this.done,
+    this.shown,
   });
 
   /// The holiday as it is (midnight UTC of the Singapore dates).
@@ -99,6 +100,9 @@ class HolidayChange {
   final HolidayRequests requests;
   final List<HolidayStudent> students;
   final List<String> whatHappens;
+
+  /// What this review says, to send back, as [HolidayPreview.shown].
+  final String? shown;
   final HolidayChangeDone? done;
 
   factory HolidayChange.fromJson(Map<String, dynamic> json) {
@@ -118,6 +122,7 @@ class HolidayChange {
       requests: HolidayRequests.fromJson(jsonMap(json, 'requests')),
       students: jsonList(json, 'students', HolidayStudent.fromJson),
       whatHappens: jsonStrings(json, 'what_happens'),
+      shown: json['shown'] as String?,
       done: done == null ? null : HolidayChangeDone.fromJson(done),
     );
   }

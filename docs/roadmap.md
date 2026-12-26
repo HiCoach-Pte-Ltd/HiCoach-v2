@@ -85,6 +85,7 @@ it himself.
 ## Not tried for real yet
 
 Tests cover each of these. Nobody has seen them work outside a test, a stand-in or a browser on the build machine.
+What could go wrong with each company's part, and which row of `docs/deploy/joshua-steps.md` it belongs to, is on one page: `docs/deploy/not-seen-yet.md`.
 
 **On a real phone:** the whole app. Above all:
 
@@ -96,7 +97,7 @@ Tests cover each of these. Nobody has seen them work outside a test, a stand-in 
 - what came in after build 28: "Buy another?", a parent who takes over a child's sign-in, a phone set to another country's time, and all-day events
   marked Busy in Apple Calendar. The iPhone app hasn't been built since, and Swift code changed twice (#1836, #1537).
 
-The steps are under "The tries on a test build" below.
+The steps are in `docs/deploy/two-phones.md`, and the rest under "The tries on a test build" below.
 
 **With Airwallex's test system** (what to try there, one by one: `docs/deploy/airwallex-tries.md`)**:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
 PayNow, have worked. So did holding S$60 for a class place on a saved Google Pay test card, except that joining for two
@@ -130,72 +131,13 @@ start to end.
 
 ### The tries on a test build
 
-About 30 minutes with an iPhone and an Android phone, between 8 am and 10 pm: at night a request comes without the alarm, on
-purpose. Tick each one, and send Claude the number and what you saw, also when it worked. If you have to stop, stop
-anywhere: the most important are first. How to get the app is in `docs/deploy/joshua-steps.md`, section A.
-
-The two people are Daniel, the coach (`daniel@example.sg`), and Lisa, a parent (`lisa.moh@example.sg`). They share one
-password. No real money moves. Never type a real card, and don't press Apple Pay or Google Pay: those use your own.
-
-**Daniel is on holiday from Thu 24 to Sun 27 Dec 2026.** So he has no lesson on those days, and the first times Lisa can
-book are on Mon 28 Dec. That is right, not a fault.
-
-**First, about 30 minutes**
-
-- [ ] **1. The app opens, and you can sign in** (4 minutes). Open HiCoach on both phones. Press **Sign in with email**. The
-  iPhone is Daniel, the Android phone is Lisa. If it asks for a WhatsApp number, type your own and press **Continue**.
-  Then, if "Turn on notifications" comes, press **Continue** and **Allow**.
-  - After "The try over the old app" both phones are signed in as Daniel, and notices are allowed already. Leave the iPhone as it is.
-    On the Android phone sign out (his photo at the top of Home, then the bottom of the page) and sign in as Lisa.
-  - You should see: the green HiCoach icon and name, the logo while it starts, then each person's Home with their next lesson.
-    The first time can take half a minute, because the test site sleeps when nobody uses it.
-  - If it closes by itself, or says there is no connection, stop here and tell Claude.
-- [ ] **2. A request reaches a closed iPhone** (5 minutes). On the iPhone, swipe HiCoach away and lock the phone, with
-  the sound on. On the Android phone, as Lisa, press **Book** beside Daniel, pick a free time, press **Next**, then
-  **Book now**. If it asks whether to repeat every week, press **Just this lesson**.
-  - If it asks for a card first, use `4035 5010 0000 0008`, any later date and any 3 digits.
-  - You should see: within a minute a notice on the locked iPhone, with a sound. Tap it: the request opens. Press
-    **Accept**. Lisa's phone then says that the lesson is confirmed.
-- [ ] **3. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones (Daniel: his photo at the
-  top of Home, then the bottom of the page. Lisa: **Account**, at the bottom). Sign in the other way round. As Daniel on
-  Android, press **Open settings** on "Show requests over the lock screen", if it comes, and allow it. It comes once, so not if you
-  allowed it before. Go back to the
-  app, swipe it away, lock the phone and put it on silent. As Lisa on the iPhone, book another time, again
-  with **Just this lesson**.
-  - You should see: the Android screen lights up with the request over the lock screen, and makes no sound.
-- [ ] **4. A card, and the bank's page** (6 minutes). As Lisa on the iPhone: **Account → Your card → Use a different card**
-  (or **Add a card**).
-  - Close the form halfway: nothing is saved, and the old card is still there.
-  - Card `4012 0003 0000 0088`, any later date, any 3 digits: the bank's page asks for a code. Type `1234`. You should come
-    back to the app by yourself, with the card saved. Nothing is taken.
-  - Card `3569 5999 9909 7585`, from Thailand: it is refused, and the card before it stays.
-  - Tell Claude what the form shows as the amount, and whether it has a "save this card" box.
-- [ ] **5. A hicoach.app link opens the app** (2 minutes). Send yourself `https://hicoach.app/daniel-reyes` in WhatsApp and
-  tap it on both phones. Don't type it into the browser: that never opens an app.
-  - You should see: as Lisa, Daniel's booking page inside the app. As Daniel, the app opens on his own Home, because the
-    page is his. On Android 11 or older the browser opens
-    instead, on purpose. A link copied from the test app starts with the test site's own address, so it opens the browser
-    too.
-- [ ] **6. Sign in with Google and with Apple** (4 minutes). Sign out on both phones. Press **Continue with Google** on
-  Android and **Continue with Apple** on the iPhone, with your own accounts.
-  - You should see: a new account, which asks for a WhatsApp number and then "How will you use HiCoach?". If you used
-    that account on the test site before, or your Google and Apple accounts have the same email, it is the same account
-    again and may open on its Home: also right. Any other sentence: send it to Claude.
-  - Then sign out on both phones.
-- [ ] **7. Apple Calendar, as Daniel on the iPhone** (4 minutes). Sign in as Daniel. His photo at the top of Home →
-  **Calendar** → **Use Apple Calendar**. If it asks "Use Apple Calendar instead?", press **Use Apple Calendar** again: he starts
-  as connected to a made-up Google Calendar. Then allow full access.
-  - You should see: his coming lessons in the iPhone's Calendar app, in a calendar called HiCoach.
-  - Then put an event of your own in another calendar there, on Tue 29 Dec from 6 to 7 pm, and open HiCoach again. Wait a
-    minute. As Lisa on the Android phone, press **Book** beside Daniel and pick Tue 29 Dec: 6:00 pm is no longer free.
-    Another day works too, after his holiday and at an hour he teaches. At any other hour he was never free.
-
-**When you have more time**
+The hour with two phones is in [docs/deploy/two-phones.md](deploy/two-phones.md). It comes first, and it says who Daniel and Lisa are and how to
+sign in. Below is what is left for when you have more time. Tick each one, and send Claude the number and what you saw, also when it worked.
 
 - [ ] **8. No signal.** As Daniel, switch on Flight mode and open the app. Home shows the lessons as last loaded, with
   "Last updated" and a time.
 - [ ] **9. A photo.** As Daniel: his photo → **Photo and showcase video**. Pick a photo, then a short video.
-- [ ] **10. More of the calendar.** As Daniel, after try 7. Move the lesson that Lisa booked (**Reschedule**), and accept the
+- [ ] **10. More of the calendar.** As Daniel, after try 9 on that page. Move the lesson that Lisa booked (**Reschedule**), and accept the
   new time as Lisa on the other phone: until she does, it stays where it was. No other student in the test can answer.
   Then cancel a lesson. The iPhone's calendar follows while HiCoach is open. Delete a lesson there: it comes back.
   Turn it on as Lisa, then sign out: the HiCoach calendar goes away.
@@ -203,7 +145,7 @@ book are on Mon 28 Dec. That is right, not a fault.
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes` and press its Google Play button.
   Install and open: after signing in as Lisa you see Daniel's page.
 - [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E).
-  Press **Disconnect** first if Daniel is still connected to a made-up account. After try 7 he isn't, and the app asks
+  Press **Disconnect** first if Daniel is still connected to a made-up account. After try 9 on that page he isn't, and the app asks
   whether to use Google Calendar instead of Apple's: say yes. Then connect your own Google account as
   Daniel in the app: you come back to the app by yourself, also on the iPhone.
 
@@ -544,7 +486,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
-  150. D101 to D128: twenty-eight more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
+  150. D101 to D129: twenty-nine more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
   153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. **Answered on 25 Dec 2026: Yes, #2000, and it is in.**
@@ -561,6 +503,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   164. M273 (money): may staff accept a bank's question about a package and give part back at Airwallex? Recommended: no, always answer the bank. Not built.
   165. M274 (money): a coach says after the move that the old app still owes them. Recommended: Joshua looks in Stripe and pays by bank transfer. Nothing to build.
   166. P61: is the company registered for GST, and what do staff say when somebody asks for a tax invoice? No recommendation: only Joshua knows.
+  167. P62 (privacy): delete how many travel distances were looked up for each account once the month is over, and name it in the two privacy documents? Recommended: yes. Not built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

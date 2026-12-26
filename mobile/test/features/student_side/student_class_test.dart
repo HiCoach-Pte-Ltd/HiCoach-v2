@@ -491,7 +491,11 @@ void main() {
     await t.tap(find.text(button), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/wait_way'), hasLength(1));
-    expect(_sent(app, 'wait_way'), {'learner_id': _ethan, 'way': 'tell'});
+    expect(_sent(app, 'wait_way'), {
+      'learner_id': _ethan,
+      'way': 'tell',
+      'shown': '5f0c',
+    });
     expect(find.text(told), findsOneWidget);
     expect(
       find.text("We'll tell you when there's a place for Ethan."),
@@ -707,6 +711,10 @@ void main() {
     await _tap(t, find.text('Take Ethan off the waiting list'));
     expect(find.text('test message for class_not_in_line'), findsOneWidget);
     expect(app.requestsTo('GET', _path), hasLength(2));
+    // Home is as old: read again on the way back.
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _homePath), hasLength(2));
   });
 
   group('Joining', () {
@@ -898,6 +906,7 @@ void main() {
         'child_names': ['Chloe', 'Ethan'],
         'child_birth_years': [null, 2025],
         'one_week_class': _id,
+        'shown': '5f0c',
       });
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.words(joined), findsOneWidget);
@@ -960,6 +969,7 @@ void main() {
         'child_names': ['Ethan'],
         'child_birth_years': [null],
         'one_week_class': _id,
+        'shown': '5f0c',
       });
       semantics.dispose();
     });
@@ -996,6 +1006,7 @@ void main() {
         'child_birth_years': [null],
         'one_week': ['chloe-id'],
         'one_week_class': 'class-16-dec',
+        'shown': '5f0c',
       });
     });
 
@@ -1087,6 +1098,103 @@ void main() {
       await openSheet(t);
       expect(inSheet(find.text("A child's name")), findsOneWidget);
       expect(inSheet(find.text("That child's birth year")), findsOneWidget);
+    });
+
+    group('the coach changed the class while the page was open', () {
+      const changed =
+          'Something about this class has changed, so no place is booked yet. '
+          'Check it and press again.';
+      Map<String, dynamic> dearer(Map<String, dynamic>? join) => _class({
+        'rows': [
+          {'label': 'Place', 'value': 'Bishan Sports Hall', 'maps_url': null},
+        ],
+        'notes': [
+          {
+            'label': 'What each student pays',
+            'lines': ['2 students: S\$90 each'],
+          },
+        ],
+        'join': join,
+      });
+
+      /// The first press is refused; the class then reads as [now].
+      Future<TestApp> press(WidgetTester t, Map<String, dynamic> now) async {
+        var presses = 0;
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) => switch ((o.method, o.path)) {
+              ('POST', joinPath) when presses++ == 0 => jsonReply(409, {
+                'error': {'code': 'shown_changed', 'message': changed},
+              }),
+              ('POST', joinPath) => jsonReply(200, {
+                'notice': null,
+                'group_class': _class({'title': 'Your places are booked'}),
+              }),
+              ('GET', _path) when presses > 0 => jsonReply(200, now),
+              _ => null,
+            },
+          ),
+        );
+        await openSheet(t);
+        await _tap(t, inSheet(find.text('Chloe')));
+        await _tap(t, send);
+        return app;
+      }
+
+      testPhone('the sheet says so and shows it as it is now, with the same '
+          'people ticked, and one more press joins', (t) async {
+        final app = await press(
+          t,
+          dearer(
+            step({
+              'shown': 'now',
+              'shown_card': 'Mastercard ending 1111',
+              'lines': ['Paying with Mastercard ending 1111.'],
+            }),
+          ),
+        );
+        for (final text in [
+          'Paying with Mastercard ending 1111.',
+          changed,
+          'Bishan Sports Hall',
+          '2 students: S\$90 each',
+        ]) {
+          expect(inSheet(find.words(text)), findsOneWidget, reason: text);
+        }
+        expect(t.takeException(), isNull);
+        await _tap(t, send);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('Your places are booked'), findsOneWidget);
+        expect(
+          app.requestsTo('POST', joinPath).last.data,
+          containsPair('shown_card', 'Mastercard ending 1111'),
+        );
+        expect(
+          [
+            for (final r in app.requestsTo('POST', joinPath))
+              [(r.data as Map)['shown'], (r.data as Map)['child_names']],
+          ],
+          [
+            [
+              '5f0c',
+              ['Chloe'],
+            ],
+            [
+              'now',
+              ['Chloe'],
+            ],
+          ],
+        );
+      });
+
+      testPhone("when it can't be joined any more, the sheet closes and the "
+          'page says so', (t) async {
+        await press(t, dearer(null));
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.words(changed), findsOneWidget);
+        expect(find.words('Bishan Sports Hall'), findsOneWidget);
+      });
     });
 
     testPhone(
@@ -1551,6 +1659,7 @@ void main() {
           'child_names': <Object>[],
           'child_birth_years': <Object>[],
           'one_week_class': _id,
+          'shown': '5f0c',
         });
         expect(find.text('Your place is booked'), findsOneWidget);
       });

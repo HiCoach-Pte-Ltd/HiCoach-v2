@@ -223,7 +223,7 @@ String boxText(WidgetTester t, String label) =>
 /// The signed-in coach's app, answering New lesson's and Invite's calls from
 /// [reply] first and everything else as on the lesson screen.
 TestApp linksApp({
-  ResponseBody? Function(RequestOptions)? reply,
+  FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic>? lesson,
   List<Override> overrides = const [],
 }) {
@@ -728,6 +728,51 @@ void main() {
         expect(find.text('test message for confirm_credit'), findsOneWidget);
         expect(find.text(offerJson['heading']! as String), findsOneWidget);
       });
+
+      for (final (button, path) in [
+        ('Send lesson link', '/api/v1/coach/lesson_links'),
+        ('Book as confirmed', '/api/v1/coach/lessons'),
+      ]) {
+        testPhone('$button: the weeks left out go back as shown, and when they '
+            'have changed the form shows the new ones', (t) async {
+          var weeks = 0;
+          final app = await open(
+            t,
+            linksApp(
+              reply: (o) {
+                if (o.path == path) return errorReply(409, 'shown_changed');
+                if (!o.path.endsWith('/check')) return null;
+                weeks++;
+                return jsonReply(200, {
+                  ...checkJson(),
+                  'warnings': ['Week $weeks is skipped.'],
+                  'shown': 'weeks $weeks',
+                  'confirm': offerJson,
+                });
+              },
+            ),
+            Routes.lessonLink,
+          );
+          await tapText(t, 'Lisa Moh');
+          await typeIn(t, 'Place', 'Condo court');
+          final had = weeks;
+          await tapText(t, button);
+          if (button == 'Book as confirmed') {
+            await t.tap(find.widgetWithText(FilledButton, button));
+            await t.pumpAndSettle();
+          }
+          expect(sentBody(app, 'POST', path)['shown'], 'weeks $had');
+          expect(find.text('test message for shown_changed'), findsOneWidget);
+          expect(find.text('Week ${had + 1} is skipped.'), findsOneWidget);
+          await tapText(t, button);
+          if (button == 'Book as confirmed') {
+            await t.tap(find.widgetWithText(FilledButton, button));
+            await t.pumpAndSettle();
+          }
+          final again = app.requestsTo('POST', path).last;
+          expect((again.data as Map)['shown'], 'weeks ${had + 1}');
+        });
+      }
 
       testPhone('a weekly lesson is offered in the words the check sends for '
           'it, and booked as weekly', (t) async {
@@ -1902,6 +1947,37 @@ void main() {
         find.text('Skip any step and come back to it later.'),
         findsNothing,
       );
+    });
+
+    testPhone('Done on the keyboard while a student is being added adds '
+        'nobody twice, and the next one stays typed', (t) async {
+      final answer = Completer<ResponseBody>();
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.method == 'POST' && o.path.endsWith('invited_students')
+              ? answer.future
+              : null,
+        ),
+        Routes.invite,
+      );
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '9876 5432');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      await t.showKeyboard(find.widgetWithText(TextField, '9876 5432'));
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      await t.enterText(find.widgetWithText(TextField, 'Ann Lee'), 'Ben Ong');
+      answer.complete(jsonReply(201, inviteJson()));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students'),
+        hasLength(1),
+      );
+      expect(find.widgetWithText(TextField, 'Ben Ong'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '9876 5432'), findsNothing);
     });
 
     testPhone('adding a student, and a wrong number', (t) async {

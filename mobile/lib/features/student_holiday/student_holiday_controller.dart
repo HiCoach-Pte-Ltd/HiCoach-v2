@@ -218,11 +218,17 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ? {'starts_on': isoDate(draft.from!), 'ends_on': isoDate(draft.to!)}
         : <String, String>{};
     final path = '/api/v1/coach/student_holidays/${draft.holidayId}';
-    final seen = draft.review?.value?.seen ?? const <String, String>{};
+    final review = draft.review?.value;
+    final seen = {...?review?.seen, 'shown': ?review?.shown};
     final json = switch (draft.mode) {
       StudentHolidayMode.set => await api.post(
         '/api/v1/coach/student_holidays',
-        body: {'learner_id': draft.learnerId, ...dates, 'waive': draft.waive},
+        body: {
+          'learner_id': draft.learnerId,
+          ...dates,
+          'waive': draft.waive,
+          ...seen,
+        },
       ),
       StudentHolidayMode.change => await api.patch(
         path,

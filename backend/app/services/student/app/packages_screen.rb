@@ -56,7 +56,7 @@ module Student
 
         name = coach.user.name
         { name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-          credit_lines: [ *agenda.coach_credit_lines(coach), *agenda.kept_credit_line(coach), *taken, *stopped ], packages: renewals.map { package(_1) } }
+          credit_lines: [ *agenda.coach_credit_lines(coach), *taken, *stopped ], packages: renewals.map { package(_1) } }
       end
 
       # Why a package's unused credit is gone (Packages::Chargeback), in the words of Your card (UnpaidCharge#why), until

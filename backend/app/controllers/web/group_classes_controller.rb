@@ -24,7 +24,7 @@ module Web
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
 
-    # POST /g/:code/join {myself, children: [], child_names: [], child_birth_years: []}: children are the names
+    # POST /g/:code/join {myself, children: [], child_names: [], child_birth_years: [], shown, shown_card}: children are the names
     # ticked, child_names those typed in. A page from before monthly
     # payments were taken out can still send pay "monthly": it is refused, so nobody who chose a month
     # is joined paying for each class.
@@ -37,7 +37,8 @@ module Web
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
                                                                   child_names: child_names,
                                                                   child_birth_years: params[:child_birth_years],
-                                                                  one_week: params[:one_week], one_week_class: params[:one_week_class]).call
+                                                                  one_week: params[:one_week], one_week_class: params[:one_week_class],
+                                                                  shown: text_param(:shown), shown_card: text_param(:shown_card)).call
       joined(result)
     rescue Requests::Refused => e
       keep_who
@@ -64,7 +65,7 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait {way, and who as for join}: joins the waiting list, way "automatic" or "tell". What is open already is given at once, or told of.
+    # POST /g/:code/wait {way, shown, shown_card, and who as for join}: joins the waiting list, way "automatic" or "tell". What is open already is given at once, or told of.
     def wait
       return redirect_to(page_path) unless current_user
 
@@ -72,7 +73,7 @@ module Web
       now = Time.current
       joining = GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
                                                                               child_names: child_names,
-                                                                              child_birth_years: params[:child_birth_years])
+                                                                              child_birth_years: params[:child_birth_years], shown: text_param(:shown), shown_card: text_param(:shown_card))
       joining.call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
@@ -84,13 +85,13 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait_way {learner_id, way}: someone in line changes to the other way. A place that
+    # POST /g/:code/wait_way {learner_id, way, shown}: someone in line changes to the other way. A place that
     # is open is theirs at once when they now join automatically.
     def wait_way
       return redirect_to(page_path) unless current_user
 
       now = Time.current
-      GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: params[:way].to_s, now: now)
+      GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: params[:way].to_s, now: now, shown: text_param(:shown))
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       flash[:wait_notice] = GroupClasses::WaitingList.way_notice(@group_class, params[:way], current_user, params[:learner_id], now: Time.current)
       redirect_to page_path

@@ -53,6 +53,15 @@ module Student
       assert_equal "Paid in the old app", price.call
     end
 
+    test "a lesson that finished in the old app and has no word of its payment never says that nothing was charged" do
+      lesson.update_columns(status: "completed")
+      payment = -> { LessonPage.new(lesson.reload, users(:lisa), now: now + 10.days).rows.to_h["Payment"] }
+      moved = V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: lesson.ends_at + 1.day)
+      assert_equal "Handled in the old app", payment.call
+      moved.update!(created_at: lesson.starts_at - 1.day)
+      assert_not_equal "Handled in the old app", payment.call, "taught here"
+    end
+
     test "a lesson cancelled in the old app says who cancelled and when, and nothing of a charge, which v2 doesn't know" do
       V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now + 1.day)
       payment = -> { LessonPage.new(lesson.reload, users(:lisa), now: now + 10.days).rows.to_h["Payment"] }

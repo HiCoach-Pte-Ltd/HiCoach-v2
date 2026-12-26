@@ -17,7 +17,9 @@ module Reschedules
   # Sent again by the same person with the same times (a double tap, or a lost answer), it answers with the request
   # already waiting, and the coach isn't told again.
   #
-  # Refused (Requests::Refused): invalid_scope, invalid_date (the until date), one_time_for_series, no_reschedules, too_many_times, not_reschedulable (not booked, or
+  # The page sends back when the lesson was (shown: Student::MovePage#shown). When it was moved since, nothing is asked.
+  #
+  # Refused (Requests::Refused): shown_changed, invalid_scope, invalid_date (the until date), one_time_for_series, no_reschedules, too_many_times, not_reschedulable (not booked, or
   # started), reschedule_waiting (a request from either side already waits on the lesson, or a
   # series change covers its week), slot_not_offered (no time, a time twice, or a time that isn't
   # free), reason_needed (a note over 300 characters), coach_off (the coach's account is switched off:
@@ -43,6 +45,9 @@ module Reschedules
       Coach::RescheduleOptions.refuse_unless_reschedulable!(lesson, now)
     end
 
+    # When the lesson is, to compare and never to show (Shown).
+    def self.shown(lesson) = lesson.starts_at.to_i.to_s
+
     # The earliest start a student can ask for: the coach's minimum notice from now.
     def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
 
@@ -62,7 +67,8 @@ module Reschedules
     # user: the login that pays for the lesson, or another parent of the child it is for (Family: the
     # one who pays is then told). times: the new starts offered (Times; nil for any
     # that couldn't be read). scope: this_lesson, until or all_later. until_on: a Date, for until.
-    def initialize(user, lesson, times:, now:, note: nil, scope: "this_lesson", until_on: nil)
+    def initialize(user, lesson, times:, now:, note: nil, scope: "this_lesson", until_on: nil, shown: nil)
+      @shown = shown
       @user = user
       @lesson = lesson
       @coach = lesson.coach_profile
@@ -92,6 +98,7 @@ module Reschedules
         sent = sent_already
         next sent if sent
 
+        Shown.check!(@shown, self.class.shown(@lesson), Copy.moved_since(@lesson.starts_at, not_yet: "your request isn't sent yet"))
         skipped = series_change? ? check_series_change : check_one_lesson
         create_request(skipped)
       end

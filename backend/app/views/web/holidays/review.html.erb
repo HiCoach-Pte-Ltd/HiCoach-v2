@@ -4,8 +4,12 @@
 <%= render "web/shared/head", back_path: Student::HolidaysPage::PATH, back_label: "Holidays", title: @review.title, line: @review.away_line %>
 
 <div class="web-detail">
+  <% if flash[:review_error] %>
+    <p class="web-error" role="alert"><%= flash[:review_error] %></p>
+  <% end %>
   <%= render "lines", review: @review %>
   <%= form_with url: Student::HolidaysPage::PATH, method: :post, class: "web-sheet" do %>
+    <%= hidden_field_tag :shown, @review.shown, id: nil %>
     <%= hidden_field_tag :starts_on, @review.starts_on, id: nil %>
     <%= hidden_field_tag :ends_on, @review.ends_on, id: nil %>
     <% @review.learner_ids.each do |id| %>

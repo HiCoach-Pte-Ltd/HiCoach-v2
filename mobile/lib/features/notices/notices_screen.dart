@@ -12,6 +12,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import 'notices.dart';
 
@@ -28,7 +29,6 @@ class NoticesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final state = ref.watch(noticesProvider);
     final list = state.value;
     final signedOut =
@@ -44,10 +44,7 @@ class NoticesScreen extends ConsumerWidget {
           ? null
           : state.hasError && !signedOut
           ? _Failed(onRetry: () => ref.invalidate(noticesProvider))
-          : CircularProgressIndicator(
-              color: c.emerald700,
-              semanticsLabel: 'Loading notifications',
-            ),
+          : const HcWaiting(),
       children: [if (list != null) _Notices(list: list)],
     );
   }
