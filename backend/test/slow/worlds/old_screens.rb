@@ -20,11 +20,13 @@ module OldScreens
   }.freeze
   Screen = Struct.new(:kind, :change, :who, :about, :read, :says, :press, :over, :due, :answer, :said, keyword_init: true)
 
+  def meets = MEETS
+
   def build_world(...)
     super
     @open_screens, @old = [], Hash.new { |h, k| h[k] = Hash.new(0) }
     # A time that is nearly over is rare, so those are looked for at every moment of the day, and the others take turns.
-    @next_timed, @next_screens = MEETS.flat_map { |kind, changes| changes.map { [ kind, _1 ] } }.shuffle(random: @r).partition { _1.last == :time }
+    @next_timed, @next_screens = meets.flat_map { |kind, changes| changes.map { [ kind, _1 ] } }.shuffle(random: @r).partition { _1.last == :time }
   end
 
   def acts_this_tick(share)
@@ -185,7 +187,7 @@ module OldScreens
     super
     met = @old.sort.to_h
     met.each { |name, ends| puts "OLD #{name}: #{ends.map { |how, n| "#{n} x #{how}" }.join(', ')}" }
-    never = MEETS.flat_map { |kind, changes| changes.map { "#{kind}, #{_1}" } }.reject { |name| met[name]&.keys&.any? { _1 != "the change couldn't be made" } }
+    never = meets.flat_map { |kind, changes| changes.map { "#{kind}, #{_1}" } }.reject { |name| met[name]&.keys&.any? { _1 != "the change couldn't be made" } }
     puts "OLD never met: #{never.join('; ')}" if never.any?
   end
 
@@ -274,8 +276,9 @@ module OldScreens
   def days_of(l) = l.starts_at.in_time_zone.to_date.then { { starts_on: _1.iso8601, ends_on: (_1 + 1).iso8601 } }
   def lines(b) = [ b["warning"], *b["lines"].map { "#{_1['title']}: #{_1['detail']}" }, b["nothing_line"], *b["resume_lines"] ].compact
 
-  def screen_holiday(change)
-    l = lesson_for(change) or return
+  def screen_holiday(change, l = lesson_for(change))
+    return unless l
+
     s = payer_of(l)
     asked = days_of(l).merge(learner_ids: [ l.learner_id ])
     { who: s, about: l, over: free_until(l), read: -> { call(:get, s, "student/holidays/preview", asked) }, says: method(:lines),
@@ -296,8 +299,9 @@ module OldScreens
       *b["classes"].to_a.map { |x| "#{x['starts_at']} #{x['title']}: #{x['outcome']}" }, b.dig("requests", "line"), *b["what_happens"] ].compact
   end
 
-  def screen_coach_holiday(change)
-    l = lesson_for(change) { day_before(_1) } or return
+  def screen_coach_holiday(change, l = lesson_for(change) { day_before(_1) })
+    return unless l
+
     c, asked = coach_user(coach_of(l)), days_of(l)
     { who: c, about: l, over: day_before(l), read: -> { call(:get, c, "coach/holidays/preview", asked) }, says: method(:coach_lines),
       press: ->(b) { call(:post, c, "coach/holidays", asked.merge(shown(b)), note: "OLD") } }
