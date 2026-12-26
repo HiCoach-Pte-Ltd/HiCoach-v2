@@ -67,7 +67,7 @@ module Student
 
       cards = App::Home.new(@user, now: now).call[:coaches]
       assert_equal [ "Rate Coach B", "Change your review", "Rate Coach D", "Change your review", "Rate Coach F" ], cards.map { _1[:review][:label] }
-      assert_equal [ [ "1 h of pickleball credit until 1 Jan 2030", "30 min of tennis credit until 1 Jan 2030" ] ] * 5, cards.map { _1[:credit_lines] }
+      assert_equal [ [ "1 h of pickleball credit until 1 Jan 2030", "30 min of tennis credit until 1 Jan 2030", "Another 1 h is kept for your coming lessons." ] ] * 5, cards.map { _1[:credit_lines] }
     end
 
     test "lesson links they answered long ago are not read again" do
