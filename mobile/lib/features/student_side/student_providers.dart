@@ -1167,15 +1167,21 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   /// and keeps it, paying what is owed with it. Sent twice, it answers the
   /// same. Throws the API's refusal; the screen stays as it was.
   /// [shownCents] is the screen's own: owing anything else, nothing is paid.
-  /// Answers what was paid with the card ("S$80 paid. Thank you."), or null,
-  /// also from a server that doesn't say.
-  Future<String?> save(String intentId, {int? shownCents}) async {
+  /// Answers what was paid with the card ("S$80 paid. Thank you."), or why
+  /// what is owed wasn't; both null when nothing was, and from a server that
+  /// doesn't say.
+  Future<({String? paid, String? notPaid})> save(
+    String intentId, {
+    int? shownCents,
+  }) async {
     final json = await _api.post(
       cardPath,
       body: {'intent_id': intentId, 'shown_cents': ?shownCents},
     );
     _show(CardScreen.fromJson(json));
-    return json.containsKey('notice') ? jsonOptString(json, 'notice') : null;
+    String? said(String key) =>
+        json.containsKey(key) ? jsonOptString(json, key) : null;
+    return (paid: said('notice'), notPaid: said('not_paid'));
   }
 
   /// "Pay S$80 now": everything owed is tried on the saved card, while it is

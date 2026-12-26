@@ -530,6 +530,9 @@ while ill are another matter: ask Joshua (Q77).
 | "HiCoach is closed for a short while. You can sign in again once it is open." | Staff closed HiCoach: see **Close HiCoach** in [section 18](#18-the-other-pages). They try again once it is open. |
 | "This becomes a parent's account" | The old app says that they are under 18, so a parent takes the account over at the first sign-in: with the parent's own email, the code sent to it, their name and a new password. The parent signs in with that from then on, and nothing of the child's opens the account any more. An email that already has a HiCoach account is refused: the parent uses another one. Is the birth date in the old app wrong, and are they 18 or over? Press "They are 18 or over" on their page. The Staff page keeps who pressed it. |
 | It worked before, and now neither their password nor Google or Apple does | "A parent took the account over" under **Sign-ins** says why, and the page then has the parent's name and email. The parent signs in. |
+| On hicoach.app: "This page is open inside another app" | They opened a link in Instagram, Facebook, TikTok or another app. Tap "Copy link", open Safari or Chrome, and paste it there. |
+| On hicoach.app: "Your browser blocks cookies, so you can't sign in." | Allow cookies for hicoach.app in the browser's settings, or use another browser. |
+| On hicoach.app: "Signing in with Google or Apple didn't load", or it "is still loading" | An ad blocker or a weak signal. Turn the ad blocker off for this page, or use another browser. It is the same when "The payment form didn't load." |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.

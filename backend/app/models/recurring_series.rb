@@ -95,11 +95,16 @@ class RecurringSeries < ApplicationRecord
     lessons.or(made_up).where.not(promo_code_id: nil).none?
   end
 
-  # A planned rise that has started becomes the series' rate.
-  def settle_rate!(now)
+  # A planned rise that has started becomes the series' rate: settle_rate! saves it.
+  def settle_rate(now)
     return unless next_rate_from && next_rate_from <= now
 
-    update!(rate_cents: next_rate_cents, next_rate_cents: nil, next_rate_from: nil, price_change: nil)
+    assign_attributes(rate_cents: next_rate_cents, next_rate_cents: nil, next_rate_from: nil, price_change: nil)
+  end
+
+  def settle_rate!(now)
+    settle_rate(now)
+    save! if has_changes_to_save?
   end
 
   # A weekly lesson the coach booked as confirmed (Lessons::BookConfirmed) is free to cancel until 24

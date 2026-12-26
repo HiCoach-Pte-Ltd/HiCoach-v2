@@ -53,6 +53,8 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
       await ref.read(promoCodesProvider.notifier).stop(code.id);
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      // Stopped or used up meanwhile.
+      if (mounted && refused(e)) ref.invalidate(promoCodesProvider);
     } on FormatException {
       messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     } finally {

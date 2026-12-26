@@ -173,7 +173,7 @@
     </div>
   <% end %>
 
-  <% unless @page.by_coach? %>
+  <% unless @page.by_coach? || (current_user && told_on_phone?) %>
     <%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_link %>
   <% end %>
 </div>

@@ -411,6 +411,47 @@ void main() {
       expect(find.text('9:00 to 10:00 am'), findsOneWidget);
     });
 
+    testPhone('a price that has changed since is shown, and one more press '
+        'sends the lesson', (t) async {
+      var dollars = 80;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path == checkPath) {
+              return jsonReply(200, {
+                ...checkJson(),
+                'price': 'S\$$dollars',
+                'hourly_rate_cents': dollars * 100,
+                'usual_hourly_rate_cents': dollars * 100,
+                'shown': '${dollars}00',
+              });
+            }
+            if (o.method != 'POST') return null;
+            if ((o.data as Map)['shown'] == '12000') {
+              return jsonReply(201, {'lesson_id': lessonId, 'link': linkJson});
+            }
+            dollars = 120;
+            return errorReply(409, 'shown_changed');
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await tapText(t, 'Send lesson link');
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text(r'S$120'), findsOneWidget);
+      await tapText(t, 'Send lesson link');
+      expect(
+        app
+            .requestsTo('POST', '/api/v1/coach/lesson_links')
+            .map((r) => (r.data as Map)['shown']),
+        ['8000', '12000'],
+      );
+      expect(find.text('Message to Lisa'), findsOneWidget);
+    });
+
     testPhone('sends the link and opens Share the link', (t) async {
       final sharing = FakeSharing();
       final app = await open(
@@ -1625,6 +1666,7 @@ void main() {
       final lesson =
           deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
       const hint = 'For this lesson only. You can lower it.';
+      const received = r'For a 1-hour lesson you receive S$56.84.';
       lesson['edit'] = {
         'scopes': ['this_lesson', 'all_later'],
         'price': {'hourly_rate_cents': 8000, 'hint': hint},
@@ -1633,7 +1675,16 @@ void main() {
         t,
         linksApp(
           lesson: lesson,
-          reply: (o) => o.method == 'PATCH' ? jsonReply(200, lesson) : null,
+          reply: (o) => switch ((o.method, o.path)) {
+            ('PATCH', _) => jsonReply(200, lesson),
+            ('GET', priceAdvicePath) => jsonReply(200, const {
+              'receive_line': received,
+              'advice_line': null,
+              'suggested_cents': null,
+              'use_label': null,
+            }),
+            _ => null,
+          },
         ),
         Routes.lesson(lessonId),
       );
@@ -1655,6 +1706,14 @@ void main() {
         );
       }
       await typeIn(t, r'S$ an hour', '60');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      // What the coach receives of it, at this lesson's own fee.
+      expect(find.text(received), findsOneWidget);
+      expect(app.requestsTo('GET', priceAdvicePath).last.queryParameters, {
+        'rate_cents': '6000',
+        'lesson': lessonId,
+      });
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'this_lesson',

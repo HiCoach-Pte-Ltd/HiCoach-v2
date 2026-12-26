@@ -134,6 +134,10 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       if (e.code == shownChanged) {
         return _readAgain(messenger, container, e.message);
       }
+      // Skipped, moved or started meanwhile.
+      if (refused(e)) {
+        container.invalidate(lessonDetailsProvider(widget.lessonId));
+      }
       _failed(messenger, e.message);
     } on FormatException {
       _failed(messenger, unreadableAnswer);

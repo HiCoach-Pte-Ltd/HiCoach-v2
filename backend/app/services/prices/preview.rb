@@ -22,6 +22,7 @@ module Prices
         earliest_rise_on: @plan.earliest_rise_on.iso8601, rises_from_on: @plan.rises_from.to_date.iso8601,
         choices: CHOICES,
         series: @plan.series.map { series_row(_1, names) },
+        shown: @plan.shown,
         lines: lines }
     end
 

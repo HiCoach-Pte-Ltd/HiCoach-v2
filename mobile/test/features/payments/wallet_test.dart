@@ -288,7 +288,10 @@ void main() {
     expect(sent, hasLength(1));
     expect(sent.single.data, isNull);
 
-    expect(find.text('Withdrawal made.'), findsOneWidget);
+    expect(
+      find.text(r'S$1,399.56 withdrawn. To be paid on Sun 13 Dec.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
     expect(find.text(r'S$0'), findsOneWidget);
     expect(
@@ -315,7 +318,7 @@ void main() {
     await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
     await t.pumpAndSettle();
     expect(find.text('test message for nothing_to_withdraw'), findsOneWidget);
-    expect(find.text('Withdrawal made.'), findsNothing);
+    expect(find.textContaining('withdrawn'), findsNothing);
     expect(app.requestsTo('GET', _wallet), hasLength(2));
     expect(find.text(r'S$1,399.56'), findsOneWidget);
   });

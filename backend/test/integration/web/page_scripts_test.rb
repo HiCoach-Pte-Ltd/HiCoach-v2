@@ -511,6 +511,95 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "an ad blocker that puts empty scripts in the place of Google's and Apple's: their buttons go, and the page says why" do
+    between.empty = true
+    with_google_and_apple do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      assert_selector "#sign-in-new", text: "Signing in with Google or Apple didn't load. Check your connection, or turn off your ad blocker"
+      assert_no_selector "#google-sign-in, #apple-sign-in"
+      sign_in_in_the_box(lisa)
+    end
+  end
+
+  test "Google's and Apple's buttons pressed before their scripts are there say so" do
+    with_google_and_apple do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      execute_script("document.querySelector('.g_id_signin').innerHTML = ''; delete window.AppleID")
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Google's sign-in is still loading. Try again in a moment."
+      find("#apple-sign-in").click
+      assert_selector "#sign-in-error", text: "Apple's sign-in is still loading. Try again in a moment."
+    end
+  end
+
+  test "a browser that blocks every cookie: the sign-in says that it can't work, and any other says nothing" do
+    open_page("/home")
+    assert_no_selector "#sign-in-error"
+    assert_not_includes evaluate_script("document.cookie"), "cookies_work"
+    page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument",
+                                    source: "Object.defineProperty(document, 'cookie', { get: function () { return ''; }, set: function () {} })")
+    open_page("/home")
+    assert_selector "#sign-in-error", text: "Your browser blocks cookies, so you can't sign in."
+  end
+
+  # Fifteen seconds without the form pass in half a second.
+  def hurry
+    execute_script("var later = window.setTimeout; window.setTimeout = function (run, ms) { return later(run, ms === 15000 ? 500 : ms); }")
+  end
+
+  test "an ad blocker that puts an empty script in the place of Airwallex's: card, PayNow and the bank's step say so" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      between.empty = true
+      page = package_page
+      fake.needs_action = true
+      open_page("/account/card")
+      find("#card-start").click
+      assert_selector "#card-error", text: Payments::PageBand::BLOCKED
+      open_page(page)
+      find("#paynow-start").click
+      assert_selector "#paynow-error", text: Payments::PageBand::BLOCKED
+      next_page { find("#buy-pay").click }
+      find("#pay-start").click
+      assert_selector "#pay-error", text: Payments::PageBand::BLOCKED
+
+      # The blocker is off: the same button opens the form.
+      between.empty = false
+      find("#pay-start").click
+      assert_selector "#bank-form"
+      assert_no_selector "#pay-error"
+    end
+  end
+
+  test "PayNow and the bank's step that never open give their button back, and a form that comes late is used once" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      [ [ "paynow", "POST #{page}/paynow" ], [ "pay", "POST #{page}/setup" ] ].each do |id, asked|
+        between.start
+        open_page(page)
+        if id == "pay"
+          fake.needs_action = true
+          next_page { find("#buy-pay").click }
+        end
+        hurry
+        between.hold = asked
+        find("##{id}-start").click
+        assert_selector "##{id}-error", text: "This is taking too long to open."
+        between.hold = nil
+        find("##{id}-start:not([disabled])").click
+        assert_selector "#bank-form"
+        between.let_go
+        assert_no_selector "##{id}-error"
+        assert_no_selector "##{id}-start"
+        assert_selector "#bank-form", count: 1
+      end
+      assert_equal 0, fake.captured.size
+    end
+  end
+
   test "a parent there for a child: opening Add a child switches Me off, once, unless they set it" do
     marcus = users(:marcus)
     marcus.update!(password: "correct-horse")

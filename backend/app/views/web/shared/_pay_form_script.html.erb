@@ -45,18 +45,6 @@
       if (text) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
     }
 
-    function loadScript() {
-      return new Promise(function (resolve, reject) {
-        if (window.AirwallexComponentsSDK) { resolve(); return; }
-        var script = document.createElement("script");
-        // A download that hangs is shared by the next one of the same address, so trying again asks by another.
-        script.src = "https://static.airwallex.com/components/sdk/v1/index.js" + (opened > 1 ? "?try=" + opened : "");
-        script.onload = resolve;
-        script.onerror = function () { reject(new Error(sorry)); };
-        document.head.appendChild(script);
-      });
-    }
-
     // A form is good for one card: after a refusal it is taken away, and the button opens a fresh one.
     function close() {
       if (form && form.destroy) form.destroy();
@@ -114,7 +102,7 @@
           // A card added before was found: no form is needed.
           if (j.saved && current()) { clearTimeout(wait); next(j); return stop(); }
           setup = j;
-          return loadScript();
+          return hicoachAirwallex();
         })
         .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
         .then(function () {

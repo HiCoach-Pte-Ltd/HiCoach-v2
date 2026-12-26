@@ -310,6 +310,8 @@ void main() {
       expect(find.text("That isn't one of your codes."), findsOneWidget);
       expect(find.text('Can be typed until Sun 31 Jan'), findsOneWidget);
       expect(t.widget<OutlinedButton>(_stop).onPressed, isNotNull);
+      // It may have ended or been stopped on another phone.
+      expect(app.requestsTo('GET', _path), hasLength(2));
     });
 
     testPhone('a stopped code and an ended one have no Stop code beside a '

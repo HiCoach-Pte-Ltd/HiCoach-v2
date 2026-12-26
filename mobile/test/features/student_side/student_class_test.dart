@@ -192,6 +192,8 @@ void main() {
       find.textContaining('Free to cancel until Tue 15 Dec, 8:00 am.'),
       findsOneWidget,
     );
+    // The heading says when, so the rows under it don't.
+    expect(find.text('When'), findsNothing);
     // Nothing of paying monthly, which the API leaves out.
     expect(find.textContaining('monthly'), findsNothing);
     expect(t.takeException(), isNull);

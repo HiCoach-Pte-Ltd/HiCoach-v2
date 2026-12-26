@@ -50,13 +50,14 @@ module Api
           done weekly ? ::Student::LessonPage::TAKEN_BACK_NOTICE : ::Student::LessonPage::TAKEN_BACK_HERE
         end
 
-        # POST /api/v1/student/lessons/:id/requests/:request_id/accept {starts_at}: the coach's request.
+        # POST /api/v1/student/lessons/:id/requests/:request_id/accept {starts_at, shown}: the coach's request. shown is the choice's, as it came.
         def accept
           return unless (request = coach_request)
 
           starts_at = time_param(params[:starts_at])
           once(done: -> { sent_again.reschedule_answer?(request, accept: true, starts_at: starts_at) }) do
-            ::Reschedules::Answer.new(request, by: current_user, accept: true, now: Time.current, starts_at: starts_at).call
+            ::Reschedules::Answer.new(request, by: current_user, accept: true, now: Time.current, starts_at: starts_at,
+                                                    shown: text_param(:shown)).call
           end
           done ::Student::RequestCard.accepted_notice(request, @lesson.reload)
         end

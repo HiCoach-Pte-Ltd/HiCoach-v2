@@ -345,4 +345,26 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 99_000, 70_000, 54_000 ], [ discounted, typed, other_sport ].map { _1.reload.price_cents }
     assert_includes body["lines"], "Your package priced as a discount off your rate follows it."
   end
+
+  test "a discounted package is saved at the price the summary showed, or not, also a new one" do
+    id = package.id
+    preview = lambda do |**given|
+      get "/api/v1/coach/packages/preview", params: { discount_percent: 10, **given }, headers: auth(:daniel)
+      body["shown"]
+    end
+    old = preview.call(id: id)
+    @daniel.coach_sports.find_by!(sport: sports(:tennis)).update!(hourly_rate_cents: 12_000)
+    [ -> { change(id, discount_percent: 10, shown: old) }, -> { add(hours: 10, discount_percent: 10, shown: old) } ].each do |press|
+      assert_no_difference(-> { Package.where.not(discount_percent: nil).count }) { press.call }
+      assert_equal [ 409, "shown_changed", "Your rate has changed, so this package has another price and isn't saved yet. Check it and press again." ],
+                   [ *refusal, error_message ]
+    end
+    # What has nothing to do with the price goes on.
+    change(id, expiry_weeks: 30, shown: old)
+    assert_response :ok
+
+    change(id, discount_percent: 10, shown: preview.call(id: id))
+    assert_response :ok
+    assert_equal 108_000, Package.find(id).price_cents
+  end
 end

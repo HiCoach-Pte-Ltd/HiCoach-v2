@@ -129,7 +129,8 @@ module GroupClasses
       return if offered.empty?
       return KINDS.fetch(@reason) if offered.include?(@reason)
 
-      message = if @reason != "weather" then "class_reason"
+      message = if @reason.empty? then "class_joined"
+      elsif @reason != "weather" then "class_reason"
       elsif @scope == "all_later" then "class_weather_all_later"
       else "class_weather_too_early"
       end

@@ -213,6 +213,8 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   a change to the docs alone never starts it. Joshua hasn't been asked yet.
 - "Show more" for the classes in Find a coach. Its first page shows every open class. From about 50 open classes it shows the first ones and a "Show more".
 - Signing up with a code sent to the person's email (Q47, Joshua's yes of 24 Dec). It would also let somebody new sign up inside Instagram and similar apps, where Google and Apple can't (26 Dec, #2156).
+- The archive for records older than 2 years. The spec moves money and lesson records to a cheap store then, until their 7 years end. It isn't built. It only saves the cost of storage,
+  and it deletes from the live database, so it is better built once there is something to move.
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
 - Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
@@ -487,7 +489,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
-  150. D101 to D130: thirty more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
+  150. D101 to D131: thirty-one more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
   153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. **Answered on 25 Dec 2026: Yes, #2000, and it is in.**
@@ -507,6 +509,10 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   167. P62 (privacy): delete how many travel distances were looked up for each account once the month is over, and name it in the two privacy documents? Recommended: yes. Not built.
   168. M275 (money): a student's bank wants to approve the payment at booking and the student leaves that page. Does the coach still get the request? Recommended: yes, as today. The spec says both, so one sentence there goes after the answer.
   169. Text 16 (legal): the terms don't say yet that an amount a bank takes back comes off the coach's wallet, though the spec says that coaches agree to it there. Joshua reads the words on his page first.
+  170. M276 (money): check a saved card again at each booking? Recommended: no, as today. The spec says that it is checked then, so that sentence changes after the answer.
+  171. P63 (privacy): finished background jobs are kept 1 day, and `docs/data-retention.md` says 7. Recommended: the document says 1 day.
+  172. Q97: on the night, stop the old app at 11 pm instead of 1 am? Recommended: yes, 11 pm to 5 am. The announcement and `docs/deploy/cutover.md` change after the answer.
+  173. Q98: who opens the old app again if whoever runs it can't be reached that night? Recommended: a second person with the access, or that person beside Joshua. Without one of the two, don't begin.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

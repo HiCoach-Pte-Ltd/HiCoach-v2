@@ -349,6 +349,15 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_match "From Wed 30 Dec each student pays S$70", GroupClasses::Page.new(@first.reload, users(:lisa), now: now).change_line
   end
 
+  test "an email that waited isn't sent once the change is off or planned anew" do
+    settled = -> { told.map { |notice| Emails::Urgent.settled?(notice, now) } }
+    travel_to(now) { change(rates: rates(7000, 5000)) }
+    travel_to(now + 1.hour) { change(location_name: "Bishan Sports Hall", changed: %w[place]) }
+    assert_equal [ true, false ], settled.call
+    travel_to(now + 2.hours) { change(rates: rates(6000, 5000), location_name: "Kallang Tennis Centre") }
+    assert_equal [ true, true, false ], settled.call
+  end
+
   test "a one-off class can't be changed like that" do
     @first.update!(group_class_series: nil)
     assert_equal "class_over", assert_raises(Requests::Refused) { change(rates: rates(7000, 5000)) }.code

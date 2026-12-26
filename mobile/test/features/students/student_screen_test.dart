@@ -9,6 +9,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
+import 'package:hi_coach/features/rain/rain.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hi_coach/core/widgets/typed_text.dart';
@@ -210,6 +211,22 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/group_classes/class-before'),
       isNotEmpty,
     );
+  });
+
+  testPhone('rain on a lesson coming up names NEA under the lessons', (
+    t,
+  ) async {
+    final json = pageJson();
+    ((json['coming_up'] as List).single as Map)['rain'] = readExample(
+      'lesson_rain',
+    );
+    await openChloe(t, json: json);
+    expect(find.text(RainCredit.label), findsOneWidget);
+  });
+
+  testPhone('with no rain on a lesson, no weather source is named', (t) async {
+    await openChloe(t);
+    expect(find.text(RainCredit.label), findsNothing);
   });
 
   testPhone('Show more adds the next page', (t) async {

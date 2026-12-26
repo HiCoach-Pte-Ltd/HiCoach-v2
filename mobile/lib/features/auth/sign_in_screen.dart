@@ -113,7 +113,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     } on SignInNotLoaded catch (e) {
       message = e.blocked
           ? SignInNotLoaded.sentence(name)
-          : "$name's sign-in is still loading. Try again in a moment.";
+          : "$name's sign-in is still loading. Try again in a moment. "
+                'If it stays like this, turn off your ad blocker for this page.';
     } on Object {
       // The plugin failed before reaching the API (no Google account on the
       // phone, no signal, the system sheet was unavailable, ...).
