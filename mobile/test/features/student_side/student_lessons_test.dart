@@ -15,6 +15,7 @@ import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/slow_answer.dart';
 import '../../support/parse_example.dart';
 import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/find_words.dart';
@@ -415,6 +416,34 @@ void main() {
       );
     });
 
+    testPhone('can try again, and pulled down it is read again', (t) async {
+      var up = false;
+      var day = 'Sat 19 Dec';
+      final app = _app(
+        reply: (o) => o.path != _lessonsPath
+            ? null
+            : up
+            ? jsonReply(200, {
+                'lessons': [
+                  _card({'day': day}),
+                ],
+              })
+            : errorReply(503, 'server_error'),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(find.text("Couldn't load your lessons."), findsOneWidget);
+      up = true;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Sat 19 Dec'), findsOneWidget);
+      day = 'Sun 20 Dec';
+      await t.fling(find.text('Sat 19 Dec'), const Offset(0, 900), 1500);
+      await t.pumpAndSettle();
+      expect(find.text('Sun 20 Dec'), findsOneWidget);
+      expect(find.text('Sat 19 Dec'), findsNothing);
+    });
+
     testPhone('has no extra names when nothing needs an answer', (t) async {
       final app = _app(
         reply: _only(_lessonsPath, {
@@ -447,6 +476,8 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentLessons);
       expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.emerald50);
+      // Nor the one that may still move.
+      expect(_blockOf(t, _cardOn('Today')), _colors.paper2);
     });
 
     testPhone('says so when nothing is coming up', (t) async {
@@ -613,6 +644,17 @@ void main() {
                 'next_page': null,
               }),
       );
+      for (final (title, opens) in [
+        ('Clinic', true),
+        ('Given up', false),
+        ('From an older server', false),
+      ]) {
+        // The row is one stop of a screen reader, a button only if it opens.
+        expect(
+          t.getSemantics(find.text(title)),
+          isSemantics(isButton: opens, hasTapAction: opens),
+        );
+      }
       for (final title in ['Given up', 'From an older server']) {
         await t.tap(find.text(title));
         await t.pumpAndSettle();
@@ -683,6 +725,140 @@ void main() {
       expect(find.text('Show more'), findsNothing);
     });
 
+    testPhone('Show more pressed twice asks once, and keeps both children of '
+        'one class', (t) async {
+      Map<String, dynamic> page(String who, int? next) => {
+        'months': [
+          {
+            'name': 'November',
+            'lessons': [
+              {
+                'id': null,
+                'class_id': 'k1',
+                'when': 'Wed 25 Nov, 8:00 am',
+                'title': 'Clinic',
+                'who': who,
+                'cost': 'S\$50',
+              },
+            ],
+          },
+        ],
+        'next_page': next,
+      };
+      final app = await open(
+        t,
+        reply: (o) => o.path != _historyPath
+            ? null
+            : jsonReply(
+                200,
+                o.queryParameters['page'] == '1'
+                    ? page('Chloe', 2)
+                    : page('Ethan', null),
+              ),
+      );
+      final answer = slow(app);
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      await t.tap(find.text('Show more'), warnIfMissed: false);
+      await t.pump();
+      answer();
+      await t.pumpAndSettle();
+      expect(
+        app
+            .requestsTo('GET', _historyPath)
+            .where((o) => o.queryParameters['page'] == '2'),
+        hasLength(1),
+      );
+      expect(find.text('Chloe'), findsOneWidget);
+      expect(find.text('Ethan'), findsOneWidget);
+    });
+
+    testPhone('an older page that comes after a pull-down which no longer '
+        'leads to it is not added', (t) async {
+      Map<String, dynamic> page(String when, int? next) => {
+        'months': [
+          {
+            'name': 'November',
+            'lessons': [
+              {
+                'id': when,
+                'when': when,
+                'title': 'Tennis with Daniel',
+                'who': 'Chloe',
+                'cost': null,
+              },
+            ],
+          },
+        ],
+        'next_page': next,
+      };
+      var pulled = false;
+      final app = await open(
+        t,
+        reply: (o) => o.path != _historyPath
+            ? null
+            : jsonReply(
+                200,
+                o.queryParameters['page'] == '1'
+                    ? page('Sat 28 Nov, 11:00 am', pulled ? null : 2)
+                    : page('Sat 21 Nov, 11:00 am', null),
+              ),
+      );
+      final older = slow(app);
+      await t.tap(find.text('Show more'));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(app.requestsTo('GET', _historyPath), hasLength(2));
+      app.adapter.hold = null;
+      pulled = true;
+      await t.fling(find.text('November'), const Offset(0, 900), 1500);
+      await t.pumpAndSettle();
+      expect(find.text('Show more'), findsNothing);
+      older();
+      await t.pumpAndSettle();
+      expect(find.words('Sat 28 Nov, 11:00 am'), findsOneWidget);
+      expect(find.words('Sat 21 Nov, 11:00 am'), findsNothing);
+    });
+
+    testPhone('can try again, and pulled down it is read again', (t) async {
+      var up = false;
+      var when = 'Sat 21 Nov, 11:00 am';
+      await open(
+        t,
+        reply: (o) => o.path != _historyPath
+            ? null
+            : up
+            ? jsonReply(200, {
+                'months': [
+                  {
+                    'name': 'November',
+                    'lessons': [
+                      {
+                        'id': when,
+                        'when': when,
+                        'title': 'Tennis with Daniel',
+                        'who': 'Chloe',
+                        'cost': null,
+                      },
+                    ],
+                  },
+                ],
+                'next_page': null,
+              })
+            : errorReply(503, 'server_error'),
+      );
+      expect(find.text("Couldn't load your history."), findsOneWidget);
+      up = true;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.words(when), findsOneWidget);
+      final before = when;
+      when = 'Sat 28 Nov, 11:00 am';
+      await t.fling(find.text('November'), const Offset(0, 900), 1500);
+      await t.pumpAndSettle();
+      expect(find.words(when), findsOneWidget);
+      expect(find.words(before), findsNothing);
+    });
+
     testPhone('says so when there is none', (t) async {
       await open(
         t,
@@ -720,6 +896,10 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(sharing.opened.single.host, 'www.google.com');
+      expect(
+        t.getSemantics(find.text('Place')),
+        isSemantics(isButton: true, hint: 'Opens Google Maps'),
+      );
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(_path(app), Routes.studentHome);
@@ -763,6 +943,60 @@ void main() {
       expect(_path(app), Routes.studentLessons);
     });
 
+    for (final (tone, kind) in [
+      ('booked', StatusChipKind.confirmed),
+      ('waiting', StatusChipKind.waitingForConfirmation),
+      ('ask', StatusChipKind.waitingForYou),
+      ('stopped', StatusChipKind.stoppedByWeather),
+    ]) {
+      testPhone('draws its status as "$tone"', (t) async {
+        final app = _app(
+          reply: _only('$_lessonsPath/l1', {
+            ..._example('lesson'),
+            'tone': tone,
+          }),
+        );
+        await app.pump(t);
+        await _open(t, app, Routes.studentLesson('l1'));
+        expect(t.widget<HcStatusChip>(find.byType(HcStatusChip)).kind, kind);
+      });
+    }
+
+    testPhone(
+      '"Pick another time" opens the times over it, and an older server '
+      'sends none',
+      (t) async {
+        final app = _app(
+          reply: (o) => switch (o.path) {
+            '$_lessonsPath/declined' => jsonReply(200, {
+              ..._example('lesson'),
+              'other_times': {
+                'label': 'Pick another time',
+                'address': Routes.studentBook('daniel-reyes'),
+              },
+            }),
+            '$_lessonsPath/older' => jsonReply(
+              200,
+              _example('lesson')..remove('other_times'),
+            ),
+            _ => null,
+          },
+        );
+        await app.pump(t);
+        await _open(t, app, Routes.studentLesson('declined'));
+        await t.tap(find.text('Pick another time'));
+        await t.pumpAndSettle();
+        expect(_path(app), Routes.studentBook('daniel-reyes'));
+        await t.tap(find.byTooltip('Back'));
+        await t.pumpAndSettle();
+        expect(_path(app), Routes.studentLesson('declined'));
+
+        await _open(t, app, Routes.studentLesson('older'));
+        expect(find.text('Move lesson'), findsOneWidget);
+        expect(find.text('Pick another time'), findsNothing);
+      },
+    );
+
     testPhone('says a payment needs the person, with its button', (t) async {
       final app = _app(
         reply: _only('$_lessonsPath/pay', {
@@ -805,6 +1039,41 @@ void main() {
       await t.tap(find.text("See what's owed"));
       await t.pumpAndSettle();
       expect(_path(app), Routes.studentCard);
+    });
+
+    testPhone('a payment approved is no longer asked for on coming back, with '
+        'one button for two alerts', (t) async {
+      const alerts = [
+        'Your bank wants you to approve the payment.',
+        'Approve it by Fri 11 Dec, 11:00 am, or the lesson is cancelled.',
+      ];
+      var approved = false;
+      final app = _app(
+        reply: (o) => o.path == '$_lessonsPath/pay' && !approved
+            ? jsonReply(200, {
+                ..._example('lesson'),
+                'alerts': alerts,
+                'approve': {
+                  'label': 'Approve the payment',
+                  'api_path': '/api/v1/student/payments/lessons/pay',
+                },
+              })
+            : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('pay'));
+      final button = find.text('Approve the payment');
+      expect(button, findsOneWidget);
+      expect(_top(t, button), greaterThan(_top(t, find.words(alerts.last))));
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLessonPayment('pay'));
+      approved = true;
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLesson('pay'));
+      expect(find.text(alerts.first), findsNothing);
+      expect(button, findsNothing);
     });
 
     testPhone("beside the coach's request, the payment's button is on Paper: "

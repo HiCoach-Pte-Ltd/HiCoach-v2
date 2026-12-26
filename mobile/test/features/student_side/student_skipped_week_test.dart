@@ -196,7 +196,10 @@ void main() {
   });
 
   testPhone('one time only: picking another replaces it', (t) async {
-    final app = await _open(t, _app(screen: _screen({'one_time': true})));
+    final app = await _open(
+      t,
+      _app(screen: _screen({'one_time': true, 'max_times': 1})),
+    );
     await _tap(t, _time('Sun 13 Dec, 7:00 am'));
     await _tap(t, _time('Mon 14 Dec, 7:30 am'));
     expect(find.text('Chosen'), findsOneWidget);
@@ -420,6 +423,11 @@ void main() {
       expect(money(held), findsNothing);
       await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
       expect(money(r'S$90 is paid by card.'), findsOneWidget);
+      // A screen reader says it as it changes.
+      expect(
+        t.getSemantics(money(r'S$90 is paid by card.')),
+        isSemantics(isLiveRegion: true),
+      );
       await _tap(t, _time('Sun 13 Dec, 9:00 am'));
       expect(money(held), findsOneWidget);
       expect(money(r'S$90 is paid by card.'), findsNothing);
@@ -582,6 +590,9 @@ void main() {
           app.requestsTo('GET', _week),
           hasLength(code == 'slot_not_offered' ? 2 : 1),
         );
+        // Another time picked, only what is wrong with the note still stands.
+        await _tap(t, _time('Mon 14 Dec, 7:00 am'));
+        expect(said, at == 'note' ? findsOneWidget : findsNothing);
       });
     }
   });
@@ -697,6 +708,76 @@ void main() {
     );
   });
 
+  for (final (moment, method) in [
+    ('when it opens', 'GET'),
+    ('on Ask Daniel', 'POST'),
+  ]) {
+    testPhone("a week that isn't theirs any more $moment says so on Lessons", (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == method && o.path == _week
+              ? errorReply(404, 'not_found')
+              : null,
+        ),
+      );
+      if (method == 'POST') {
+        await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+        await _tap(t, _ask);
+      }
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(_path(app), Routes.studentLessons);
+    });
+  }
+
+  testPhone('times that can\'t be read again after one went are not shown as '
+      'free, and come back with what was picked', (t) async {
+    // 0: up; 1: a time went, no signal; 2: signal again.
+    var step = 0;
+    await _open(
+      t,
+      _app(
+        reply: (o) {
+          if (o.path != _week) return null;
+          if (o.method == 'POST') {
+            step = 1;
+            return errorReply(422, 'slot_not_offered');
+          }
+          return step == 1 ? offline(o) : null;
+        },
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+    await t.enterText(find.byType(TextField), 'Mornings are best');
+    await _tap(t, _ask);
+    expect(find.text('Sun 13 Dec'), findsNothing);
+    expect(_ask, findsNothing);
+    step = 2;
+    await _tap(t, find.text('Try again'));
+    expect(_time('Sun 13 Dec, 9:00 am, chosen'), findsOneWidget);
+    expect(find.text('Mornings are best'), findsOneWidget);
+  });
+
+  testPhone('a note takes no more than the server does, and Back asks before '
+      'it is lost', (t) async {
+    final app = await _open(t, _app());
+    await t.enterText(find.byType(TextField), 'a' * 301);
+    await t.pumpAndSettle();
+    for (final back in [
+      () => t.tap(find.byTooltip('Back')),
+      () => t.binding.handlePopRoute(),
+    ]) {
+      await back();
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await _tap(t, find.text('Keep writing'));
+      expect(find.text('a' * 300), findsOneWidget);
+    }
+    expect(_path(app), Routes.studentSkippedWeek(_cardId));
+  });
+
   testPhone('opening a week that is no longer open says so too', (t) async {
     final app = await _open(
       t,
@@ -763,10 +844,28 @@ void main() {
     await _tap(t, _time('Sun 13 Dec, 9:00 am'));
     final gate = Completer<void>();
     app.adapter.hold = gate.future;
+    // Twice before the first shows on the screen.
+    await t.tap(_ask);
     await t.tap(_ask);
     await t.pump();
-    await t.tap(_ask, warnIfMissed: false);
+    // Nothing can be changed meanwhile.
+    expect(
+      t
+          .widget<TextButton>(
+            find.widgetWithText(TextButton, 'Back to your lessons'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(t.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    for (final time in [
+      'Suggested, Sat 2 Jan, 10:00 am',
+      'Mon 14 Dec, 7:00 am',
+    ]) {
+      await t.tap(_time(time), warnIfMissed: false);
+    }
     await t.pump();
+    expect(find.text('Chosen'), findsOneWidget);
     app.adapter.hold = null;
     gate.complete();
     await t.pumpAndSettle();
