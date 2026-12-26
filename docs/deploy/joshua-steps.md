@@ -443,8 +443,8 @@ Codemagic's and Google's were compared with extracts of their help pages.
 
 **The next build (from 1 January, when Codemagic's minutes start again)**
 
-Everything for it is ready. It is **2.0.1**, and its number comes by itself: 29, unless a store has had a higher one. You press one button (step 2 below), or say "start the test build" to Claude. Nothing in Codemagic's
-settings has to change: this build needs the same names as build 28. Then steps 4 and 5, where it says 2.0.1 and 29 in place of 2.0.0 and 28, and the 15 lines in
+Everything for it is ready. It is **2.0.1**, and its number comes by itself: 29, unless a store has had a higher one. You press one button (step 2 below), or say "start the test build" to Claude. It needs the same
+names in Codemagic's settings as build 28. One check is new: a wrong `APPLE_REDIRECT_URI` now stops the build in its first minutes and prints the right address ("The step that checks the settings" below). Then steps 4 and 5, where it says 2.0.1 and 29 in place of 2.0.0 and 28, and the 15 lines in
 [two-phones.md](two-phones.md#the-next-build-201-what-is-new-and-only-a-phone-can-show).
 
 **What Claude checked on 26 Dec 2026,** on a fresh copy of `main` (`34220899d2`), with Codemagic's own steps and made-up settings:
