@@ -37,7 +37,8 @@ lists what has never been seen with the real one, the worst first. **It gives no
 | 19 | **Google Maps** finds a place and opens it on a phone | The place is typed by hand, and a distance charge may be missing | 3 minutes | "Ten minutes", below |
 | 20 | **WhatsApp** opens with the message ready | The coach copies the text by hand | 2 minutes | "Ten minutes", below |
 | 21 | **Apple ends a sign-in** when an account closes | Apple can hold the app back in its review | 15 minutes | Row 14 |
-| 22 | **The weather office (NEA)** says rain in words HiCoach knows | A lesson card shows no rain. Coaches can report rain all the same | None. On a rainy day, send Claude a picture of a lesson card in the coach app | |
+| 22 | **A coach's link opened from Instagram** shows how to go on | A new student taps "Sign in" in Instagram's own small browser and can't make an account | 3 minutes | "Ten minutes", below, 5 |
+| 23 | **The weather office (NEA)** says rain in words HiCoach knows | A lesson card shows no rain. Coaches can report rain all the same | None. On a rainy day, send Claude a picture of a lesson card in the coach app | |
 
 **Seen already, so not in the list:** Codemagic builds both apps and hands them to Apple and Google (24 Dec). The test site takes a new version with each merge.
 A photo is stored and shown there (16 Dec). A card is saved and held there. NEA answers there on a dry day (12 Dec). Build 28 is for the test site: a build for the
@@ -54,7 +55,7 @@ Most of the list needs your sign-in or a phone, and Claude has neither. It can d
   your values?
 - **The build for the stores (9):** start a build at Codemagic, read what went wrong, and put in values that aren't secret. Only when you say so.
 - **Google Calendar (17):** if you ask for it, and your Google Calendar is connected to Claude, look there whether Daniel's lesson arrived.
-- **Rain (22):** compare NEA's words with HiCoach's, once you let Claude's machine reach `api-open.data.gov.sg`. It is refused today. Say "let Claude reach NEA", and press Allow.
+- **Rain (23):** compare NEA's words with HiCoach's, once you let Claude's machine reach `api-open.data.gov.sg`. It is refused today. Say "let Claude reach NEA", and press Allow.
 - **1 to 10:** read what a paste printed, mend what is wrong, and write down the times.
 
 ## Ten minutes on the test site (any day)
@@ -78,6 +79,12 @@ Most of the list needs your sign-in or a phone, and Claude has neither. It can d
     people have no number, so that it never reaches a stranger.
 - [ ] **4. The log** (3 minutes). [L](joshua-steps.md#l-reading-what-went-wrong-on-the-server-3-minutes-only-when-something-looks-wrong), with the project `hicoach-app`.
   - Good: lines that start with "Error report:", or none at all. An error from Google about your sign-in isn't good.
+- [ ] **5. A coach's link in Instagram** (3 minutes more, on your phone). In Instagram, send yourself this in a message, then tap it there:
+  `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes`. On the page, press **Sign in to book**.
+  - Good: there is no Google or Apple button. It says that this doesn't work inside another app, and how to open the page in Safari (Chrome on Android). Do what it says: the same page opens
+    there, with both buttons, and Google signs you in.
+  - **Send Claude a picture of Instagram's menu**, and say whether **Copy link** worked. If Google's button does show inside Instagram, send a picture of that too. Facebook, TikTok, Telegram, LINE and WeChat
+    are the same try. Nobody has seen any of them.
 
 ## Going back an hour, tried once (in row 17, 45 minutes)
 

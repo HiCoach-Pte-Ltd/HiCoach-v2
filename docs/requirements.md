@@ -1350,6 +1350,8 @@ Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common p
 
 Sign-in (Decided): new students sign up with Google or Apple only, on both the web app and the mobile app. Existing students and coaches who already have an email-and-password login can keep logging in with it, so the login screen offers three options and the sign-up screen two. There is no guest checkout.
 
+- Inside another app (Recommended: Claude's choice, 26 Dec 2026). A coach's link tapped in Instagram, Facebook, TikTok, Telegram, LINE or WeChat opens in that app's own small browser. Google refuses its sign-in there, and Apple's needs a second window that may never open. hicoach.app then shows neither button, but "New to HiCoach, or do you sign in with Google or Apple? That doesn't work inside another app, such as Instagram.", how to open the page in Safari (Chrome on Android), and "Copy link". Email and password still work there. Connecting Google Calendar says the same, and links that open a new tab open in the same page. In any browser that opens no second window, "Continue with Apple" says so.
+
 The youngest age for having your own sign-in is 18 (Decided, Joshua, 23 Dec 2026: "Yes, make it 18"). A child under 18 takes lessons only through a parent's account.
 
 - Signing up asks for a tick, "I'm 18 or over", and never for a birth date (question Q17). It is asked once, after Google or Apple has said who they are and only when no account is theirs, in the app and on hicoach.app: "Only people of 18 and over have their own sign-in.", the tick, "Make my account", and "Under 18? A parent makes the account and adds you as their child." Coaches are asked too.

@@ -213,7 +213,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-inside-app .web-inside-only { display: block; }
 .web-inside-app .web-own-browser { display: none; }
 .web-outside p, .web-outside .web-button { margin: 0; }
-.web-outside .web-hint:empty, .web-outside [hidden] { display: none; }
+.web-outside [hidden] { display: none; }
 .web-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--grey); font-size: 14px; line-height: 20px; }
 .web-or::before, .web-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .web-email > summary {
