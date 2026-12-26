@@ -710,6 +710,34 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  # Two places of his given up before, and then his card is declined for a third week.
+  { "two weeks not approved in time" => [ "not_approved", false ],
+    "two weeks nobody could approve while HiCoach was closed" => [ "approval_shut", false ],
+    "two weeks the other parent paid for" => [ "card", true, { payer: :lisa } ],
+    "two weeks of another weekly class" => [ "card", true, { starts_at: "2026-12-16T11:00:00+08:00" } ] }.each do |before, (reason, stays, other)|
+    test "#{before}, then a declined card: #{stays ? 'they stay in' : 'out of'} the weekly class" do
+      series = make_class(repeats: true).group_class_series
+      give_card(users(:marcus))
+      with_payments do |fake|
+        join(series.group_classes.order(:starts_at).first, :marcus)
+        lost_in = series
+        if other&.key?(:starts_at)
+          lost_in = make_class(repeats: true, **other).group_class_series
+          join(lost_in.group_classes.order(:starts_at).first, :marcus)
+        end
+        lost_in.group_classes.order(:starts_at)[1..2].each do |week|
+          place_of(week, :marcus).update!(status: "cancelled", cancelled_reason: reason, cancelled_at: now + 1.day,
+                                          **(other&.key?(:payer) ? { payer: users(other[:payer]) } : {}))
+        end
+        fake.decline_with = "issuer_declined"
+        run_job(t("2027-01-01 09:00"))
+
+        assert_equal "card", place_of(series.group_classes.order(:starts_at).fourth, :marcus).cancelled_reason
+        assert_equal stays, series.members.confirmed.exists?(learner: learners(:marcus))
+      end
+    end
+  end
+
   test "leaving while it is free, and the coach cancelling, let the holds go and charge nobody" do
     left = make_class
     cancelled = make_class(starts_at: "2026-12-16T11:00:00+08:00")

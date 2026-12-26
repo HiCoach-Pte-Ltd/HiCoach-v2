@@ -109,6 +109,27 @@ class PaymentsHoldFailedTest < ActiveSupport::TestCase
     assert_equal series, last_told.recurring_series
   end
 
+  test "a week not approved in time counts as one of the 3" do
+    weeks = [ "2027-02-01", "2027-02-08", "2027-02-15" ].map { ravi_week(_1) }
+    2.times { |i| Payments::HoldFailed.new(weeks[i], now: now).call }
+    weeks[1].cancellation.update!(detail: "not_approved")
+    Payments::HoldFailed.new(weeks[2], now: now).call
+    assert_equal "cancelled", weeks[2].recurring_series.reload.status
+  end
+
+  test "only a failed hold counts: weeks cancelled for any other reason don't end the weekly lesson" do
+    starts_at = Date.new(2027, 2, 1)
+    # Two of each, so that any one of them would make it 3.
+    ((Cancellation::REASONS - [ "failed_hold" ]) * 2).each_with_index do |reason, i|
+      week = ravi_week(starts_at + i.weeks)
+      Cancellation.create!(lesson: week, reason: reason, inside_window: false, cancelled_at: now)
+      week.update!(status: "cancelled")
+    end
+    last = ravi_week(starts_at + 40.weeks)
+    assert_equal [ last ], Payments::HoldFailed.new(last, now: now).call
+    assert_equal "active", last.recurring_series.reload.status
+  end
+
   test "failed holds of the student's other lessons don't end the weekly lesson" do
     2.times do |week|
       Payments::HoldFailed.new(create_confirmed(learner: :ravi_nair, starts_at: t("2027-02-03 10:00") + week.weeks,
