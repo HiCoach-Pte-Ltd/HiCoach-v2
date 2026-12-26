@@ -345,7 +345,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
              { "detail" => "cant_make_it", "label" => "No longer able to make it" } ]
     assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil, "pays_monthly" => false, "unpaid_line" => nil, "dispute_line" => nil } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
-                       "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys } ] } ],
+                       "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys, "shown" => "0" } ] } ],
                    "Its student is told, and nobody is charged.", nil ],
                  body.values_at("students", "can_cancel", "cancel_choices", "cancel_line", "cancelled_line")
 

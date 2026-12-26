@@ -516,6 +516,7 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', path).single.data, {
         'dates': ['2026-12-12', '2026-12-19'],
+        'shown': ['1797044400-1', '1797649200-0'],
       });
       expect(find.text('Both skipped.'), findsOneWidget);
     });
@@ -532,6 +533,7 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', path).single.data, {
         'dates': ['2026-12-19'],
+        'shown': ['1797649200-0'],
       });
       expect(find.text(done), findsOneWidget);
       expect(find.text('Pick the weeks'), findsNothing);
@@ -559,6 +561,47 @@ void main() {
         app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
         hasLength(2),
       );
+    });
+
+    testPhone('a week changed since: nothing is skipped, and the sheet shows '
+        'the weeks as they are now, still ticked', (t) async {
+      var changed = false;
+      const point = 'You get 1 penalty point for Fri 18 Dec.';
+      final app = await pumpLesson(
+        t,
+        lessonReply: (_) {
+          final j = example('coach_lesson');
+          if (changed) {
+            (((j['series'] as Map)['skip_choices'] as List)[1] as Map)
+              ..['label'] = 'Fri 18 Dec'
+              ..['penalty_line'] = point
+              ..['shown'] = 'new';
+          }
+          return jsonReply(200, j);
+        },
+        skipReply: (_) {
+          if (changed) {
+            return jsonReply(201, {'date': '2026-12-19', 'line': done});
+          }
+          changed = true;
+          return errorReply(409, 'shown_changed');
+        },
+      );
+      await t.tap(find.text('Skip a week'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text(point), findsOneWidget);
+      await t.tap(find.text('Skip Fri 18 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text(done), findsOneWidget);
+      expect(app.requestsTo('POST', path).last.data, {
+        'dates': ['2026-12-19'],
+        'shown': ['new'],
+      });
     });
 
     testPhone('button disabled while sending', (t) async {
