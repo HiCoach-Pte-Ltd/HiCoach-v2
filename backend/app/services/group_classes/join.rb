@@ -216,7 +216,7 @@ module GroupClasses
 
     # After those who have what they asked for already are left out: a press sent again reads its first answer.
     def check_shown(sentence)
-      Shown.check!(@shown, Page.shown(@class, @now), Copy.refusal(sentence))
+      Shown.check!(@shown, Page.shown(@class, @now), Copy.refusal(sentence)) if @shown
       Shown.check_card!(@shown_card, @user.usable_card(@now.in_time_zone.to_date)) if Payments.on? && card_pays?
     end
 

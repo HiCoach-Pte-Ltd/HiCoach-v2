@@ -67,7 +67,7 @@ module GroupClasses
         mine = waits(group_class).where(id: Family.waits(user).select(:id), learner_id: learner_id.to_s)
         refuse("class_not_in_line") unless mine.exists?
         changing = mine.where.not(way: way)
-        if way == "automatic" && changing.exists?
+        if shown && way == "automatic" && changing.exists?
           Shown.check!(shown, Page.shown(group_class.reload, now), Copy.refusal("class_way_changed"))
         end
         changing.update_all({ way: way, updated_at: now }.merge(way == "automatic" ? { payer_id: user.id } : {}))
