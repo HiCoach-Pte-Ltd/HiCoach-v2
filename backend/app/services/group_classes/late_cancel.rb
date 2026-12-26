@@ -113,12 +113,20 @@ module GroupClasses
     #             You can't change your answer afterwards.", or nil
     #   choices   [{counts: true, label: "S$50 each, as if Priya came"},
     #              {counts: false, label: "S$60 each, the rate for 2"}], empty with no question
+    #   shown     what the choices say, sent back with the answer (Shown), or nil with no question
     # While the place is owed for, the line adds "Not paid yet.", and for a payment they disputed
     # what the bank did. Not with a question, which is asked before the class.
     # Once the coach has chosen, or has run out of time to, the line says whether they count.
     def self.about(place, asked:, now:)
       { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), ("#{Details::NOT_PAID}." if !asked && place.owed_to_coach?), (Details.dispute_line(place) unless asked), (counts_line(place, now) unless asked || place.missed_by_coach?) ].compact.join(" "),
-        question: (question(place) if asked), answer_by_line: (answer_by_line(place) if asked), choices: asked ? choices(place) : [] }
+        question: (question(place) if asked), answer_by_line: (answer_by_line(place) if asked), choices: asked ? choices(place) : [],
+        shown: (shown(place.group_class) if asked) }
+    end
+
+    # How many others are in the class, and what each pays with either answer.
+    def self.shown(group_class)
+      counted = group_class.counted
+      [ group_class.joined, Price.cents(group_class, counted), Price.cents(group_class, counted - 1) ].join("-")
     end
 
     # The list on the class's screen: each student who cancelled late and pays.

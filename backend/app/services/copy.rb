@@ -70,6 +70,8 @@ module Copy
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: it's cancelled, you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
+    # shown_changed, for the same choice
+    "late_cancel_changed" => "What the other students pay has changed, so nothing is saved yet. Check it and choose again.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
