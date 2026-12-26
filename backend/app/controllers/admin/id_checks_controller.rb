@@ -4,7 +4,10 @@ module Admin
     # GET /coaches/:coach_id/id_check: who opened it and when is kept (StaffAction).
     def show
       @pictures = coach.id_pictures.waiting.order(side: :desc).to_a
-      return redirect_to(admin_coach_path(coach, anchor: "badge"), alert: "No picture of an ID waits here.") if @pictures.empty?
+      if @pictures.empty?
+        # A button pressed too late lands here first, with why (IdCheck#still_these!).
+        return redirect_to(admin_coach_path(coach, anchor: "badge"), alert: flash[:alert] || "No picture of an ID waits here.")
+      end
 
       keep_action("Opened the pictures of the ID", coach: coach)
     end

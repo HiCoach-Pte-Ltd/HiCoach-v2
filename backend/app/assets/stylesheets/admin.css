@@ -255,7 +255,7 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
 }
 .admin-card .admin-inline-form { margin-bottom: var(--space-4); }
 .admin-card .admin-table { margin-top: var(--space-3); }
-.admin-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); }
+.admin-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-6); }
 .admin-photo { width: 200px; height: 200px; object-fit: cover; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); }
 .admin-id-picture { width: 100%; max-width: 640px; height: auto; border-radius: var(--radius-md); display: block; }
 .admin-banner-image { width: 240px; height: auto; border-radius: var(--radius-sm); display: block; }
