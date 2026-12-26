@@ -132,6 +132,18 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
   end
 
+  test "a refused form asked for again at its own address opens, with what the panel said" do
+    sign_in_staff
+    refused = "http://www.example.com#{admin_lesson_change_path(lesson)}"
+    post admin_lesson_change_path(lesson), params: { reason: " " }
+    assert_response :unprocessable_entity
+    post admin_lesson_change_path(SecureRandom.uuid), headers: { "Referer" => refused }
+    2.times { follow_redirect! }
+    assert_response :ok
+    assert_select "[data-refused]", Admin::BaseController::GONE
+    assert_select "form[action='#{admin_lesson_change_path(lesson)}']", 1
+  end
+
   test "a refusal keeps the place that was picked, and a wrong or old pick is dropped" do
     sign_in_staff
     with_places do
