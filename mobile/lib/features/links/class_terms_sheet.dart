@@ -147,6 +147,10 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
         _answerLost |= answerLost(e);
         _error = refusalMessage(e);
       });
+      // The class may have started or been cancelled meanwhile.
+      if (e is ApiError && const {404, 409}.contains(e.status)) {
+        ref.invalidate(provider);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

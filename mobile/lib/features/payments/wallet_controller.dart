@@ -35,15 +35,18 @@ class WalletController extends AsyncNotifier<Wallet> {
 
   /// Withdraws everything available and shows the wallet as it now is.
   /// Throws ApiError (`409 nothing_to_withdraw`, with the API's message) when
-  /// it is refused; the wallet stays as it was.
-  Future<void> withdraw() async {
+  /// it is refused; the wallet stays as it was. Answers the withdrawal made,
+  /// which can be more than the wallet showed.
+  Future<WalletWithdrawal> withdraw() async {
     final json = await ref
         .read(apiClientProvider)
         .post('/api/v1/coach/withdrawals');
     final wallet = Wallet.fromJson(json);
-    if (!ref.mounted) return;
-    state = AsyncData(wallet);
-    // Home shows the wallet too.
-    ref.invalidate(homeControllerProvider);
+    if (ref.mounted) {
+      state = AsyncData(wallet);
+      // Home shows the wallet too.
+      ref.invalidate(homeControllerProvider);
+    }
+    return wallet.withdrawals.first;
   }
 }

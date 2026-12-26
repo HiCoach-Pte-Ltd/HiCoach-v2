@@ -13,6 +13,8 @@ module Copy
   REFUSALS = {
     "invalid_date" => "That date isn't one of the weekly lesson's weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
+    # invalid_reason, for a link accepted since the coach asked to take it back
+    "link_accepted" => "This lesson was accepted, so it's booked now and nothing is cancelled. To cancel it, choose Cancel again and say why.",
     # invalid_reason, for Weather
     "weather_all_later" => "Weather cancels one lesson, not all future lessons. Pick another reason, or cancel this lesson only.",
     "weather_too_early" => "A lesson can be cancelled for weather from 2 hours before it starts.",
@@ -142,6 +144,8 @@ module Copy
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
     "class_reason" => "That isn't a reason a class can be cancelled for.",
+    # invalid_reason, for a class somebody joined since the coach asked to cancel it empty
+    "class_joined" => "Somebody has joined by now, so nothing is cancelled. To cancel, choose Cancel class again and say why.",
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",

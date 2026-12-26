@@ -315,6 +315,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         if (answerLost(e)) _opened = null;
         _error = refusalMessage(e);
       });
+      // Changed or deleted on another phone; the fields stay as typed.
+      if (e is ApiError && const {404, 409}.contains(e.status)) {
+        ref.invalidate(packagesProvider);
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
