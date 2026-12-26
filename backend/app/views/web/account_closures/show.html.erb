@@ -50,15 +50,17 @@
   <% end %>
 
   <% if (confirm = @screen[:confirm]) %>
+    <%# The browser's own translation leaves the word to type as it is: translated, nobody can type it. %>
+    <% word = ->(text) { h(text).sub(confirm[:word], tag.span(confirm[:word], translate: "no")).html_safe } %>
     <%= form_with url: Web::AccountClosuresController::PATH, method: :post, class: "web-box" do %>
       <p class="web-box-lead"><%= confirm[:line] %></p>
       <% error = flash[:close_word_error] %>
       <div class="web-field">
-        <label class="web-label" for="close-word"><%= confirm[:label] %></label>
+        <label class="web-label" for="close-word"><%= word.(confirm[:label]) %></label>
         <input id="close-word" type="text" name="confirm" required autocomplete="off" autocapitalize="characters" spellcheck="false"
                maxlength="20"<%# The field is under every section: autofocus brings the page to its error. %><%= %( autofocus aria-describedby="close-word-error" aria-invalid="true").html_safe if error %>>
         <% if error %>
-          <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+          <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= word.(error) %></span></p>
         <% end %>
       </div>
       <%= hidden_field_tag :credit, confirm[:credit], id: nil if confirm[:credit] %>

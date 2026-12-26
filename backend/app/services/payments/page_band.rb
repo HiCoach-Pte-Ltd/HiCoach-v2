@@ -16,8 +16,10 @@ module Payments
     CHECK_AGAIN = "Check again".freeze
     # In place of the button on hicoach.app without JavaScript, which Airwallex's form needs.
     NO_SCRIPT = "To approve this payment, turn on JavaScript in your browser.".freeze
-    # When Airwallex's form, for a card or a payment, hasn't appeared after 15 seconds.
-    SLOW = "This is taking too long to open. Check your connection, then try again. If it keeps happening, message HiCoach " \
+    # When Airwallex's script couldn't be had: no connection, or an ad blocker.
+    BLOCKED = "The payment form didn't load. Check your connection, or turn off your ad blocker for this page, then try again.".freeze
+    # When Airwallex's form, for a card, a payment or PayNow, hasn't appeared after 15 seconds.
+    SLOW = "This is taking too long to open. Check your connection, or turn off your ad blocker for this page, then try again. If it keeps happening, message HiCoach " \
            "on WhatsApp at #{WhatsappNumber.hicoach}.".freeze
     # The app opened in a browser can't show Airwallex's screen (it is for iPhone and Android only), so there
     # it says this, with a link to this page on hicoach.app.
