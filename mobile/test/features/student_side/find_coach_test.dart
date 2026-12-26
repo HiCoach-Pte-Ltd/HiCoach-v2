@@ -1000,15 +1000,15 @@ void main() {
       expect(_path(app), Routes.studentCard);
     });
 
-    testPhone('says a payment to fix in the words of the API, also with no '
-        'lesson to come', (t) async {
+    testPhone('says a payment to fix in the words of the API', (t) async {
       const lost =
-          "We can't hold the payment for Chloe's lesson on Tue 15 Dec, "
-          '10:00 am any more.';
+          "We can't hold the payment for Chloe's lesson on Sat 12 Dec, "
+          "11:00 am any more. Fix it now: until it's held, Daniel can call "
+          'the lesson off.';
       final app = _app(
         reply: (o) => o.path == _home
             ? jsonReply(200, {
-                ...someoneNew(),
+                ..._example('home'),
                 'to_approve': {
                   'title': '1 payment to fix',
                   'payments': [
