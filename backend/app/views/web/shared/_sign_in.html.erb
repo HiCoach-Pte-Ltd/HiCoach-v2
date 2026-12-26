@@ -190,11 +190,12 @@
       error.textContent = whose + " sign-in is still loading. Try again in a moment. If it stays like this, turn off your ad blocker for this page.";
       error.hidden = false;
     }
+    <% if google_client_id %>
     // Google's own button lies over ours and takes the press. One that reaches ours came before Google's was there.
-    var google = document.getElementById("google-sign-in");
-    if (google) google.addEventListener("click", function (event) {
+    document.getElementById("google-sign-in").addEventListener("click", function (event) {
       if (!event.target.closest(".g_id_signin > *")) loading("Google's");
     });
+    <% end %>
     window.hicoachGoogle = function (response) { send("/auth/google", { credential: response.credential }); };
     var apple = document.getElementById("apple-sign-in");
     if (apple) {
