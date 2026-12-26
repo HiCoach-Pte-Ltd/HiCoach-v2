@@ -231,6 +231,14 @@ void main() {
     ]) {
       expect(find.words(line), findsOneWidget, reason: line);
     }
+    // A screen reader hears the row as one button.
+    final semantics = t.ensureSemantics();
+    await t.pumpAndSettle();
+    expect(
+      t.getSemantics(find.text("Beginners' clinic")),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
     await _tap(t, find.text("Beginners' clinic"));
     expect(_path(app), Routes.studentClassLink('K7QM4XP2RD'));
     app.container.read(routerProvider).pop();
