@@ -354,9 +354,9 @@ module Copy
   # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
   def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
 
-  # shown_changed, for a lesson moved since the cancel sheet was opened.
-  def self.moved_since(starts_at)
-    "This lesson was moved to #{day_time(starts_at)}, so nothing is cancelled yet. Check it and press again."
+  # For a lesson moved since the page to cancel it, or to ask to move it, was opened. not_yet: what the press didn't do.
+  def self.moved_since(starts_at, not_yet: "nothing is cancelled yet")
+    "This lesson was moved to #{day_time(starts_at)}, so #{not_yet}. Check it and press again."
   end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).

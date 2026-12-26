@@ -848,6 +848,7 @@ void main() {
       expect(_posts(app, 'move').single.data, {
         'times': ['2026-12-16T08:00:00+08:00', '2026-12-13T09:00:00+08:00'],
         'scope': 'this_lesson',
+        'shown': '1797649200',
         'note': 'After school is best.',
       });
       expect(told.single.$2, isTrue, reason: "takes the form's place");
@@ -971,6 +972,7 @@ void main() {
         'times': ['2026-12-20T10:00:00+08:00'],
         'scope': 'until',
         'until_on': '2027-01-02',
+        'shown': '1797649200',
       });
     });
 
@@ -1166,6 +1168,44 @@ void main() {
       expect(find.textContaining('Could not reach HiCoach'), findsNothing);
     });
 
+    testPhone('a lesson moved since is asked about again, on its new day', (
+      t,
+    ) async {
+      const moved =
+          'This lesson was moved to Sun 20 Dec, 9:00 am, so your request '
+          "isn't sent yet. Check it and press again.";
+      var asked = 0;
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path != '$_lessonPath/move') return null;
+            if (o.method == 'POST') {
+              return asked++ == 0
+                  ? jsonReply(409, {
+                      'error': {'code': 'shown_changed', 'message': moved},
+                    })
+                  : jsonReply(200, _example('lesson_change'));
+            }
+            return jsonReply(200, {
+              ..._example('move'),
+              if (asked > 0) 'shown': '1797728400',
+            });
+          },
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      await _tap(t, find.words('Sun 13 Dec, 9:00 am'));
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect(find.words(moved), findsOneWidget);
+
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect(
+        [for (final p in _posts(app, 'move')) (p.data as Map)['shown']],
+        ['1797649200', '1797728400'],
+      );
+    });
+
     testPhone('the suggested times come first, and are picked once', (t) async {
       final app = await _openLesson(
         t,
@@ -1278,6 +1318,7 @@ void main() {
       expect(_posts(app, 'move').last.data, {
         'times': ['2026-12-16T08:00:00+08:00'],
         'scope': 'this_lesson',
+        'shown': '1797649200',
         'note': 'After school is best.',
       });
     });
