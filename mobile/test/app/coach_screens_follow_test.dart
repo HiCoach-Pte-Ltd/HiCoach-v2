@@ -126,6 +126,7 @@ TestApp _app({
         '$_api/packages' => jsonReply(200, _example('coach_packages')),
         '$_api/promo_codes' => jsonReply(200, _example('coach_promo_codes')),
         '$_api/holidays' => jsonReply(200, _example('coach_holidays')),
+        '$_api/student_holidays' => jsonReply(200, {'holidays': <Object?>[]}),
         '/api/v1/notifications' => jsonReply(200, _example('notifications')),
         '/api/v1/notifications/unread' ||
         '$_api/conversations/unread' => jsonReply(200, {'unread': 0}),
@@ -258,6 +259,7 @@ void main() {
   for (final (name, address, path) in [
     ('Promo codes', Routes.settingsPromoCodes, '$_api/promo_codes'),
     ('Your holidays', Routes.holidays, '$_api/holidays'),
+    ("Students' holidays", Routes.holidayWho, '$_api/student_holidays'),
   ]) {
     _testPhone('$name is read again when the answer to a change is lost', (
       t,
