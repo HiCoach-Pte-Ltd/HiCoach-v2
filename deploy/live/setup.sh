@@ -1159,7 +1159,7 @@ only_you() {
   fi
   look "Whoever stops the old app is awake from the start, and you have their phone number. They tried \"the last look\" once."
   look "You know who opens the old app again if that person can't be reached, and have their phone number."
-  look "A coach who helps is awake, and you have your own sign-in for the old app, with a card in it."
+  look "A coach knows that you will ask them for a lesson and take it back, and you have your own sign-in for the old app, with a card in it."
   look "The last dress rehearsal ended with \"Every number passes.\""
   look "Airwallex said yes in writing, and one real card was held and let go."
   look "Amazon lets HiCoach send enough emails: ask Claude. At 200 a day most people get no sign-in code."

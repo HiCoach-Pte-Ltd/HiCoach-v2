@@ -56,7 +56,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 | Whoever stops the old app, awake, with a phone number and with their own list of what to press | You. The list is their answer to "Number 1, to send" (`joshua-steps.md`, S) |
 | Claude's login at Amazon, with an end date after the night, and your sign-in there to switch its key on. Without it nobody can take the last copy | `joshua-steps.md`, H, "The key has an end date" |
 | The two values of the photos' key, if the photos move | `joshua-steps.md`, R |
-| A coach who helps, awake, and your own sign-in from the old app with its card, for the one real card | Step 7 |
+| A coach who knows that you will ask them for a lesson and take it back, and your own sign-in from the old app with its card, for the one real card | Step 7 |
 | Both stores' yes, with the release held | `joshua-steps.md`, O |
 | Claude's word that Amazon's email limit is enough. At 200 a day moved people get no sign-in code | `joshua-steps.md`, V, steps 1 to 3 |
 | The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
@@ -126,7 +126,8 @@ are on at about 3:50 am and HiCoach opens at about 4:05 am ("How long each step 
 | **2:30 am** | "Loaded." (step 4). 2 am is better |
 | **3:10 am** | "Every number passes." (step 8). Whoever runs the old app rings Joshua now if they have heard nothing |
 | **3:30 am** | The checks by hand and the last look are right, and you said "Go". Only then start on the old app's holds |
-| **4:00 am** | "Jobs are running." If the check's last note gives a time, take one hour before that time when it is earlier than 4 am. Write down the earlier of the two at step 8. If it is the note's, "Go" must come half an hour before it, not by 3:30 am |
+| **4:00 am** | "Jobs are running." If the check's last note gives a time, take one hour before that time when it is earlier than 4 am. Write down the earlier of the two at step 8. If it is the note's, "Go" must come half an hour before it, not by 3:30 am. If that has passed already, it is a no-go |
+| **4:30 am** | Ten minutes with the jobs on looked right ("Going back"), and "HiCoach is open." |
 
 Later than one of these hours, don't hurry to catch up. Go to "If it is a no-go". Another night costs nothing.
 
@@ -627,7 +628,7 @@ Every time must be before the minute the copy began. **(Tried on the made-up cop
 | `hicoach.app` or `api.hicoach.app` stops opening during the night | A phone with Wi-Fi off. Try a second phone first | The commands of steps 4 to 8 go on: they don't use these addresses. **No "Go" until all three open.** Not by 3:30 am: back | The old app's holds are released |
 | A command stops, or Cloud Shell closes | "If a step stops halfway", above | On: run it again | The old app's holds are released |
 | **Close HiCoach** isn't in the admin panel | Step 5 | Don't empty. Only staff who may approve payouts can use it: sign in with that account. Still not there: send Claude what the page shows. Back if "v2 is empty." isn't there by 2:40 am | The old app's holds are released |
-| **The bank says no to the one real card**, or v2 asks for the card again | Step 7 | First find out if it is only this card: save it again in v2 by hand and send the request once more. If that works, the moved cards are at fault: tell Claude, and no "Go" before you both know why. If that fails too, try another person's card. If no card can be held at all: back, because nobody could pay | The old app's holds are released |
+| **The bank says no to the one real card**, or v2 asks for the card again | Step 7 | First find out if it is only this card: save it again in v2 by hand and send the request once more. If that works, the moved cards are at fault: tell Claude, and no "Go" before you both know why. Not by 3:30 am: back. If that fails too, try another person's card. If no card can be held at all: back, because nobody could pay | The old app's holds are released |
 | **A check by hand fails** | Step 8 | Back if nobody can sign in with an email and password, if no staff account can sign in with Google, or if a credit balance differs from the old app's and Claude can't say why by 3:30 am. If it is one person's sign-in and others get in: write the name down and go on | The old app's holds are released |
 | A hold in the old app can't be released | Step 9 | On. Write it down and go on with the next. The student sees the price held twice until the bank lets the old one go, in about a week **(not checked)**. The old app is off, so it takes nothing. Try that one again in the morning | |
 | The coach who helps, or the person with a moved Google or Apple account, doesn't answer | Steps 7 and 9 | The coach needn't be awake: nobody has to answer the request, and you take it back. Tell them the day before. For the Google or Apple account have two people's numbers. If neither answers, Joshua decides. Recommended: go on, and ask somebody in the morning | |
@@ -702,13 +703,14 @@ What had gone out on the made-up data, with the jobs on at 1:45 am:
 
 So wait 10 minutes after "Jobs are running.", look at the admin panel and Airwallex's dashboard, and only then open and release. It looks right when:
 
-- Airwallex shows one held price for each lesson of the next 6 days that a moved card pays for, and each amount is that lesson's price, less any part that credit pays.
+- each price held in Airwallex is the price of a lesson in the next 6 days that a moved card pays for, less any part that credit pays, and no lesson is held twice in it.
   A card its bank says no to, or wants to approve, has no held price: Airwallex shows the try. A few are normal. The lesson stays, or is cancelled free if it
   starts within about a day, and HiCoach asks for another card. If most cards are refused, don't open;
 - no more lessons are cancelled than the first number in the check's last note, beyond those of refused cards;
 - no more people got "Add your card" than the check's note counts as having no card, beyond those of refused cards. At night it can be none: most wait until 8 am.
 
-Anything else: don't open. Switch the jobs `off` and send Claude what you see.
+Anything else: don't open. Switch the jobs `off` and send Claude what you see. If you and Claude don't know by 4:30 am what it is and that it is safe, go back: the row
+"v2's jobs on, not released" above. Don't go to sleep in between: neither app holds or charges anything then.
 
 **Tried on 23 Dec 2026 on Claude's machine**, v2's side only: the jobs ran for an hour, were switched off, v2 was emptied with the number it
 named, and the night ran again from the import. Every number passed. Opening the old app again was never tried.
