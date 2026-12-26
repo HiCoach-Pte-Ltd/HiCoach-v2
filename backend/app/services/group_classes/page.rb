@@ -761,7 +761,7 @@ module GroupClasses
     # 2026). The friend opens the class's own link, so whatever the page says to anyone applies.
     #   line     "2 places are left. Send your friends the link and they can join the class themselves."
     #   message  "I've booked a place in Daniel's tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis
-    #            Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
+    #            Centre. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     #            (with a title: "...in Daniel's group class, Beginners' clinic: ..."; weekly: "...in
     #            Daniel's weekly tennis group class: every Wednesday, 8:00 am at ...")
     INVITE_TITLE = "Bring a friend".freeze
@@ -776,7 +776,7 @@ module GroupClasses
       # The page's "2 of 4 taken" is this week's: a friend joins for every week, which can have fewer places.
       left += " every week" if spaces_for_new < spaces_here
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
-                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
+                "#{Share.time_of(@group_class)} at #{@group_class.location_name}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
                  heading: "#{@group_class.every_week_title} with #{coach_name}",
                  summary: "#{Share.time_of(@group_class).upcase_first} · #{@group_class.location_name}",
