@@ -390,6 +390,9 @@ module LessonLinks
       "You can't undo this, and #{coach_first_name} is told. #{comes_back}"
     end
 
+    # Which of the two decline_line says, to send back with Decline and never to show: the cents already taken.
+    def decline_shown = (paid_early.charged_cents if paid_early&.held?).to_i.to_s
+
     # Said once the person declined it, on the page and in the app.
     def declined_notice = with_money_back("You declined this #{noun}. Nothing is charged.")
     def message_label = "Message #{coach_first_name}"
