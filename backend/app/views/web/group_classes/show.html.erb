@@ -147,7 +147,7 @@
   <% if @page.join_form? %>
     <% if current_user.nil? %>
       <div class="web-sign-in-box">
-        <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.fullpath %>
+        <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: signed_in_path %>
       </div>
     <% elsif @page.owes? %>
       <div class="web-box">
@@ -180,7 +180,7 @@
     <% if current_user.nil? %>
       <%= render "wait_lines" %>
       <div class="web-sign-in-box">
-        <%= render "web/shared/sign_in", heading: "Sign in to join the waiting list", return_to: request.fullpath %>
+        <%= render "web/shared/sign_in", heading: "Sign in to join the waiting list", return_to: signed_in_path %>
       </div>
     <% elsif state == :full %>
       <%= render "wait" %>

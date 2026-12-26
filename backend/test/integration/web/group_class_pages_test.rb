@@ -467,6 +467,15 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a class's link with marks of where it was shared comes back to the class once signed in" do
+    at_sample_time do
+      get "#{path}?ref=a:b&t=~x"
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse",
+                                       return_to: css_select(".web-sign-in-box input[name=return_to]").first["value"] }
+      assert_redirected_to path
+    end
+  end
+
   test "a place in this week's class isn't said to overlap with the class" do
     first = make_class(repeats: true)
     GroupClasses::TakePlaces.call([ learners(:chloe) ], payer: users(:lisa), classes: [ first ], now: now)

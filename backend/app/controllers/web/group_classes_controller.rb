@@ -7,6 +7,7 @@ module Web
     self.tab = :lessons
     self.form_comes_back = %w[join wait]
     limit_open_pages
+    helper_method :signed_in_path
 
     before_action :find_class
     before_action :find_shown_class, only: %i[leave wait wait_way stop_waiting], if: :current_user
@@ -200,6 +201,10 @@ module Web
     rescue ArgumentError
       nil
     end
+
+    # Where signing in comes back to: this class, in the week asked for. Not with what else the address had (a shared
+    # link's own marks), which safe_return_path can refuse.
+    def signed_in_path = [ request.path, params.permit(:week).to_query.presence ].compact.join("?")
 
     def page_path = @week ? GroupClasses::Page.week_path(@week) : "/g/#{@group_class.shared_code}"
   end
