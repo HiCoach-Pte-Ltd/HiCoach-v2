@@ -180,7 +180,8 @@ people who aren't ready are asked for a new card, so the sooner this runs, the s
 
 **Before the first coach sends a picture of their ID** (D132; "The first eight days", below), Joshua makes sure of two things:
 
-- A lawyer or Airwallex has said whether HiCoach may ask for a copy of an NRIC to check a payout.
+- A lawyer or Airwallex has said whether HiCoach may take in and look at a copy of an NRIC to check a payout (Singapore has rules on NRIC
+  numbers and copies). Nobody has judged that yet.
 - The privacy policy has the sentence about pictures of IDs.
 
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
@@ -878,9 +879,10 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
 - **Coaches earn nothing in v2 for a lesson on moved credit.** v1 paid them when the hours were bought. Some may ask.
 - **No payout goes out by itself.** A coach adds a bank account and asks for it, and staff approve it.
 - **Every coach's ID is checked before their first payout** (Joshua, 26 Dec 2026, D132), also for a coach the old app called verified:
-  nothing shows that anybody saw their ID. Coaches do nothing before the night. When they first withdraw, the app asks for a picture of
-  their ID. Staff check it themselves, with ICA's online check too (`docs/staff-handbook.md`, section 11). Look every day in the first week, and
-  finish before the first Sunday: a payout whose ID isn't checked waits, and goes with the next approval after it.
+  nothing shows that anybody saw their ID. Coaches do nothing before the night. The app asks them for a picture of the front and
+  the back of it, and nobody calls. Staff open **Payouts**, "IDs to check", and check each one, on ICA's website too
+  (`docs/staff-handbook.md`, section 11). Look every day in the first week, and finish before the first Sunday: a payout whose ID isn't
+  checked waits, and goes with the next approval after it. "Ask again" sends no message, so write to that coach as well.
 - **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
 
 - **Every coach is asked for a WhatsApp number at their first sign-in**, also one who was a student in the old app. It is
