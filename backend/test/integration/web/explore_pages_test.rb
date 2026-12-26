@@ -227,6 +227,22 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/explore?sport=tennis&area=geylang", "an old link past the last page opens the first"
   end
 
+  test "the heart and the coach's page opened from a later page come back to that page, whose Show more keeps every filter" do
+    41.times { make_coach("Coach #{format('%02d', _1)}", tags: %w[kid_friendly balls_provided]) }
+    find = "/explore?sport=tennis&tags=balls_provided&tags=kid_friendly&area=geylang"
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: find }
+    follow_redirect!
+    get css_select("a.web-explore-more").sole["href"]
+    assert_equal 20, cards.size
+    assert_select "a.web-explore-more[href=?]", "#{find}&page=3"
+    assert_equal [ "#{find}&page=2" ], css_select("form.web-heart-form input[name=return_to]").map { _1["value"] }.uniq
+    get css_select("a.web-explore-link").first["href"]
+    assert_select "a.web-head-back[href=?]", "#{find}&page=2", "Find a coach"
+
+    get "#{find}&page=3"
+    assert_equal 1, cards.size, "the last page, of one coach"
+  end
+
   test "with nothing found, the page says so and its button clears the tags, keeping the sport and the area" do
     make_coach("Ada Low", tags: %w[kid_friendly])
 
@@ -289,6 +305,21 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     20.times { make_coach("Coach #{format('%02d', _1)}") }
     get "/explore?page=2"
     assert_select "section.web-explore-classes", 0, "the classes are on the first page only"
+  end
+
+  test "with an area, the group classes are the nearest first and say how far; one that needs something first says what" do
+    ada = make_coach("Ada Low")
+    put_class_at(make_class(ada, "Farrer clinic", days: 1), :farrer)
+    put_class_at(make_class(ada, "Kallang clinic", days: 2, prerequisite: "Can hit 10 rallies in a row"), :kallang)
+    titles = -> { css_select("section.web-explore-classes .web-past-title").map(&:text) }
+
+    get "/explore?area=geylang"
+    assert_equal [ "Kallang clinic", "Farrer clinic" ], titles.call
+    assert_equal [ "About 2 km from Geylang", "What you need first: Can hit 10 rallies in a row" ],
+                 css_select("section.web-explore-classes a").first.css(".web-past-line").map(&:text) & [ "About 2 km from Geylang", "What you need first: Can hit 10 rallies in a row" ]
+    get "/explore"
+    assert_equal [ "Farrer clinic", "Kallang clinic" ], titles.call
+    assert_no_match(/km from/, response.body)
   end
 
   test "too many requests from one address answer with the slow-down page" do

@@ -159,6 +159,17 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
     assert_empty css_select("input[name='times[]'][checked]"), "back to the times, none is ticked"
   end
 
+  test "back from the custom time to the starts, what was filled in is there and none is ticked, whatever was ticked before" do
+    sign_in_as_lisa
+    at_sample_time do
+      post "#{CUSTOM}?minutes=60&day=2026-12-16", params: { learner_id: learners(:chloe).id, note: "Sore wrist", times: [ "2026-12-16T07:00:00+08:00" ] }
+      follow_redirect!
+      get PAGE
+    end
+    assert_kept
+    assert_empty css_select("input[name='times[]'][checked]")
+  end
+
   test "a custom time refused for its promo code or its child comes back to the form as it was; one refused for the time goes back to the time" do
     PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50)
     sign_in_as_lisa

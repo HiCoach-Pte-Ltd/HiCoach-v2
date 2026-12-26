@@ -24,6 +24,20 @@ class WebBookingPageViewsTest < ActionDispatch::IntegrationTest
     assert_empty visitors
   end
 
+  test "coming back after a refused booking, or from the custom time, isn't another opening" do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    travel_to(t("2026-12-12 08:45")) do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: PAGE }
+      open_page
+      post "#{PAGE}/book", headers: { "User-Agent" => PHONE }
+      get response.location, headers: { "User-Agent" => PHONE }
+      assert_select "[role=alert]", "Pick at least one time."
+      get PAGE, params: { day: "2026-12-18", starts: "06:00", minutes: "75" }, headers: { "User-Agent" => PHONE }
+      assert_response :ok
+    end
+    assert_equal 1, visitors.size
+  end
+
   test "a visitor number that was tampered with is replaced" do
     cookies[:visitor] = "daniel"
     open_page

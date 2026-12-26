@@ -645,6 +645,62 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not css_select("input[name=repeat]").sole.key?("checked"), "only the page after the refusal keeps them"
   end
 
+  # Two sports, a class and a place picked: whatever the refusal is about, nothing has to be filled in twice.
+  test "a refused request keeps the sport, the class, the place picked with its charge, the court and the promo code too" do
+    CoachSport.create!(coach_profile: coach, sport: Sport.create!(name: "Badminton"), hourly_rate_cents: 5000)
+    CoachSport.where(coach_profile: coach).update_all(class_rates: { "2" => 6000, "4" => 4000 })
+    PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50)
+    charge_for_far_places
+    with_places do
+      with_trips do
+        at_sample_time do
+          sign_in_as_lisa
+          sent = { "sport_id" => sports(:tennis).id.to_s, "class_size" => "4", "court_booker" => "coach", "title" => "Volleys", "note" => "Backhand please",
+                   "location_name" => "Kallang Tennis Centre", "location_detail" => "Court 3", "place_ticket" => "the-ticket", "place_charge_cents" => "3000",
+                   "place_shown" => "dropped", "place_session" => "typing-1", "promo_code" => "SUMMER10",
+                   "learner_id" => "new", "child_name" => "Ethan", "child_birth_year" => "2016" }
+          post "#{PAGE}/book", params: sent.merge(length: "90", times: [ "2026-12-16T07:30:00+08:00" ])
+          assert_redirected_to "#{PAGE}?length=90#book-promo"
+          follow_redirect!
+          assert_equal "90", css_select("[data-book-form] input[name=length]").sole["value"]
+          assert_equal sent, form_values.slice(*sent.keys)
+          assert_select "details.web-pick[open] #book-promo"
+        end
+      end
+    end
+  end
+
+  # What the booking form would send as it stands.
+  def form_values
+    boxes = css_select("[data-book-form] input").reject { %w[radio checkbox].include?(_1["type"]) && !_1.key?("checked") }.to_h { [ _1["name"], _1["value"].to_s ] }
+    boxes.merge(css_select("[data-book-form] select").to_h { |list| [ list["name"], list.at_css("option[selected]")&.[]("value").to_s ] },
+                css_select("[data-book-form] textarea").to_h { [ _1["name"], _1.text.strip ] })
+  end
+
+  test "a child with no name is asked for it beside the field; words too long to keep are left out, and what was picked stays" do
+    at_sample_time do
+      sign_in_as_lisa
+      picked = { length: "90", times: [ "2026-12-16T07:30:00+08:00" ], repeat: "1", learner_id: "new" }
+      post "#{PAGE}/book", params: picked.merge(note: "\u{1F3BE}" * 300, title: "\u{1F3BE}" * 60)
+      assert_redirected_to "#{PAGE}?length=90#book-child-name"
+      follow_redirect!
+      assert_equal Copy.refusal("child_name"), css_select(".web-book-child #book-error").sole.text
+      assert_equal [ "", "" ], form_values.values_at("title", "note")
+      assert_equal picked.except(:times).stringify_keys, form_values.slice("length", "repeat", "learner_id")
+      assert css_select("input[value='2026-12-16T07:30:00+08:00']").sole.key?("checked")
+    end
+  end
+
+  test "a promo code that has stopped since the page was opened is said at the top, as its row is gone" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T07:30:00+08:00" ], promo_code: "SUMMER10" }
+      follow_redirect!
+    end
+    assert_select "#book-promo", 0
+    assert_equal [ "SUMMER10 isn't a code we know. Check the spelling." ], css_select("[role=alert]").map(&:text)
+  end
+
   test "while HiCoach is closed nothing is booked, and the page comes back with why and what was picked" do
     coach.update!(custom_times: true)
     at_sample_time do
@@ -882,6 +938,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_select "h1", "Your card"
         assert_equal [ [ "Pick a time" ], [ "Add a card" ] ], steps
+        assert_select "a.web-head-back[href=?]", "#{PAGE}?length=30"
         assert_equal [ "Sun 13 Dec, 9:00 to 9:30 am", "Wed 16 Dec, 9:00 to 9:30 am" ], css_select(".web-book-picked li").map(&:text)
         assert_select ".web-book-money", "Daniel has to accept first. S$80 is held on your card, not taken. Free to cancel until 24 hours before."
         assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking")

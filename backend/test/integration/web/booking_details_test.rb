@@ -135,6 +135,22 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
   end
 
   # Spec, "Promo codes" (slice 11, piece 13): the row shows only while the coach or HiCoach has a code running.
+  test "with several sports, the line is about the one picked, and each price says whose it is" do
+    badminton = Sport.create!(name: "Badminton")
+    CoachSport.create!(coach_profile: coach, sport: badminton, hourly_rate_cents: 5000)
+    with_payments do
+      sign_in_as_lisa
+      assert_equal [ held(8000), held(5000) ], [ sports(:tennis), badminton ].map { line(times: [ SUNDAY ], sport_id: _1.id) }
+    end
+    at_sample_time do
+      get PAGE, params: { length: "90" }
+      assert_equal [ "Badminton: 1 h 30 min, S$75", "Tennis: 1 h 30 min, S$120" ], css_select(".web-book-price").map { _1.text.squish }
+      get "#{PAGE}/custom", params: { day: "2026-12-18", starts: "06:00", minutes: "75" }
+      assert_equal "With Daniel", css_select(".web-head-line").sole.text
+      assert_equal [ "Badminton: 1 h 15 min, S$62.50", "Tennis: 1 h 15 min, S$100" ], css_select("[data-part=sum] .web-hint").map(&:text)
+    end
+  end
+
   test "a promo code: its row, what it takes off above the button, and the lesson booked with it" do
     code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
     with_payments do
