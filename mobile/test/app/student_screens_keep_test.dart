@@ -61,6 +61,9 @@ class _Server {
   /// A POST waits for this before it is answered.
   Completer<void>? hold;
 
+  /// What is asked of this address waits too, whatever the method.
+  String? holdPath;
+
   Map<String, dynamic> read(String path) =>
       answers['GET $path']! as Map<String, dynamic>;
 }
@@ -116,7 +119,9 @@ TestApp _app(
   web: web,
   token: 'saved',
   reply: (o) async {
-    if (o.method == 'POST') await server.hold?.future;
+    if (o.method == 'POST' || o.path == server.holdPath) {
+      await server.hold?.future;
+    }
     final answer = server.answers['${o.method} ${o.path}'];
     if (answer case final ResponseBody Function() refuses) return refuses();
     if (answer != null) return jsonReply(200, answer);
@@ -174,6 +179,8 @@ String _path(TestApp app) => app.container.read(routerProvider).state.uri.path;
 void main() {
   group('booking', () {
     const gone = "Sun 13 Dec, 7:00 am isn't free any more.";
+    const checkPrice =
+        'What you pay for this changed. Check it before you book.';
 
     Future<TestApp> times(WidgetTester t, _Server server, {CardForm? form}) =>
         _open(t, _app(server, form: form), Routes.studentBook(_slug));
@@ -277,10 +284,7 @@ void main() {
       final app = await details(t, server);
       server.answers['GET $_booking/details'] = _details(r'S$90');
       await awayAndBack(t);
-      expect(
-        find.text('What you pay for this changed. Check it before you book.'),
-        findsOneWidget,
-      );
+      expect(find.text(checkPrice), findsOneWidget);
       expect(find.textContaining(r'S$90 is held'), findsOneWidget);
       expect(find.text('Backhand please'), findsWidgets);
       expect(_count(app, 'POST', _booking), 0);
@@ -296,10 +300,107 @@ void main() {
       await details(t, server);
       server.answers['GET $_booking/details'] = off(r'S$10 off with SUMMER10.');
       await awayAndBack(t);
+      expect(find.text(checkPrice), findsOneWidget);
+    });
+
+    for (final (what, changed) in [
+      ('weather rule', {'weather_line': 'The whole lesson counts as played.'}),
+      ('price of the lesson', {'line': r'1 h of tennis with Daniel, S$90'}),
+    ]) {
+      _testPhone('a $what that changed is said over Book now', (t) async {
+        final server = _Server();
+        await details(t, server);
+        server.answers['GET $_booking/details'] = {..._details(), ...changed};
+        await awayAndBack(t);
+        expect(find.text(checkPrice), findsOneWidget);
+      });
+    }
+
+    _testPhone('a price that changed and could only be read at the second try '
+        'is said too', (t) async {
+      final server = _Server();
+      await details(t, server);
+      server.answers['GET $_booking/details'] = () => errorReply(500, 'x');
+      await awayAndBack(t);
+      expect(find.text("Couldn't load the price."), findsOneWidget);
+      server.answers['GET $_booking/details'] = _details(r'S$90');
+      await _tapText(t, 'Try again');
+      expect(find.text(checkPrice), findsOneWidget);
+    });
+
+    _testPhone('a price that changed after a declined card: what is said is no '
+        'longer about the card', (t) async {
+      final server = _Server();
+      await details(t, server);
+      server.answers['POST $_booking'] = () => jsonReply(409, {
+        'error': {
+          'code': 'card_declined',
+          'message': 'Your card was declined.',
+          'web_url': 'https://hicoach.app/account/card',
+        },
+      });
+      await _tapText(t, 'Book now');
+      expect(find.text('Change your card'), findsOneWidget);
+      server.answers['GET $_booking/details'] = _details(r'S$90');
+      await awayAndBack(t);
+      expect(find.text(checkPrice), findsOneWidget);
+      expect(find.text('Change your card'), findsNothing);
+    });
+
+    _testPhone('a custom time whose price changed says so', (t) async {
+      final server = _Server();
+      await times(t, server);
+      await _tapText(t, 'Set a custom time');
+      server.answers['GET $_booking/custom'] = {
+        ..._example('booking_custom'),
+        'price_lines': [r'1 h 15 min, S$110'],
+      };
+      await awayAndBack(t);
+      expect(find.text(r'1 h 15 min, S$110'), findsOneWidget);
       expect(
-        find.text('What you pay for this changed. Check it before you book.'),
+        find.text('The price changed. Check it before you go on.'),
         findsOneWidget,
       );
+    });
+
+    _testPhone('back from a custom time still loading, a time taken meanwhile '
+        'is said on the times', (t) async {
+      final server = _Server();
+      await times(t, server);
+      await _tapText(t, '7:00 am');
+      server.holdPath = '$_booking/custom';
+      server.hold = Completer();
+      await t.tap(find.text('Set a custom time'));
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(find.byTooltip('Back'));
+      await t.pump(const Duration(milliseconds: 50));
+      server.hold!.complete();
+      await settle(t);
+      server.answers['GET $_booking'] = _times(free: {'17:00'});
+      await awayAndBack(t);
+      expect(find.text('$gone Pick another time.'), findsOneWidget);
+    });
+
+    _testPhone('Book now pressed while the times are read again: the time it '
+        'books is not said to be gone', (t) async {
+      final server = _Server();
+      final app = await details(t, server);
+      server.holdPath = _booking;
+      server.hold = Completer();
+      server.answers['GET $_booking'] = _times(free: {'17:00'});
+      await _awayAndBackBusy(t);
+      final reading = server.hold!;
+      server.hold = Completer();
+      await t.tap(find.text('Book now'));
+      await t.pump(const Duration(milliseconds: 50));
+      reading.complete();
+      await t.pump(const Duration(milliseconds: 50));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining("isn't free any more"), findsNothing);
+      server.hold!.complete();
+      await settle(t);
+      expect(_count(app, 'POST', _booking), 1);
+      expect(_path(app), startsWith('/my/lessons'));
     });
 
     _testPhone('a price that changed is said on the times', (t) async {
