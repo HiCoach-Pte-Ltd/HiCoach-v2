@@ -964,7 +964,7 @@ Coach cancels:
 
 Coach no-show (Decided): if the coach does not show up and the student cancels for that reason, the card hold is cancelled, the card is not charged, and any reserved credits go back to the student. The coach gets no penalty point. The coach must confirm the no-show (Decided). If the coach does not confirm, the student can contest it within the 48-hour contest window, and HiCoach decides using the chat and the dispute log (Decided). Changed by Joshua on 10 Dec 2026: the student reports it from 10 minutes into the lesson until it ends; a coach who says no leaves the student the contest window, but a coach who hasn't answered by the end of that day, or within an hour of the lesson's end if that is later, loses it, and the student isn't charged (see "Weather reports, coach no-show and contests").
 
-Every cancellation deletes the lesson from the coach's and the student's Google Calendar (Decided).
+Every cancellation deletes the lesson from the coach's and the student's Google or Apple Calendar (Decided).
 
 When one side cancels just before the other presses Cancel, Reschedule or saves a change, the second reads "This lesson is already cancelled.", and the lesson's page says who cancelled it (Recommended: Claude's choice, 23 Dec 2026). So does moving or cancelling "this and all future lessons" from a page left open while the weekly lesson was stopped (24 Dec 2026). A lesson that has started or isn't booked keeps its own sentence. A coach who presses "Weather stop" just after the student reported reads "Your student reported that you didn't show up. Answer that report first.", or "Your student has already reported the weather. Answer that report instead."
 
