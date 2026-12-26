@@ -169,6 +169,29 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a colleague who holds back one coach and releases another with the same amount: the page opened before sends to neither" do
+    with_payments do
+      daniels, meis = asked, mei_asks
+      daniels.update!(amount_cents: meis.amount_cents)
+      hold = ->(withdrawal) { Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current) }
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        hold.call(meis).hold!("Bank account to check")
+        page
+        shown = css_select("form#send input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }.slice("count", "total_cents", "listed")
+        assert_equal daniels.id, shown["listed"]
+        hold.call(meis).release!
+        hold.call(daniels).hold!("The bank asked us to wait")
+
+        post approve_admin_payouts_path, params: shown
+        assert_includes back_on_the_page, "The list changed while you were looking at it. Check it and approve again."
+        assert_equal 0, Payout.count
+        post approve_admin_payouts_path, params: css_select("form#send input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+        assert_equal meis, Payout.sole.withdrawal
+      end
+    end
+  end
+
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked

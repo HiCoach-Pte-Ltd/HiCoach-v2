@@ -165,6 +165,7 @@
     <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { id: "send" }, data: { ask: send_list } do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">
+      <input type="hidden" name="listed" value="<%= ready.map { _1.withdrawal.id }.join(",") %>">
       <button type="submit" class="admin-button">Approve and send <%= Copy.money(@list.total_cents) %> in <%= pluralize(ready.size, "payout") %></button>
       <p class="admin-working" role="status" data-working="Approving <%= pluralize(ready.size, "payout") %>. This can take half a minute. It goes on if you leave the page."></p>
     <% end %>

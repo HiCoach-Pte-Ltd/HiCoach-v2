@@ -41,6 +41,26 @@ class AdminCoachDaysTest < ActionDispatch::IntegrationTest
     assert_includes CGI.unescapeHTML(response.body), "Closed Sat 19 Dec, 2 lessons cancelled (Their partner wrote: can't teach today): Sam Staff"
   end
 
+  test "a lesson booked since the page was opened isn't cancelled unseen: the page says what is booked now, and one more press closes the day" do
+    sign_in_staff
+    value = lambda do
+      travel_to(t(NOW)) { get admin_coach_path(coach) }
+      css_select("#close-day option").find { _1["value"].start_with?("2026-12-19") }
+    end
+    shown = value.call
+    assert_equal "Sat 19 Dec: 2 lessons", shown.text
+    third = lesson("2026-12-19 16:00")
+
+    close(date: shown["value"])
+    assert_equal "Nothing is closed: more is booked than when you opened this page. Sat 19 Dec: 3 lessons. Check it below, then press again.", flash[:alert]
+    assert_equal %w[confirmed confirmed confirmed], [ @first, @second, third ].map { _1.reload.status }
+
+    shown = value.call["value"]
+    third.update!(status: "declined")
+    close(date: shown)
+    assert_equal "Sat 19 Dec is closed: 2 lessons cancelled. The students have been told.", flash[:notice], "less than the page said is no reason to wait"
+  end
+
   test "the coach setting the same holiday changes the same things, and gets the points" do
     kept = lambda do |&set|
       seen = nil
