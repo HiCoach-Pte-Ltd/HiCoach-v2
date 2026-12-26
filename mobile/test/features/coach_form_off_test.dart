@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart' show ResponseBody;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/widgets/radio_row.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
+import 'package:hi_coach/features/links/link_form_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/coach_examples.dart';
@@ -201,4 +204,60 @@ void main() {
       expect(sportIsOn(), isTrue);
     });
   }
+
+  // Read and heard, as docs/brand.md has it: Grey words, and "dimmed".
+  testPhone('while a class is sent what is off is Grey and said to be off', (
+    t,
+  ) async {
+    final (open, button, path, _) = forms['a class']!;
+    final app = await open(t);
+    final reply = app.adapter.reply;
+    final answer = Completer<ResponseBody>();
+    app.adapter.reply = (o) => o.method == 'POST' && o.path.endsWith('/$path')
+        ? answer.future
+        : reply(o);
+    final length = find.ancestor(
+      of: find.text('Length'),
+      matching: find.byType(LinkDropdown<int>),
+    );
+    final box = find.descendant(
+      of: length,
+      matching: find.byType(DropdownButtonFormField<int>),
+    );
+    final end = find.widgetWithText(TextButton, 'Remove the end date');
+    Color? colour(Finder words) =>
+        t.renderObject<RenderParagraph>(words).text.style?.color;
+    void looks({required Color words, required Color link, required bool on}) {
+      expect(
+        colour(find.descendant(of: box, matching: find.byType(RichText)).first),
+        words,
+      );
+      expect(
+        colour(find.descendant(of: end, matching: find.byType(RichText))),
+        link,
+      );
+      expect(
+        t.getSemantics(box),
+        isSemantics(
+          label: 'Length\n1 h',
+          hasEnabledState: true,
+          isEnabled: on,
+          hasTapAction: on,
+        ),
+      );
+    }
+
+    const c = HiCoachColors.brand;
+    await t.ensureVisible(button);
+    await t.pumpAndSettle();
+    looks(words: c.ink, link: c.emerald700, on: true);
+    await t.tap(button);
+    await t.pump();
+    // The link's colour fades.
+    await t.pump(const Duration(milliseconds: 400));
+    looks(words: c.grey, link: c.grey, on: false);
+    answer.complete(errorReply(422, 'no'));
+    await t.pumpAndSettle();
+    looks(words: c.ink, link: c.emerald700, on: true);
+  });
 }

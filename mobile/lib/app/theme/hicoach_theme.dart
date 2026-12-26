@@ -119,6 +119,8 @@ ThemeData buildHiCoachTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    // What a dropdown says while it is off; Flutter's own is 2.7:1.
+    disabledColor: c.grey,
     scaffoldBackgroundColor: c.paper,
     fontFamily: HiCoachText.body,
     textTheme: textTheme,
@@ -198,6 +200,7 @@ ThemeData buildHiCoachTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.emerald700,
+        disabledForegroundColor: c.grey,
         minimumSize: const Size(48, HiCoachShape.tapTarget),
         textStyle: HiCoachText.bodyStrong,
         // Seen under the pointer, while pressed and on focus: the other buttons'
