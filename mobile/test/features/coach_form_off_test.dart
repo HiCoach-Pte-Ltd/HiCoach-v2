@@ -205,6 +205,25 @@ void main() {
     });
   }
 
+  testPhone('while a promo code is saved its button says so', (t) async {
+    final (open, button, path, _) = forms['a promo code']!;
+    final app = await open(t);
+    final reply = app.adapter.reply;
+    final answer = Completer<ResponseBody>();
+    app.adapter.reply = (o) => o.method == 'POST' && o.path.endsWith('/$path')
+        ? answer.future
+        : reply(o);
+    Finder says(String words) =>
+        find.descendant(of: button, matching: find.text(words));
+    expect(says('Save code'), findsOneWidget);
+    await t.tap(button);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(says('Saving…'), findsOneWidget);
+    answer.complete(errorReply(422, 'no'));
+    await t.pumpAndSettle();
+    expect(says('Save code'), findsOneWidget);
+  });
+
   // Read and heard, as docs/brand.md has it: Grey words, and "dimmed".
   testPhone('while a class is sent what is off is Grey and said to be off', (
     t,
