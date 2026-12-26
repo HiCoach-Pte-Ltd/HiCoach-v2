@@ -25,6 +25,14 @@ class PenaltyPointCountTest < ActiveSupport::TestCase
     assert_equal 0, coach.penalty_points_now(t("2026-12-15 10:01"))
   end
 
+  test "a gap of exactly 14 days between two points resets nothing, a minute more does" do
+    point_at("2026-12-01 10:00")
+    point_at("2026-12-15 10:00")
+    assert_equal 2, coach.penalty_points_now(t("2026-12-15 12:00"))
+    point_at("2026-12-29 10:01")
+    assert_equal 1, coach.penalty_points_now(t("2026-12-29 12:00"))
+  end
+
   test "a removed point doesn't count, and a point not yet given doesn't either" do
     removed = point_at("2026-12-10 10:00")
     point_at("2026-12-11 10:00")
