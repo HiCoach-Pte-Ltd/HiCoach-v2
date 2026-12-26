@@ -29,6 +29,7 @@ class StudentPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
     Notification.where(user_id: [ @user.id, coach.user_id ]).delete_all
     @link.delete
     @package.delete
+    [ CoachStudent.where(payer: @user), Learner.where(user: @user) ].each(&:delete_all)
     AllowlistedJwt.where(user_id: @user.id).delete_all
     PaymentCard.where(user_id: @user.id).delete_all
     SecurityEvent.where(user_id: @user.id).delete_all

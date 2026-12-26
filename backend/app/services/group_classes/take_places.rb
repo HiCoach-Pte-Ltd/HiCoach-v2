@@ -16,7 +16,7 @@ module GroupClasses
         there = classes.select { member.nil? || member.there_on?(_1.starts_at.in_time_zone.to_date) }
         there.each { take(_1, learner, payer, free_until) }
         end_tries(there, learner)
-        CoachStudent.find_or_create_by!(coach_profile: coach, payer: payer, learner: learner) { _1.joined_on = now.in_time_zone.to_date }
+        CoachStudent.join!(coach, payer: payer, learner: learner, on: now.in_time_zone.to_date)
         payer.update!(roles: payer.roles | [ learner.user_id == payer.id ? "student" : "parent" ])
       end
       # Their places in line are done with. A class that is full again has no open place anyone was

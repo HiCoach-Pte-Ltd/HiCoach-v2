@@ -470,6 +470,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_050000) do
     t.date "joined_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "bought_only", default: false, null: false
     t.index ["coach_profile_id", "payer_id", "learner_id"], name: "index_coach_students_on_coach_payer_learner", unique: true
     t.index ["coach_profile_id"], name: "index_coach_students_on_coach_profile_id"
     t.index ["learner_id"], name: "index_coach_students_on_learner_id"
