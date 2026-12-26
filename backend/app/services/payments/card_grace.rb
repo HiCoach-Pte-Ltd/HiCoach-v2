@@ -96,11 +96,12 @@ module Payments
     end
 
     # The same for a booked lesson of theirs, said on their own pages (Student::LessonPage, CardPage): what a card still
-    # has to pay for a lesson that goes ahead whatever the card does. Nil for any other.
+    # has to pay for a lesson that goes ahead whatever the card does. Nil for any other, and for one whose hold was lost:
+    # its coach can call it off (LostHold), and those pages say that instead.
     def self.goes_ahead_unpaid(lesson, now)
       return unless lesson.status == "confirmed" && PlaceHold.due?(lesson, now) && paid_at_once?(lesson)
 
-      pay_now(lesson, now) if lesson.card_payments.none?(&:held?)
+      pay_now(lesson, now) if lesson.lost_hold.nil? && lesson.card_payments.none?(&:held?)
     end
 
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
