@@ -208,6 +208,16 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal @class.id, Notification.find_by!(user: users(:daniel), kind: "class_taken").data["group_class_id"]
   end
 
+  test "Daniel accepts a lesson at the time of a class nobody has joined: the class closes at once and he is told" do
+    request = create_request(learner: :marcus, starts_at: t("2026-12-16 09:00"), ends_at: t("2026-12-16 10:00"))
+    at_sample_time do
+      Requests::AcceptBooking.new(coach, request, now: Time.current).call
+      get path
+    end
+    assert_includes response.body, "This time has been taken"
+    assert_equal @class.id, Notification.find_by!(user: users(:daniel), kind: "class_taken").data["group_class_id"]
+  end
+
   test "more people than places are refused whole; a full class says so to everyone else" do
     small = make_class(capacity: 2, min_students: 1, starts_at: "2026-12-17T08:00:00+08:00")
     small_path = "/g/#{small.display_code}"
