@@ -15,6 +15,7 @@ that matters, this page says so. It works for a later build too.
 
 The two people are **Daniel**, the coach (`daniel@example.sg`), and **Lisa**, a parent (`lisa.moh@example.sg`). They share that password. All of it is on the test site: made-up people, no real money. Never type
 a real card, and don't press Apple Pay or Google Pay, because those use your own.
+Daniel is on holiday until Sun 27 Dec 2026, so his first free time is on Mon 28 Dec. That is right, not a fault.
 
 **What to send Claude:** the number of the try, "good" or what you saw instead, which phone, and a picture. "Good" helps too.
 **Stop and write at once** if the app closes by itself, or says "Can't reach HiCoach right now" again and again. Once is fine: the test site sleeps when nobody uses it, and
@@ -26,9 +27,10 @@ needs half a minute to wake up.
   Follow "The try over the old app" in [A](joshua-steps.md#a-a-test-build-on-your-phones-about-an-hour), its steps 1 to 5, and come back here at the sign-in page.
   - Good: the green icon stands where the old one stood, and the app opens on "Sign in or create an account".
 - [ ] **2. Google and Apple let you in** (5 minutes). Press **Continue with Google** on the Android phone and **Continue with Apple** on the iPhone, with your own accounts.
-  - Good: the app asks for a WhatsApp number, or how you will use HiCoach, or opens a Home. All three mean that you are in. Any other sentence: send it.
-  - Sign out again: **Sign out** is at the bottom of the page that asks for the number. From a Home, use **Account**, or a coach's photo at the top, then the bottom of the page.
-  - Now press **Sign in with email**: **Daniel on the iPhone, Lisa on the Android phone.** If it asks for a WhatsApp number, type your own. If "Turn on notifications" comes, press **Continue** and **Allow**.
+  - Good: the app asks for your name, for a WhatsApp number, or how you will use HiCoach, or it opens a Home. All four mean that you are in. Any other sentence: send it.
+    If Android asks "Show requests over the lock screen" here already, press **Open settings** and allow it.
+  - Sign out again: **Sign out** is at the bottom of each of these pages. From a Home, use **Account**, or a coach's photo at the top, then the bottom of the page.
+  - Now press **Sign in with email**: **Daniel on the iPhone, Lisa on the Android phone.** If it asks for a WhatsApp number, type your own (B's reload, in joshua-steps.md, takes it away again). If "Turn on notifications" comes, press **Continue** and **Allow**.
     Swipe the app away and open it again. Good: you are still signed in.
     If you said no to notices before, allow them for HiCoach in the phone's own Settings, or tries 3 to 5 can't work.
 - [ ] **3. A request reaches a locked iPhone** (5 minutes). Swipe HiCoach away on the iPhone and lock it, sound on. On Android, as Lisa: **Book** beside Daniel, a free time at least two days from
@@ -38,7 +40,7 @@ needs half a minute to wake up.
   - Good: Lisa's phone is told "Chloe's lesson on ... is cancelled", and the lesson says so by itself. If it still offers **Move lesson**, press it: "This lesson is already cancelled."
   - Bad: the page stays as it was and lets Lisa move the lesson.
 - [ ] **5. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones and swap: **Daniel on Android, Lisa on the iPhone.** If Android asks "Show requests over the lock screen", press
-  **Open settings** and allow it: it asks only once. Go back to HiCoach, swipe it away, put the phone on silent and lock it. As Lisa on the iPhone, book another time as in try 3.
+  **Open settings** and allow it. It asks only once: if you missed it, use Daniel's photo, **Notifications**, **Open settings**. Go back to HiCoach, swipe it away, put the phone on silent and lock it. As Lisa on the iPhone, book another time as in try 3.
   - Good: the Android screen lights up with the request over the lock screen, without a sound.
 - [ ] **6. A card, and the bank's page inside the app** (5 minutes). As Lisa on the iPhone: **Account**, **Your card**, **Use a different card** (or **Add a card**).
   - First close the form halfway. Good: nothing is saved. Tell Claude which amount the form shows, and whether it has a "save this card" box.
