@@ -334,6 +334,7 @@ module Packages
       end
     end
 
+    # As today; M278 waits for Joshua: whether credit bought by hand should pay such a debt too.
     test "she comes to owe for a lesson while her bank approves a payment by hand: its credit doesn't pay that, only a renewal's does" do
       with_payments do |fake|
         intent = by_hand.start[:intent_id]
