@@ -451,6 +451,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_not_includes body, "Nothing is charged"
   end
 
+  test "and so does the notice of a holiday the coach sets for her" do
+    taken
+    StudentHolidays::Set.new(daniel.user, learners: [ lesson.learner ], coach: daniel, now: Time.current,
+                                          starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 17)).call
+    assert_equal [ 60 ], batches.map(&:second)
+    assert_match(/Cancelled Thu 17 Dec\. The S\$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel\.\z/,
+                 Notification.find_by!(user: sarah, kind: "student_holiday_set").body)
+  end
+
   test "a holiday changed to cover the lesson says what became of its money, once" do
     taken
     first = Date.new(2026, 12, 16)
