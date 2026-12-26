@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show AppLifecycleState;
+import 'package:material_ui/material_ui.dart' show AppLifecycleState, Offset;
 
 import 'fake_api.dart';
 
@@ -23,7 +23,8 @@ void awayAndBack(WidgetTester t) {
 /// The screen is read again from [path] on a slow signal, with the state from
 /// before. Meanwhile the coach makes a change ([press]), which is answered at
 /// once and [shows]. When the older read lands, the change must stay.
-/// [after]: what the server reads from then on.
+/// [after]: what the server reads from then on. With [pull] the screen is
+/// pulled down there in place of coming back to the app.
 Future<void> olderReadLands(
   WidgetTester t,
   TestApp app, {
@@ -31,7 +32,19 @@ Future<void> olderReadLands(
   required Object? after,
   required Future<void> Function() press,
   required void Function() shows,
+  Finder? pull,
 }) async {
+  // The wheel of a pull-down turns until the late answer: it never settles.
+  Future<void> rest() async {
+    if (pull == null) {
+      await t.pumpAndSettle();
+      return;
+    }
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   final reply = app.adapter.reply;
   final late = Completer<void>();
   var changed = false;
@@ -48,10 +61,15 @@ Future<void> olderReadLands(
     final before = reply(o);
     return late.future.then((_) => before);
   };
-  awayAndBack(t);
-  await t.pump();
+  if (pull == null) {
+    awayAndBack(t);
+    await t.pump();
+  } else {
+    await t.fling(pull, const Offset(0, 900), 1500);
+    await rest();
+  }
   await press();
-  await t.pumpAndSettle();
+  await rest();
   expect((older, changed), (1, true));
   shows();
   late.complete();

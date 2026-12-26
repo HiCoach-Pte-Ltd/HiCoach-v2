@@ -283,7 +283,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
               onApprove: _busy == null ? _approve : null,
               onHelp: (url) => _openWeb(ref, url),
               refusal: refusalAt(_At.pay),
-            ),
+            )
+          // Nothing is owed any more: what came of the press is still said.
+          else
+            ?refusalAt(_At.pay),
           if (screen.lastFailed case final failed?) _LastFailed(failed),
           if (widget.asking case final asking?) _Asking(asking),
           if (screen.card case final card?)

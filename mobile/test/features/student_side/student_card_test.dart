@@ -698,6 +698,33 @@ void main() {
       expect(_count(app, 'GET', _card), reads + 1);
     });
 
+    testPhone('refused, and nothing is owed once it is read again: the '
+        'sentence is still said', (t) async {
+      const sentence =
+          'That payment may or may not have gone through. Look at Your card in a minute before you try again.';
+      var pressed = false;
+      final app = _app(
+        reply: (o) {
+          if (o.path == '$_card/pay') {
+            pressed = true;
+            return _refusal(409, 'payment_let_go', sentence);
+          }
+          return pressed && o.path == _card
+              ? jsonReply(200, {
+                  ..._owed,
+                  'owed': null,
+                  'last_failed': null,
+                  'shown_cents': 0,
+                })
+              : null;
+        },
+      );
+      await _open(t, app);
+      await _tap(t, _filled(_payNow));
+      expect(find.text(r'S$80 to pay'), findsNothing);
+      expect(find.text(sentence), findsOneWidget);
+    });
+
     for (final (status, code, sentence) in [
       (409, 'cards_off', "Cards can't be added here yet."),
       (
