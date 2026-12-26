@@ -64,6 +64,9 @@ class StudentHolidayDraft {
 
   bool get datesPicked => from != null && to != null;
 
+  /// What a review is about: which holiday, whose, and the dates.
+  Object get asks => (mode, learnerId, holidayId, from, to);
+
   StudentHolidayDraft copyWith({
     DateTime? from,
     DateTime? to,
@@ -188,13 +191,13 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ),
       };
       final review = _parse(json);
-      // Dates picked since are a newer review's to show.
-      if (state?.from == draft.from && state?.to == draft.to) {
+      // Dates picked since, or another holiday, are a newer review's to show.
+      if (state?.asks == draft.asks) {
         state = state!.copyWith(review: AsyncData(review));
       }
       return review;
     } on ApiError catch (e, s) {
-      if (state?.from == draft.from && state?.to == draft.to) {
+      if (state?.asks == draft.asks) {
         state = state!.copyWith(review: AsyncError(e, s));
       }
       rethrow;

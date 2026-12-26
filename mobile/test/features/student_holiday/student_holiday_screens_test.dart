@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -358,6 +360,58 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Set holiday'), findsNothing);
+  });
+
+  testPhone("a slow answer about Chloe's holiday isn't shown for Ben's", (
+    t,
+  ) async {
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        holidays: [
+          setHoliday,
+          {
+            ...setHoliday,
+            'id': 'H2',
+            'learner_id': 'L2',
+            'learner_name': 'Ben',
+          },
+        ],
+        other: (o) =>
+            o.path == '/api/v1/coach/student_holidays/H2/change_preview'
+            ? jsonReply(200, {
+                ...removePreview(),
+                'title': "Remove Ben's holiday?",
+              })
+            : null,
+      ),
+    );
+    Future<void> tap(Finder what) async {
+      await t.ensureVisible(what);
+      await t.pump();
+      await t.tap(what);
+      // Not until all is still: the page waits for its answer.
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final rows = find.text('Sat 19 Dec – Sat 9 Jan');
+    final chloes = Completer<void>(), bens = Completer<void>();
+    app.adapter.hold = chloes.future;
+    await tap(rows.first);
+    await tap(find.text('Remove holiday'));
+    await tap(find.byTooltip('Back').last);
+    app.adapter.hold = bens.future;
+    await tap(rows.last);
+    await tap(find.text('Remove holiday'));
+    chloes.complete();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text("Remove Chloe's holiday?"), findsNothing);
+    bens.complete();
+    await t.pumpAndSettle();
+    expect(find.text("Remove Ben's holiday?"), findsOneWidget);
   });
 
   testPhone('a holiday Daniel set can be removed', (t) async {
