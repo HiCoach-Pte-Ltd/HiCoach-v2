@@ -151,7 +151,7 @@ module GroupClasses
                       data: { group_class_id: @class.id, title: every_week ? @class.every_week_title : @class.shown_title, starts_at: starts.map { _1.in_time_zone.iso8601 },
                               learner_name: (theirs.first || member).learner.name, parent_name: @user.name, every_week: every_week,
                               for_everyone: (true if @learner_id == @class.started_by_id), charged: late || theirs.any? { !Payments::PlaceMoneyBack.nothing_paid?(_1) },
-                              checking: (true if theirs.any? { CardPayment.still_checking?(_1) }) })
+                              checking: (true if theirs.any? { CardPayment.maybe_taken?(_1) }) })
       end
     end
 

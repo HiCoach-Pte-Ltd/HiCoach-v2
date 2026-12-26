@@ -136,7 +136,7 @@ module StudentHolidays
           group_class = place.group_class
           { group_class_id: group_class.id, title: group_class.shown_title, starts_at: group_class.starts_at.in_time_zone.iso8601,
             learner_name: place.learner.name, paid: (true unless Payments::PlaceMoneyBack.nothing_paid?(place)),
-            checking: (true if CardPayment.still_checking?(place)) }.compact
+            checking: (true if CardPayment.maybe_taken?(place)) }.compact
         end }
     end
 

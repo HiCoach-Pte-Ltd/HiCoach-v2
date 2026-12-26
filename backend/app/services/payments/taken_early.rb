@@ -503,10 +503,14 @@ module Payments
     # Words that say "Nothing is charged." say that HiCoach is still checking the payment while that isn't known.
     def self.checked(words, lesson) = words && unsure?(lesson) ? words.sub(NOTHING_CHARGED, CardPayment::STILL_CHECKING) : words
 
-    # Whether it isn't known yet that nothing was taken for a lesson called off (CardPayment.still_checking?). It is known
-    # for one called off because the payment wasn't approved: the bank was asked first (AskApprovals).
+    # Whether it isn't known yet that nothing was taken for a lesson called off. One called off for its payment, or because
+    # the coach didn't show up, also counts a payment the bank may have approved (CardPayment.still_checking?), but not when
+    # it wasn't approved in time: the bank was asked first (AskApprovals).
     def self.unsure?(lesson)
-      CardPayment.still_checking?(lesson) && !lesson.cancellation&.not_approved? && !lesson.cancellation&.approval_shut?
+      cancellation = lesson.cancellation if lesson.card_payments.any?
+      return false if cancellation&.not_approved? || cancellation&.approval_shut?
+
+      %w[failed_hold coach_no_show].include?(cancellation&.reason) ? CardPayment.still_checking?(lesson) : CardPayment.maybe_taken?(lesson)
     end
 
     # line in place of "Nothing is charged.", or after the words.

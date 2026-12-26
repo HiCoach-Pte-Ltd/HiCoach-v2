@@ -1,7 +1,8 @@
 require "test_helper"
 
 # "Nothing is charged." is said only once that is known (S753). A lesson or class place is called off on Sat 12 Dec
-# while the bank hasn't said whether it lets Sarah's card pay: everyone reads that HiCoach is still checking the payment.
+# while HiCoach has asked for the money and has no answer: everyone reads that HiCoach is still checking the payment. A
+# payment that only waits for the bank's approval is never taken after that, so nothing is charged.
 class PaymentsNothingChargedTest < ActiveSupport::TestCase
   CHECKING = "HiCoach is still checking the payment.".freeze
 
@@ -14,6 +15,9 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
   def booked(at: "2026-12-16 10:00", **attributes)
     create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 1.hour, **attributes)
   end
+
+  # A charge asked for the money, and its answer never came.
+  def unanswered(subject) = waiting(subject).tap { _1.update!(status: "held", held_at: Time.current, charged_cents: 8000) }
 
   # The bank's approval is still to come.
   def waiting(subject)
@@ -44,7 +48,7 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
     { "coach_holiday" => -> { Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call },
       "student_holiday_set" => -> { student_holiday } }.each do |kind, set|
       with_payments do
-        waiting(booked)
+        unanswered(booked)
         set.call
         assert_checking told(sarah, kind)
         assert_equal 1, told(sarah, kind).scan(CHECKING).size
@@ -54,10 +58,10 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
     end
   end
 
-  test "a lesson she cancels: her page, the coach's notice and page, until the bank's answer is known" do
+  test "a lesson she cancels: her page, the coach's notice and page, until the answer is known" do
     with_payments do
       lesson = booked
-      payment = waiting(lesson)
+      payment = unanswered(lesson)
       Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
       [ page(lesson), told(daniel.user, "lesson_cancelled_by_student") ].each { assert_checking _1 }
       assert_includes coach_reads(lesson), CHECKING.delete_suffix(".")
@@ -66,6 +70,18 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
       payment.update!(status: "released", settled_at: Time.current)
       assert_match(/Nothing is charged\./, page(lesson))
       assert_no_match(/still checking/, coach_reads(lesson))
+    end
+  end
+
+  test "a payment that only waits for the bank's approval: nothing is charged, in the notice, on her page and for the coach" do
+    with_payments do
+      lesson = booked
+      waiting(lesson)
+      waiting(place)
+      student_holiday
+      assert_match(/Nothing is charged\.\z/, told(sarah, "student_holiday_set"))
+      assert_match(/Nothing is charged\./, page(lesson))
+      assert_match(/isn't charged/, coach_reads(lesson))
     end
   end
 
@@ -81,12 +97,12 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
   test "a request the coach declines, and one HiCoach cancels with the account" do
     with_payments do
       asked = create_request(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
-      waiting(asked)
+      unanswered(asked)
       note = Notification.new(user: sarah, kind: "booking_declined", lesson: asked, data: {}, created_at: Time.current)
       assert_checking Push::Words.new(note).message.body
 
       lesson = booked(at: "2026-12-17 10:00")
-      waiting(lesson)
+      unanswered(lesson)
       Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
       off = Notification.where(user: daniel.user, kind: SwitchedOff::NOTICE)
       [ page(lesson), off.find_by!(lesson: lesson).body ].each { assert_checking _1 }
@@ -94,9 +110,9 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
     end
   end
 
-  test "weekly lessons HiCoach cancels with the account, one of them waiting for the bank: the coach's one notice" do
+  test "weekly lessons HiCoach cancels with the account, one of them with no answer yet: the coach's one notice" do
     with_payments do
-      waiting(lessons(:chloe_dec_19))
+      unanswered(lessons(:chloe_dec_19))
       Admin::AccountSwitches.off(users(:lisa), reason: "Asked to be shut out", by: users(:nina), now: Time.current)
       assert_checking Notification.find_by!(user: daniel.user, kind: SwitchedOff::NOTICE, recurring_series: recurring_series(:chloe_saturdays)).body
     end
@@ -104,7 +120,7 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
 
   test "a class place: still checking in the coach's holiday for her" do
     with_payments do
-      waiting(place)
+      unanswered(place)
       student_holiday
       assert_checking told(sarah, "student_holiday_set")
     end
@@ -125,7 +141,7 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
     with_payments do
       gone = place(learner: learners(:chloe), payer: lisa)
       GuardianLink.create!(parent: sarah, learner: gone.learner)
-      waiting(gone)
+      unanswered(gone)
       GroupClasses::Leave.new(gone.group_class, sarah, learner_id: gone.learner_id, scope: "this_class", now: Time.current).call
       assert_checking told(lisa, "class_left_by_parent")
     end

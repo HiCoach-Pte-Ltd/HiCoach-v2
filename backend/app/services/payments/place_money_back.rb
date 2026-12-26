@@ -84,7 +84,7 @@ module Payments
     end
 
     # Whether nothing was, is or stays paid for a place given up: not late, not in a month paid for, and with no money
-    # going back to the card or with the bank. Whether it isn't known yet is CardPayment.still_checking?.
+    # going back to the card or with the bank. Whether it isn't known yet is CardPayment.maybe_taken?.
     def self.nothing_paid?(place)
       !place.monthly && place.late_charge_cents.nil? && place.card_payments.none?(&:with_the_bank?) && line([ place ], place.payer).nil?
     end
