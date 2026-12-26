@@ -96,3 +96,61 @@ is run here.
 
 To update either source: read the new text first, copy the same `SKILL.md` and `LICENSE` files
 over these, keep the changes listed above, and update the commit in this file.
+
+## Skills from ECC (Joshua, 26 Dec 2026)
+
+Joshua asked on 26 Dec 2026 for https://github.com/affaan-m/ecc to be downloaded and used. ECC is
+not one skill. It is a kit of 329 skills, 72 agents, 99 commands, rule files, hooks and install
+scripts for many languages. Five of its skills match the tools HiCoach is built with. They are
+copied in as text only, each folder with the source's `LICENSE` (MIT). `CLAUDE.md` ("Development
+skills") says when each one is used.
+
+- Source: https://github.com/affaan-m/ecc, release 2.2.3, commit
+  `88e768f5966094ce7ee163d205ce61c0a566ae31` (23 Dec 2026).
+
+| Folder | Covers |
+| --- | --- |
+| `rails-patterns/` | Thin controllers, service objects, queries without N+1, background jobs, Hotwire |
+| `rails-security/` | Sign-in, who may see which record, input, SQL, page output, uploads, webhooks, secrets |
+| `dart-flutter-patterns/` | Null safety, state that can't be half-loaded, Riverpod, GoRouter, Dio, tests |
+| `flutter-dart-code-review/` | A checklist for reviewing Flutter code: widgets, state, speed, tests, access |
+| `postgres-patterns/` | Which index for which query, column types, paging, finding slow queries |
+
+Changes from the source:
+
+- `postgres-patterns`: the money row said `numeric(10,2)`. It now says integer cents, the rule in
+  `CLAUDE.md`.
+- `rails-security`: the example secret was named after Stripe. It now has a neutral name, since v2
+  has no Stripe.
+- All five: lines that point at ECC rule files, agents and skills not copied here are removed.
+
+Where the project wins over these skills:
+
+- Colours, text styles and shapes come from `context.colors`, `HiCoachText` and `HiCoachShape`,
+  not from `Theme.of(context)` as the two Flutter skills say.
+- The app shows the money and credit figures the backend sends. A Flutter example that adds up
+  prices in the app is not a pattern to copy.
+- The examples use BLoC, Freezed, Crashlytics, Pundit and ViewComponent. HiCoach uses Riverpod,
+  Sentry and Devise, and has none of the others. Do not add one because a skill shows it.
+- Dark mode, translation files and the 80% test-coverage target in the Flutter checklist are not
+  rules here. `docs/requirements.md` decides what the app has.
+- The row-level-security and `ALTER SYSTEM` parts of `postgres-patterns` were written for Supabase.
+  HiCoach checks who may see a record in Rails.
+
+Left out:
+
+- Everything that runs: the installers (`install.sh`, `install.ps1`, `npx ecc-universal`), hooks,
+  scripts, MCP server settings and the dashboard. Nothing from the source repo is run here.
+- The agents, commands and rule files. The rule files load on every matching file and the agents
+  pick their own model, so both change how every session works. Ask Joshua before adding them.
+- Read and left out: `database-migrations` (more than half is for Prisma, Drizzle, Kysely, Django
+  and Go, and it comes with two SQL scripts to run), `api-design` (examples in TypeScript, Python
+  and Go, and the shapes the HiCoach API already has are the rule), `e2e-testing` (Playwright),
+  `error-handling` (TypeScript, Python and Go).
+- Not read, left out by their descriptions: `tdd-workflow`, `verification-loop`, `change-impact`,
+  `search-first`, `accessibility` and `security-review` repeat skills already here. The rest are
+  for other languages or for work HiCoach does not do.
+
+To update: read the new text first, copy the same `SKILL.md`, `LICENSE` and
+`rails-security/references/file-uploads.md` files over these, keep the changes listed above, and
+update the release and commit in this file.
