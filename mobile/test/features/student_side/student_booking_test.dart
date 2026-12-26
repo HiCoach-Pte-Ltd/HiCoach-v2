@@ -1077,6 +1077,16 @@ void main() {
         var now = 8000;
         return _app(
           reply: (o) {
+            if (o.method == 'GET' && o.path == _booking) {
+              return jsonReply(
+                200,
+                _screen(
+                  changes: {
+                    'price_lines': ['S\$${now ~/ 100} an hour'],
+                  },
+                ),
+              );
+            }
             if (o.path == '$_booking/details') {
               return jsonReply(200, {
                 ..._details(
@@ -1125,6 +1135,16 @@ void main() {
           'shown_cents': 9000,
         });
         expect(_path(app), Routes.studentLesson(_lessonId));
+      });
+
+      testPhone('back on the times the new price shows too', (t) async {
+        await _book(t, dearerApp());
+        expect(find.text(r'S$80 an hour'), findsOneWidget);
+        await _toDetails(t);
+        await _ask(t);
+        await _tap(t, find.byTooltip('Back'));
+        expect(find.text(r'S$90 an hour'), findsOneWidget);
+        expect(find.text(r'S$80 an hour'), findsNothing);
       });
 
       testPhone('a yes to the weekly question sends the price of each lesson '
