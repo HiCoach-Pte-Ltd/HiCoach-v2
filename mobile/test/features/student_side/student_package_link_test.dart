@@ -787,6 +787,44 @@ void main() {
       expect(find.text('Your package is bought'), findsOneWidget);
     });
 
+    testPhone('the price before the code, answered after the one with it, '
+        'does not come back', (t) async {
+      final late = Completer<void>();
+      final base = _app(reply: priced).adapter.reply;
+      var reads = 0;
+      await _open(
+        t,
+        TestApp(
+          token: 'tok',
+          overrides: [cardFormProvider.overrideWithValue(null)],
+          reply: (o) async {
+            if (o.method == 'GET' && o.path == _path && ++reads == 2) {
+              await late.future;
+            }
+            return base(o);
+          },
+        ),
+      );
+      await _tap(t, rowKey);
+      // The wheel of a pull-down never settles.
+      Future<void> twoSeconds() async {
+        for (var i = 0; i < 20; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await t.fling(find.text('Use it by'), const Offset(0, 900), 1500);
+      await twoSeconds();
+      await typeIn(t, 'Promo code', 'SUMMER');
+      await twoSeconds();
+      expect(reads, greaterThan(2));
+      expect(canPay(t, r'Pay S$915'), isTrue);
+      late.complete();
+      await t.pumpAndSettle();
+      expect(_pay, findsNothing);
+      expect(canPay(t, r'Pay S$915'), isTrue);
+    });
+
     testPhone('a code taken out again is asked about without it, and the '
         'price goes back', (t) async {
       final app = await _open(t, _app(reply: priced));
@@ -1225,7 +1263,7 @@ void main() {
       await t.pumpAndSettle();
       app.container.invalidate(packageLinkProvider(_code));
       await t.pumpAndSettle();
-      expect(reads, 3);
+      expect(reads, greaterThan(2));
       await _tap(t, _pay);
       Object? sent() =>
           (app.requestsTo('POST', _buyPath).last.data

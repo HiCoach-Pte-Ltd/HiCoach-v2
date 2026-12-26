@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/shows_answer.dart';
 import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar_sync.dart';
@@ -82,7 +83,8 @@ final studentLessonProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class StudentLessonController extends AsyncNotifier<StudentLesson> {
+class StudentLessonController extends AsyncNotifier<StudentLesson>
+    with ShowsAnswer<StudentLesson> {
   StudentLessonController(this.id);
 
   final String id;
@@ -147,7 +149,7 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   }
 
   void _show(StudentLesson lesson) {
-    state = AsyncData(lesson);
+    showAnswer(lesson);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider)
@@ -185,7 +187,7 @@ final lessonLinkProvider = AsyncNotifierProvider.autoDispose
     );
 
 class LessonLinkController extends AsyncNotifier<LessonLinkPage>
-    with ReadsQuietly {
+    with ReadsQuietly, ShowsAnswer<LessonLinkPage> {
   LessonLinkController(this.code);
 
   final String code;
@@ -223,7 +225,7 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage>
         .read(apiClientProvider)
         .post('$_path/place', body: {'ticket': ticket, 'session': session});
     final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
-    if (ref.mounted) state = AsyncData(page);
+    if (ref.mounted) showAnswer(page);
   }
 
   Future<String> _answer(String action, [Map<String, Object>? body]) async {
@@ -233,7 +235,7 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage>
     final notice = jsonString(json, 'notice');
     final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
     if (!ref.mounted) return notice;
-    state = AsyncData(page);
+    showAnswer(page);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
@@ -256,7 +258,8 @@ final groupClassProvider = AsyncNotifierProvider.autoDispose
 /// it [now] reads, null once this login can't read it any more.
 typedef ClassAnswer = ({String? notice, GroupClassPage? now});
 
-class GroupClassController extends AsyncNotifier<GroupClassPage> {
+class GroupClassController extends AsyncNotifier<GroupClassPage>
+    with ShowsAnswer<GroupClassPage> {
   GroupClassController(this.key);
 
   final ClassKey key;
@@ -346,7 +349,7 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
       null => null,
     };
     if (!ref.mounted) return (notice: notice, now: now);
-    if (now != null) state = AsyncData(now);
+    if (now != null) showAnswer(now);
     _readLists();
     return (notice: notice, now: now);
   }
@@ -517,7 +520,8 @@ final reviewScreenProvider = AsyncNotifierProvider.autoDispose
 /// screen as it now reads; Home, the lessons, the booking screens and the
 /// coach's reviews are read again, so "Rate Daniel" and the rating are right.
 /// Each throws the API's refusal, and the screen stays as it was.
-class ReviewController extends AsyncNotifier<ReviewScreen> {
+class ReviewController extends AsyncNotifier<ReviewScreen>
+    with ShowsAnswer<ReviewScreen> {
   ReviewController(this.slug);
 
   final String slug;
@@ -562,7 +566,7 @@ class ReviewController extends AsyncNotifier<ReviewScreen> {
       null => null,
     };
     if (!ref.mounted) return (notice: notice, gone: screen == null);
-    if (screen != null) state = AsyncData(screen);
+    if (screen != null) showAnswer(screen);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(studentLessonProvider)
@@ -826,7 +830,8 @@ final childrenProvider =
 /// "Your children". Each change answers with the API's notice and the whole
 /// screen, shown as it comes; the Account tab's line is read again. Each
 /// throws the API's refusal, and the screen stays as it was.
-class ChildrenController extends AsyncNotifier<ChildrenScreen> {
+class ChildrenController extends AsyncNotifier<ChildrenScreen>
+    with ShowsAnswer<ChildrenScreen> {
   @override
   Future<ChildrenScreen> build() async => ChildrenScreen.fromJson(
     await ref.watch(apiClientProvider).get(_children),
@@ -887,7 +892,7 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
     // A parent link's answer has none.
     final notice = json.containsKey('notice') ? jsonString(json, 'notice') : '';
     if (!ref.mounted) return notice;
-    state = AsyncData(screen);
+    showAnswer(screen);
     ref.invalidate(studentAccountProvider);
     return notice;
   }
@@ -904,7 +909,7 @@ final studentPackagesProvider =
 /// coach card links here only while there is a switch. Throws the API's
 /// refusal, and the screen stays as it was.
 class StudentPackagesController extends AsyncNotifier<StudentPackages>
-    with ReadsQuietly {
+    with ReadsQuietly, ShowsAnswer<StudentPackages> {
   @override
   Future<StudentPackages> build() {
     ref.watch(apiClientProvider);
@@ -932,7 +937,7 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages>
     );
     final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
     if (!ref.mounted) return answer;
-    state = AsyncData(screen);
+    showAnswer(screen);
     ref.invalidate(studentHomeProvider);
     return answer;
   }
@@ -947,7 +952,7 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages>
     try {
       final screen = await _read();
       if (!ref.mounted) return screen;
-      state = AsyncData(screen);
+      showAnswer(screen);
       ref.invalidate(studentHomeProvider);
       return screen;
     } on Object {
@@ -967,7 +972,8 @@ final studentCalendarProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
+class StudentCalendarController extends AsyncNotifier<StudentCalendar>
+    with ShowsAnswer<StudentCalendar> {
   StudentCalendarController(this.result);
 
   final String? result;
@@ -1010,7 +1016,7 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
       left: json['lessons_left'] == true,
     );
     if (!ref.mounted) return said;
-    state = AsyncData(screen);
+    showAnswer(screen);
     ref.invalidate(studentAccountProvider);
     return said;
   }
@@ -1036,7 +1042,7 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
         final json = await ref
             .read(apiClientProvider)
             .get(calendarPath, query: {'calendar': ?result});
-        if (ref.mounted) state = AsyncData(StudentCalendar.fromJson(json));
+        if (ref.mounted) showAnswer(StudentCalendar.fromJson(json));
       } catch (e, stack) {
         if (ref.mounted) state = AsyncError(e, stack);
         rethrow;
@@ -1060,7 +1066,8 @@ final myHolidaysProvider =
 /// API's notice and the whole screen, shown as it comes; the Account line,
 /// Home and Lessons are read again, since lessons may be cancelled or back
 /// on. Each throws the API's refusal, and the screen stays as it was.
-class MyHolidaysController extends AsyncNotifier<MyHolidays> {
+class MyHolidaysController extends AsyncNotifier<MyHolidays>
+    with ShowsAnswer<MyHolidays> {
   @override
   Future<MyHolidays> build() async =>
       MyHolidays.fromJson(await ref.watch(apiClientProvider).get(holidaysPath));
@@ -1146,7 +1153,7 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
     final screen = MyHolidays.fromJson(jsonMap(json, 'screen'));
     final notice = jsonString(json, 'notice');
     if (!ref.mounted) return notice;
-    state = AsyncData(screen);
+    showAnswer(screen);
     ref
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)
@@ -1166,7 +1173,8 @@ final cardScreenProvider =
       retry: (_, _) => null,
     );
 
-class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
+class CardScreenController extends AsyncNotifier<CardScreen>
+    with ReadsQuietly, ShowsAnswer<CardScreen> {
   @override
   Future<CardScreen> build() {
     _api = ref.watch(apiClientProvider);
@@ -1240,7 +1248,7 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   /// what Home and Lessons say about an unpaid lesson are read again.
   void _show(CardScreen screen) {
     if (!ref.mounted) return;
-    state = AsyncData(screen);
+    showAnswer(screen);
     ref
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)
@@ -1341,7 +1349,7 @@ final packageLinkProvider = AsyncNotifierProvider.autoDispose
     );
 
 class PackageLinkController extends AsyncNotifier<PackageLinkPage>
-    with ReadsQuietly {
+    with ReadsQuietly, ShowsAnswer<PackageLinkPage> {
   PackageLinkController(this.code);
 
   final String code;
@@ -1387,7 +1395,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   Future<void> price(String promo) async {
     _promo = promo;
     final page = await _read();
-    if (ref.mounted && promo == _promo) state = AsyncData(page);
+    if (ref.mounted && promo == _promo) showAnswer(page);
   }
 
   /// What Pay sends, and the bank's approval after it.
@@ -1466,7 +1474,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
     try {
       final page = await _read();
       if (!ref.mounted) return page;
-      state = AsyncData(page);
+      showAnswer(page);
       if (page.bookButton != null) {
         ref
           ..invalidate(studentHomeProvider)
@@ -1483,7 +1491,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
     final notice = jsonString(json, 'notice');
     final page = PackageLinkPage.fromJson(jsonMap(json, 'package_link'));
     if (!ref.mounted) return notice;
-    state = AsyncData(page);
+    showAnswer(page);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(studentPackagesProvider);
