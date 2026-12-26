@@ -44,6 +44,15 @@ module Packages
       end
     end
 
+    test "a price that HiCoach's fee has passed since isn't charged, and she is told" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        use_up
+        @package.update_columns(price_cents: Fees.now.package_minimum_cents(2) - 1)
+        assert_not_renewed(fake, purchase, "package_under_fee")
+      end
+    end
+
     test "credit that would last shorter than what she bought asks her first, before and after the last hour" do
       with_payments do |fake|
         @package.update!(expiry_weeks: 52)

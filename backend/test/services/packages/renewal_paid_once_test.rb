@@ -319,6 +319,33 @@ module Packages
     end
 
     # A renewal given up, whose money turns out to have been taken after she bought the package by hand.
+    test "a renewal is still held on her card when a payment by hand is paid: the hold is let go, not taken as well" do
+      with_payments do |fake|
+        first = first_package(fake)
+        take_all
+        Buy.stub(:settle, ->(*, **) { raise Payments::Unavailable, "the server stopped" }) do
+          assert_raises(Payments::Unavailable) { Renew.new(first, now: Time.current).call }
+        end
+        renewal = first.reload.renewal
+        assert_equal [ [ renewal.intent_id, 19_000 ] ], fake.held
+        travel 1.second # the one by hand is the newer
+        second = beside(renewal) { by_hand.call }
+        assert_paid_once(fake, second)
+        assert_equal [ "failed", Buy::BOUGHT_BY_HAND ], renewal.reload.attributes.values_at("status", "failure_code")
+      end
+    end
+
+    test "she comes to owe for a lesson while her bank approves a payment by hand: its credit doesn't pay that, only a renewal's does" do
+      with_payments do |fake|
+        intent = by_hand.start[:intent_id]
+        lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:00"), status: "completed")
+        owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "declined")
+        fake.approve(intent)
+        purchase = by_hand(link: PackagePurchase.find_by!(intent_id: intent).package_link).finish(intent)
+        assert_equal [ 120, 8000, nil ], [ left[purchase], owed.reload.amount_cents, owed.paid_at ]
+      end
+    end
+
     test "a given up renewal turns out paid after she bought by hand: its money goes back once" do
       with_payments do |fake|
         first = first_package(fake)
@@ -691,6 +718,19 @@ module Packages
         fake.singleton_class.remove_method(:create_payment)
         hourly
         assert_paid_once(fake, first.reload.renewal)
+      end
+    end
+
+    test "tries up to 6 hours apart are one wait, a minute more starts it afresh" do
+      with_payments do |fake|
+        first = first_package(fake)
+        { 6.hours => true, 6.hours + 1.minute => false }.each do |apart, long|
+          tries = 6.times.map { Time.current - (apart * _1) }.map do |at|
+            first.dup.tap { |try| try.update!(renewed_from: first, package_link: nil, intent_id: nil, status: "failed", failure_code: "unavailable", paid_at: nil, created_at: at) }
+          end
+          assert_equal long, Renew.new(first, now: Time.current).tried_for_long?("unavailable"), apart.inspect
+          tries.each(&:destroy!)
+        end
       end
     end
 

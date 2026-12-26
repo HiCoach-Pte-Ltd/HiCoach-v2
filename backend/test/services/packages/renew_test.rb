@@ -398,6 +398,38 @@ module Packages
       end
     end
 
+    test "she replaces her card as the package renews, and for the old one the bank wants her approval: the new one isn't asked" do
+      with_payments do |fake|
+        bought = buy(fake)
+        asked, = replaced_meanwhile(fake, first: -> { Payments::Hold.new(status: "needs_action", failure_code: nil) })
+        assert_equal 1, asked.size
+        assert_equal [ "failed", "needs_approval" ], bought.reload.renewal.attributes.values_at("status", "failure_code")
+        assert_equal [ 1, 0 ], [ told("package_renewal_needs_approval").count, fake.captured.size ]
+      end
+    end
+
+    test "the bank says no and the payment goes through all the same: it is paid once, and she isn't told it was declined" do
+      with_payments do |fake|
+        bought = buy(fake)
+        ask = fake.method(:confirm_hold)
+        fake.stub(:confirm_hold, ->(*args, **options) { ask.call(*args, **options) && no }) { book(3, 3, 3, 1) }
+        assert_equal [ "paid", true ], [ bought.reload.renewal.status, bought.auto_renew ]
+        assert_equal [ [ bought.renewal.intent_id, 95_500 ] ], fake.captured
+        assert_empty told("package_renewal_declined")
+      end
+    end
+
+    test "credit from a renewal is on its way to a lesson in the package's own sport only" do
+      with_payments do |fake|
+        buy(fake)
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
+        coming = [ sports(:tennis), Sport.where.not(id: sports(:tennis).id).first ].map do |sport|
+          Renew.coming_for?(Lesson.new(payer: sarah, coach_profile: daniel, sport: sport), now: now)
+        end
+        assert_equal [ true, false ], coming.map { _1 ? true : false }
+      end
+    end
+
     test "the new card is declined too: no third try, and she is told as for any declined card" do
       with_payments do |fake|
         bought = buy(fake)

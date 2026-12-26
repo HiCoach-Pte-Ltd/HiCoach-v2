@@ -422,6 +422,35 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal 60, bookable
   end
 
+  test "her bank takes the money on the hour's last day: it can't be booked with any more; the day after, there is nothing to take" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    travel_to t("2027-01-10 09:00")
+    dispute
+    assert_empty told("package_payment_taken_back")
+    dispute("WON")
+    travel_to t("2027-01-09 22:00")
+    assert_equal 60, bookable
+    dispute
+    assert_equal [ 0, [ 60 ] ], [ bookable, told("package_payment_taken_back") ]
+  end
+
+  test "her bank takes the money while another lesson has the hour: nothing is taken from her, and she isn't told that it is" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    again = book("2026-12-20 13:00")
+    dispute
+    assert_equal [ 0, 60 ], [ kept.left_minutes, again.reload.reserved_credit_minutes ]
+    assert_empty told("package_payment_taken_back")
+  end
+
+  test "HiCoach wins: the hour goes at once to a lesson she booked meanwhile, which the card would have paid for" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    dispute
+    by_card = book("2026-12-30 13:00")
+    assert_equal 0, by_card.reserved_credit_minutes
+    perform_enqueued_jobs { dispute("WON") }
+    assert_equal 60, by_card.reload.reserved_credit_minutes
+  end
+
   test "her bank has the money when the coach cancels: nothing to book with, and the hour comes if HiCoach wins" do
     travel_to t("2026-12-12 08:45")
     dispute
