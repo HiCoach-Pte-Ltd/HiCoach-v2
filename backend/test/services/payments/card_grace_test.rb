@@ -313,6 +313,9 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       lesson_on(14, at: "09:00")
       run_at(t("2026-12-12 12:00"))
       assert_equal 2, told.count
+      lesson_on(15, at: "15:00")
+      run_at(t("2026-12-12 12:02"))
+      assert_equal 2, told.count, "its card is needed more than a day after the next morning's list, which has it"
       lesson_on(14, at: "15:00")
       run_at(t("2026-12-12 12:05"))
       assert_equal 3, told.count

@@ -176,7 +176,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     mei = coach_profiles(:mei)
     waits = -> { mei.bank_accounts.current.sole.pays_from }
     change "2026-12-10 09:00", coach: mei
-    change "2026-12-10 09:11", coach: mei
+    change "2026-12-10 09:10", coach: mei
     assert_equal [ Date.new(2026, 12, 20), 1 ], [ waits.call, Notification.where(user: mei.user, kind: "bank_account_changed").count ]
 
     mei.bank_accounts.destroy_all
