@@ -488,9 +488,14 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
         send_buy({}, headers: headers)
         assert_response :not_found
         assert_equal "not_found", body.dig("error", "code")
+        assert_no_match(/S\$|hours of/, response.body, "nothing of the package")
       end
+      get path, headers: tom_headers
+      assert_equal "This link is for another account. Daniel sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to.",
+                   body.dig("error", "message")
       get "/api/v1/student/package_links/AAAAA-BBBBB", headers: auth(:lisa)
       assert_response :not_found
+      assert_equal "That link isn't right. Check it was copied in full, or ask your coach to send it again.", body.dig("error", "message")
       assert_empty purchases
       assert_empty fake.captured
     end
@@ -525,7 +530,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
 
     get path, headers: auth(:lisa)
     assert_response :not_found
-    assert_equal "That link isn't right. Check it was copied in full, or ask your coach to send it again.", response.parsed_body.dig("error", "message")
+    assert_equal [ "not_found", "This package has been bought. Sign in with the account that bought it to see the details." ], body["error"].values_at("code", "message")
     send_buy
     assert_response :not_found
     assert_empty credit

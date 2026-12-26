@@ -1167,14 +1167,16 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   /// and keeps it, paying what is owed with it. Sent twice, it answers the
   /// same. Throws the API's refusal; the screen stays as it was.
   /// [shownCents] is the screen's own: owing anything else, nothing is paid.
-  Future<void> save(String intentId, {int? shownCents}) async => _show(
-    CardScreen.fromJson(
-      await _api.post(
-        cardPath,
-        body: {'intent_id': intentId, 'shown_cents': ?shownCents},
-      ),
-    ),
-  );
+  /// Answers what was paid with the card ("S$80 paid. Thank you."), or null,
+  /// also from a server that doesn't say.
+  Future<String?> save(String intentId, {int? shownCents}) async {
+    final json = await _api.post(
+      cardPath,
+      body: {'intent_id': intentId, 'shown_cents': ?shownCents},
+    );
+    _show(CardScreen.fromJson(json));
+    return json.containsKey('notice') ? jsonOptString(json, 'notice') : null;
+  }
 
   /// "Pay S$80 now": everything owed is tried on the saved card, while it is
   /// still the [shownCents] of the screen.
@@ -1358,15 +1360,16 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
     if (_promo.isNotEmpty) 'promo_code': _promo,
     'shown_cents': ?shown.cents,
     'shown': ?shown.credit,
+    'shown_card': ?shown.card,
     'have_minutes': ?had.minutes,
     'latest_purchase': ?(had.minutes == null ? _latest : had.latest),
   };
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
-  /// [shown] is the price the pressed button was drawn with, and how long the
-  /// page said the credit lasts: the API charges nothing when either has
-  /// changed since. [had] is the page's, or that of [PackageAnother] with a yes.
+  /// [shown] is the price the pressed button was drawn with, how long the
+  /// page said the credit lasts and the card it named: the API charges
+  /// nothing when one has changed since. [had] is the page's, or that of [PackageAnother] with a yes.
   /// Sent twice, the API answers as the first time. Home and
   /// "Your packages" are read again. Throws the API's refusal; the link
   /// stays as it was.

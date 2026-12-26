@@ -223,7 +223,7 @@ String boxText(WidgetTester t, String label) =>
 /// The signed-in coach's app, answering New lesson's and Invite's calls from
 /// [reply] first and everything else as on the lesson screen.
 TestApp linksApp({
-  ResponseBody? Function(RequestOptions)? reply,
+  FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic>? lesson,
   List<Override> overrides = const [],
 }) {
@@ -1988,6 +1988,37 @@ void main() {
         find.text('Skip any step and come back to it later.'),
         findsNothing,
       );
+    });
+
+    testPhone('Done on the keyboard while a student is being added adds '
+        'nobody twice, and the next one stays typed', (t) async {
+      final answer = Completer<ResponseBody>();
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.method == 'POST' && o.path.endsWith('invited_students')
+              ? answer.future
+              : null,
+        ),
+        Routes.invite,
+      );
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '9876 5432');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      await t.showKeyboard(find.widgetWithText(TextField, '9876 5432'));
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      await t.enterText(find.widgetWithText(TextField, 'Ann Lee'), 'Ben Ong');
+      answer.complete(jsonReply(201, inviteJson()));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students'),
+        hasLength(1),
+      );
+      expect(find.widgetWithText(TextField, 'Ben Ong'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '9876 5432'), findsNothing);
     });
 
     testPhone('adding a student, and a wrong number', (t) async {

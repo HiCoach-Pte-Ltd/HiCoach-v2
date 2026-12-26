@@ -87,7 +87,8 @@ module Push
       # The coach's side of lesson_unpaid and class_unpaid: their pay waits for the money (Payments::Unpaid).
       def lesson_not_paid_yet
         payer = Copy.first_name(@data.fetch("payer_name")).upcase_first
-        [ "Not paid for yet", "#{payer}'s payment for #{owed_for} didn't go through. #{payer} can't book again until it's paid, and you're paid once the money arrives.",
+        what = @data["no_card"] ? "#{payer} had no card to charge for #{owed_for}." : "#{payer}'s payment for #{owed_for} didn't go through."
+        [ "Not paid for yet", "#{what} #{payer} can't book again until it's paid, and you're paid once the money arrives.",
           owed_for_screen ]
       end
 

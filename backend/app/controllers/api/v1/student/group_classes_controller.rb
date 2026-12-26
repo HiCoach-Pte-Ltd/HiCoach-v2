@@ -21,13 +21,13 @@ module Api
           render json: screen
         end
 
-        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: [], one_week: [], one_week_class, shown}: as hicoach.app's
+        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: [], one_week: [], one_week_class, shown, shown_card}: as hicoach.app's
         # join (Web::GroupClassesController#join), paying for each class. Sent again (a double tap, or an answer lost),
         # nobody is in it twice, so it answers as the first time did: nothing more is held and the coach isn't told again.
         def join
           result = ::GroupClasses::Join.new(class_to_join, current_user, now: Time.current, myself: params[:myself],
                                             child_names: params[:child_names], child_birth_years: params[:child_birth_years],
-                                            one_week: params[:one_week], one_week_class: params[:one_week_class], shown: text_param(:shown)).call
+                                            one_week: params[:one_week], one_week_class: params[:one_week_class], shown: text_param(:shown), shown_card: text_param(:shown_card)).call
           return answer(nil) unless result.status == :needs_approval
 
           approval_url = WebAddress.url("account/pay/class/#{result.place.id}?#{{ return_to: page_path }.to_query}")
@@ -37,14 +37,14 @@ module Api
           refused(e)
         end
 
-        # POST /api/v1/student/group_classes/:id/wait {way, myself, child_names: [], child_birth_years: [], one_week_class, shown}:
+        # POST /api/v1/student/group_classes/:id/wait {way, myself, child_names: [], child_birth_years: [], one_week_class, shown, shown_card}:
         # as hicoach.app's wait, way "automatic" or "tell", and what is open already is given at once, or told of. Sent
         # again for those in line already, or given their place from it, it answers the same.
         def wait
           now = Time.current
           joining = ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
                                                         child_names: params[:child_names], child_birth_years: params[:child_birth_years],
-                                                        one_week_class: text_param(:one_week_class), shown: text_param(:shown))
+                                                        one_week_class: text_param(:one_week_class), shown: text_param(:shown), shown_card: text_param(:shown_card))
           joining.call
           ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
           answer(nil)

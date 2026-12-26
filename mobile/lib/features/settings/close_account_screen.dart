@@ -281,6 +281,7 @@ class _Failed extends StatelessWidget {
           HcTold(
             child: Text(
               "Couldn't load this. Nothing has been closed.",
+              textAlign: TextAlign.center,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
           ),

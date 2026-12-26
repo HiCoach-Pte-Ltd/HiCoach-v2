@@ -25,6 +25,7 @@
     <% if @page.card_missing? %>
       <p class="web-hint web-pay-card">No card saved · <a href="<%= @page.card_page %>">Add a card</a></p>
     <% elsif @page.paying_with %>
+      <%= hidden_field_tag :shown_card, @page.shown_card, id: nil %>
       <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
     <% end %>
     <button type="submit" class="web-button"><%= GroupClasses::Page::WAIT_BUTTON %></button>

@@ -240,6 +240,14 @@ module Admin
                    Disagreements::GiveBack.new(lesson, now: Time.current).problem
     end
 
+    test "a lesson that finished in the old app, which gave its money back or still owed it, says where to look" do
+      book
+      lesson.update_columns(status: "completed")
+      assert_empty lines
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: lesson.ends_at + 1.day)
+      assert_equal [ "Payment: Given back in the old app, or still to be: look there for its payment" ], lines
+    end
+
     test "a lesson the old app was paid for, whose coach didn't show up, says what to give back by hand" do
       book
       lesson.update!(paid_in_old_app: true)
