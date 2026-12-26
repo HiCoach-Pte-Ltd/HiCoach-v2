@@ -178,4 +178,80 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       assert_equal 1, StudentHoliday.count
     end
   end
+
+  test "dates that are refused come back with only the ones ticked still ticked, and so does the review" do
+    own = Learner.create!(user: lisa, name: lisa.name)
+    ticked = -> { css_select(".web-who input[checked]").map { _1["value"] } }
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{PATH}/review", params: { starts_on: "2026-12-20", ends_on: "2026-12-19", learner_ids: [ own.id ] }
+      follow_redirect!
+      assert_equal [ own.id ], ticked.call
+
+      get "#{PATH}/review", params: { starts_on: "2027-01-10", ends_on: "2027-01-10", learner_ids: [ chloe.id ] }
+      sent = css_select("form.web-sheet input[type=hidden]").reject { _1["name"] == "authenticity_token" }.map { [ _1["name"], _1["value"] ] }
+      # Booked since the review was opened, so it asks again, about the same people.
+      create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-10 07:00"), ends_at: t("2027-01-10 08:00"))
+      post PATH, params: URI.encode_www_form(sent)
+      follow_redirect!
+      assert_select ".web-cost-when", "Sun 10 Jan, 7:00 am with Daniel, for Chloe"
+      assert_select "form.web-sheet input[name='learner_ids[]']", 1 do |inputs|
+        assert_equal chloe.id, inputs.sole["value"]
+      end
+    end
+  end
+
+  test "a late cancellation stands out from one that costs nothing, and dates longer than a month are asked about" do
+    warned = "This holiday is more than 1 month long (41 days). Is that right?"
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{PATH}/review", params: { starts_on: "2026-12-12", ends_on: "2026-12-19" }
+      assert_equal [ [ "Sat 12 Dec, 11:00 am with Daniel, for Chloe", true ], [ "Sat 19 Dec, 11:00 am with Daniel, for Chloe", false ] ],
+                   css_select(".web-cost-rows li").map { [ _1.at_css(".web-cost-when").text, _1.at_css(".web-cost-charged").present? ] }
+      assert_select ".web-alert", 0
+      get "#{PATH}/review", params: { starts_on: "2026-12-19", ends_on: "2027-01-28" }
+      assert_select ".web-alert p", warned
+      post PATH, params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
+      get "#{PATH}/#{StudentHoliday.sole.id}/change", params: { starts_on: "2026-12-19", ends_on: "2027-01-28" }
+      assert_select ".web-alert p", warned
+    end
+  end
+
+  test "with two coaches both have been told" do
+    at_sample_time do
+      sign_in_as_lisa
+      create_confirmed(learner: :chloe, payer: lisa, coach_profile: coach_profiles(:mei), starts_at: t("2026-12-20 07:00"), ends_at: t("2026-12-20 08:00"))
+      post PATH, params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
+      follow_redirect!
+    end
+    assert_select ".web-notice", /Daniel and Mei have been told\.|Mei and Daniel have been told\./
+  end
+
+  test "the review lists classes and lessons by day, says that a paid month isn't refunded, and that a lesson of the old app stays cancelled" do
+    CoachSport.find_or_create_by!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    lessons(:chloe_dec_19).update!(paid_in_old_app: true, reserved_credit_minutes: 0)
+    at_sample_time do
+      details = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4,
+                  min_students: 1, title: "Beginners' clinic", repeats: false, rates: (1..4).map { { students: _1, hourly_rate_cents: 5000 } } }
+      group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(details), now: Time.current).call
+      GroupClasses::Join.new(group_class, lisa, now: Time.current, child_names: [ "Chloe" ]).call
+      group_class.places.sole.update_columns(monthly: true)
+      sign_in_as_lisa
+      get "#{PATH}/review", params: { starts_on: "2026-12-14", ends_on: "2026-12-19" }
+    end
+    assert_equal [ "Beginners' clinic, Wed 16 Dec, 8:00 am", "Sat 19 Dec, 11:00 am with Daniel, for Chloe" ], css_select(".web-cost-when").map(&:text)
+    rows = css_select(".web-cost-rows li").map { _1.text.squish }
+    assert_includes rows.first, "Chloe's place is given up. It isn't refunded, because the month is paid for."
+    assert_includes rows.last, "The lesson stays cancelled, even if the holiday is removed."
+  end
+
+  test "a child taken off the list on another device as the holiday is set: the page says so about the child" do
+    at_sample_time do
+      sign_in_as_lisa
+      gone = ->(*, **) { raise ActiveRecord::RecordNotFound.new("gone", "Learner") }
+      StudentHolidays::Set.stub(:new, gone) { post PATH, params: { starts_on: "2026-12-14", ends_on: "2026-12-19", learner_ids: [ chloe.id ] } }
+      follow_redirect!
+    end
+    assert_select ".web-notice", "That child isn't on your list."
+  end
 end

@@ -118,4 +118,39 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
     end
     assert_nil marcus.no_show_report
   end
+
+  test "with a phone that gets notices, the page says she is told" do
+    give_phone(users(:lisa))
+    as_lisa("2026-12-12 11:12") do
+      post "#{lesson_path}/no-show"
+      follow_redirect!
+      assert_select ".web-notice", "Daniel has your report. You'll be told when Daniel answers."
+    end
+  end
+
+  test "a report sent once the lesson is over, or taken back once Daniel has answered, does nothing and says why" do
+    as_lisa("2026-12-12 12:01") do
+      post "#{lesson_path}/no-show"
+      follow_redirect!
+      assert_select ".web-error", Copy.refusal("no_show_not_reportable")
+    end
+    assert_nil lesson.no_show_report
+
+    NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
+    NoShows::Answer.new(lesson, agree: false, now: t("2026-12-12 11:20"), by: users(:daniel)).call
+    as_lisa("2026-12-12 11:30") do
+      post "#{lesson_path}/no-show/take_back"
+      follow_redirect!
+      assert_select ".web-error", 1
+      assert_select ".web-notice", { text: Student::NoShowPage::TAKEN_BACK_NOTICE, count: 0 }
+    end
+    assert_equal "declined", lesson.reload.no_show_report.status
+  end
+
+  test "a free lesson: the page names no price for when Daniel says it went ahead" do
+    lesson.update!(rate_cents: 0, reserved_credit_minutes: 0)
+    as_lisa("2026-12-12 11:12") { get "#{lesson_path}/no-show" }
+    assert_response :ok
+    assert_select ".web-lines p", { text: /says the lesson went ahead/, count: 0 }
+  end
 end

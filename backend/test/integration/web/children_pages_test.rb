@@ -234,4 +234,47 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       assert_includes CGI.unescapeHTML(response.body), "This child isn't on your list"
     end
   end
+
+  test "a refusal about one child opens that child's row alone, and says it there alone" do
+    ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: t("2026-12-12 08:45"))
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/#{ethan.id}", params: { name: "Chloe", birth_year: "2018" }
+      follow_redirect!
+    end
+    assert_equal [ "row-#{ethan.id}" ], css_select("details.web-kid[open]").map { _1.parent["id"] }
+    assert_select "#child-#{ethan.id}-error", "You already have a child called Chloe."
+    assert_equal %w[Chloe Chloe], [ chloe, ethan ].map { css_select("#child-#{_1.id}-name").sole["value"] }
+    assert_equal %w[2017 2018], [ chloe, ethan ].map { css_select("#child-#{_1.id}-year option[selected]").sole["value"] }
+  end
+
+  # Only years up to 17 back are offered to a new child.
+  test "a child who has turned 18 keeps their birth year when only the name is changed" do
+    chloe.update!(birth_year: 2007)
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      year = css_select("#child-#{chloe.id}-year option[selected]").map { _1["value"] }
+      assert_equal [ "2007" ], year
+      post "#{PAGE}/#{chloe.id}", params: { name: "Chloe Moh", birth_year: year.sole, shown_name: "Chloe", shown_birth_year: "2007" }
+      follow_redirect!
+      assert_select ".web-notice", "Chloe Moh is saved."
+    end
+    assert_equal [ "Chloe Moh", 2007 ], chloe.reload.values_at(:name, :birth_year)
+  end
+
+  test "lessons moved from the old app: the page says they stay in the parent's name while one is still to come" do
+    own = Learner.create!(user: lisa, name: "Lisa Moh")
+    lesson = lessons(:chloe_dec_19)
+    lesson.update_columns(learner_id: own.id, recurring_series_id: nil)
+    says = "Lessons moved from the old HiCoach app stay in your name, also when they're for a child."
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_not_includes css_select(".web-head").text.squish, says
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id)
+      get PAGE
+      assert_includes css_select(".web-head").text.squish, says
+    end
+  end
 end

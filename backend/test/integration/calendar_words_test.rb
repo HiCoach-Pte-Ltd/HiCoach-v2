@@ -301,4 +301,12 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
       ActionController::Base.allow_forgery_protection = false
     end
   end
+
+  test "turning Apple Calendar off on hicoach.app says to a coach what it does to the times students can book" do
+    on_iphone(:daniel)
+    web_sign_in(users(:daniel))
+    get PAGE
+    assert_select "#calendar-turn-off", "Your coming lessons leave Apple Calendar on your iPhone, and times you're busy stop blocking " \
+                                        "lesson times. Any events you added to the HiCoach calendar yourself are deleted too."
+  end
 end

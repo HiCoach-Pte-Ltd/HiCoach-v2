@@ -48,6 +48,9 @@ class BrowserTest < ActionDispatch::SystemTestCase
                 "https://accounts.google.com/gsi/client" => [ "/stand-in/google.js", GOOGLE ],
                 "https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" => [ "/stand-in/apple.js", APPLE ] }.freeze
 
+    # Where a page sends a file, with a store that says so (MediaStore).
+    BUCKET = "/stand-in/bucket/".freeze
+
     attr_reader :sent
     attr_accessor :hold, :lose, :google_blocked, :empty
 
@@ -69,6 +72,8 @@ class BrowserTest < ActionDispatch::SystemTestCase
       asked = env.values_at("REQUEST_METHOD", "PATH_INFO").join(" ")
       @sent << asked
       @kept.pop if asked == @hold
+      return keep_file(env) if env["PATH_INFO"].start_with?(BUCKET)
+
       status, headers, body = @app.call(env.except("HTTP_ACCEPT_ENCODING")) # not packed, for with_stand_ins
       if asked == @lose
         @lose = nil
@@ -87,6 +92,11 @@ class BrowserTest < ActionDispatch::SystemTestCase
       body.close if body.respond_to?(:close)
       SCRIPTS.each { |address, (path, _)| page.gsub!(address, path) unless @google_blocked && path.include?("google") }
       page
+    end
+
+    def keep_file(env)
+      MediaStore.current.write(env["PATH_INFO"].delete_prefix(BUCKET), env["rack.input"].read, content_type: env["CONTENT_TYPE"])
+      [ 200, {}, [] ]
     end
 
     # HiCoach did what was asked, and its answer breaks off on the way.
