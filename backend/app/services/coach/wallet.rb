@@ -318,7 +318,9 @@ module Coach
       return unless id_first? && (self.class.available_cents(@coach, @now).positive? || @coach.withdrawals.to_send.exists?)
 
       # Home's line opens Wallet, where the row is.
-      return "Your first payout waits until HiCoach has checked your ID." if IdPictures.waiting?(@coach)
+      pictures = IdPictures.new(@coach, now: @now)
+      return "Your first payout waits until HiCoach has checked your ID." if pictures.state == "waiting"
+      return "HiCoach needs new pictures of your ID. Your first payout waits until it has checked them." if pictures.asked_again
 
       "Send a picture of your ID. Your first payout waits until HiCoach has checked it."
     end

@@ -10,7 +10,7 @@ module Coach
     def self.for(coach)
       return if coach.verified?
 
-      id = " Send the picture of your ID under Settings, never on WhatsApp." unless coach.id_checked?
+      id = " Send the picture of your ID under Settings, never on WhatsApp." unless coach.id_checked? || IdPictures.waiting?(coach)
       { title: TITLE,
         line: "Message us on WhatsApp. We look at your coaching certificate on a short video call.#{id}",
         button: WhatsappNumber::MESSAGE_HICOACH,

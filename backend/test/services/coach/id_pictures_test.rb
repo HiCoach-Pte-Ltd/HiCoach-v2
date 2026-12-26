@@ -102,6 +102,30 @@ class Coach::IdPicturesTest < ActiveSupport::TestCase
     ENV["HICOACH_STAGING"] = before
   end
 
+  test "neither button does anything when no picture waits" do
+    [ -> { check.fine!(card: "nric", seen: nil) }, -> { check.ask_again!("Blurred", seen: []) } ].each do |press|
+      assert_match "These pictures are gone", assert_raises(Admin::Refused, &press).message
+    end
+    assert_equal [ nil, 0 ], [ mei.reload.id_checked_at, mei.verifications.count ]
+  end
+
+  test "asked again never makes an ID alone read as an ID and a certificate" do
+    mei.update!(verified_at: 1.month.ago, id_checked_at: 1.day.ago)
+    mei.verifications.create!(staff: nina, action: "id_checked", note: "NRIC", created_at: 1.day.ago)
+    mei.verifications.create!(staff: nina, action: "id_refused", note: "Blurred", created_at: 1.hour.ago)
+    assert_not mei.reload.both_checked?
+  end
+
+  test "Home says what the payout waits for: a picture, the check, or a new picture" do
+    owed
+    home = -> { Coach::Wallet.new(CoachProfile.find(mei.id), now: Time.current).id_line }
+    assert_equal "Send a picture of your ID. Your first payout waits until HiCoach has checked it.", home.call
+    send_both
+    assert_equal "Your first payout waits until HiCoach has checked your ID.", home.call
+    check.ask_again!("Blurred", seen: waiting)
+    assert_equal "HiCoach needs new pictures of your ID. Your first payout waits until it has checked them.", home.call
+  end
+
   test "a button on a page that showed other pictures does nothing" do
     send_both
     old = waiting

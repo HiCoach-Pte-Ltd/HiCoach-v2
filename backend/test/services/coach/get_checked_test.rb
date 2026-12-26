@@ -15,6 +15,11 @@ class Coach::GetCheckedTest < ActiveSupport::TestCase
                  "When can we have a short video call?", CGI.unescape(uri.query.delete_prefix("text="))
   end
 
+  test "while the pictures wait it doesn't ask for them again" do
+    IdPicture.create!(coach_profile: @daniel, side: "front", key: "ids/front.jpg", content_type: "image/jpeg", sent_at: Time.current)
+    assert_equal "Message us on WhatsApp. We look at your coaching certificate on a short video call.", Coach::GetChecked.for(@daniel)[:line]
+  end
+
   test "with the ID checked only the certificate is left" do
     @daniel.update!(id_checked_at: Time.current)
     assert_equal "Message us on WhatsApp. We look at your coaching certificate on a short video call.", Coach::GetChecked.for(@daniel)[:line]

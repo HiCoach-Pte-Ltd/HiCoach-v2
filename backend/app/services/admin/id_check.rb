@@ -34,7 +34,8 @@ module Admin
 
     # Inside the coach's lock.
     def still_these!(seen)
-      return if IdPicture.waiting.where(coach_profile: @coach).pluck(:id).sort == Array(seen).map(&:to_s).sort
+      waiting = IdPicture.waiting.where(coach_profile: @coach).pluck(:id)
+      return if waiting.any? && waiting.sort == Array(seen).map(&:to_s).sort
 
       raise Refused, "These pictures are gone: someone else checked them, or the coach sent new ones. Look again below."
     end

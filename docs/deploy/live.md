@@ -815,7 +815,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 | `AIRWALLEX_LIVE` | `1` |
 | `AIRWALLEX_APPLE_PAY`, `AIRWALLEX_GOOGLE_PAY`, `AIRWALLEX_PAYNOW` | `0` until each is set up in the real account (step 6), then `1`: `LIVE_APPLE_PAY`, `LIVE_GOOGLE_PAY`, `LIVE_PAYNOW` |
 | `MEDIA_BUCKET`, `MEDIA_SIGNER` | `hicoach-live-media`, and the server's own account |
-| `ID_BUCKET` | `hicoach-live-ids`: the pictures of coaches' IDs, which Google doesn't keep for a while after they are deleted. Without it no coach can send one |
+| `ID_BUCKET` | `hicoach-live-ids`: the pictures of coaches' IDs, which Google doesn't keep for a while after they are deleted. Not the same as `MEDIA_BUCKET` |
 | `FCM_PROJECT` | The test site's: the phone apps are built with it |
 | `GOOGLE_CLIENT_IDS`, `GOOGLE_WEB_CLIENT_ID` | The test site's own: the phone apps sign in with that web client, so a new one would be refused |
 | `APPLE_CLIENT_IDS`, `APPLE_WEB_CLIENT_ID` | The test site's: `com.app.hiCoach` and the Services ID; the Services ID |
