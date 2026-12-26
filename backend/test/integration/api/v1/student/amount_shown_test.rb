@@ -89,6 +89,37 @@ class StudentAmountShownTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with no card yet, a weekly booking whose price went up says the new one before it is sent with it" do
+    lisa.payment_cards.delete_all
+    with_payments do
+      dearer
+      book(times: [ SUNDAY ], repeat: true, shown_cents: 8000)
+      asking = body.dig("error", "asking")
+      assert_equal [ 9000, "S$90 a lesson. Daniel has to accept first. Free to cancel until 24 hours before." ], asking.values_at("shown_cents", "money_line")
+      give_card(lisa)
+      book(times: [ SUNDAY ], repeat: true, shown_cents: asking["shown_cents"])
+      assert_response :ok
+    end
+  end
+
+  # No line of the card step names a weekly class's price, so the app keeps the amount it had.
+  test "with no card yet, a weekly class says no amount, and the one from before the price went up books nothing" do
+    lisa.payment_cards.delete_all
+    rates = CoachSport.where(coach_profile: daniel)
+    rates.update_all(class_rates: { "2" => 6000, "3" => 5000 })
+    weekly_class = { times: [ SUNDAY ], class_size: "3", location_name: "Kallang Tennis Centre", repeat: true }
+    with_payments do
+      shown = details(weekly_class)["shown_cents"]
+      rates.update_all(class_rates: { "2" => 6000, "3" => 7000 }, hourly_rate_cents: 9000)
+      book(**weekly_class, shown_cents: shown)
+      asking = body.dig("error", "asking")
+      assert_equal [ nil, "Daniel has to accept first. Free to cancel until 24 hours before." ], asking.values_at("shown_cents", "money_line")
+      give_card(lisa)
+      book(**weekly_class, shown_cents: shown)
+      assert_changed PRICE_CHANGED
+    end
+  end
+
   test "another lesson comes to be owed after the screen was read: Pay now takes nothing, and the screen read again has the new amount" do
     owe("2026-12-10")
     with_payments do |fake|

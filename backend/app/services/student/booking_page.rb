@@ -156,6 +156,10 @@ module Student
 
     def asking_sending = "Sending your booking"
 
+    # What "Your card" says the card pays, which the booking is then sent with. nil for a weekly class, whose price no
+    # line there names (weekly_price_line): the booking keeps what was sent with it before the card.
+    def asking_shown_cents(book) = (book.shown_cents unless book.weekly? && book.class?)
+
     # The steps of a booking, which the page, "Your card" and the page after sending show with how far it has got
     # (Joshua, 23 Dec 2026). card: whether one of them is adding a card.
     CARD_STEP = "Add a card".freeze
