@@ -169,16 +169,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           ? FilledButton(
               key: const ValueKey('bank-account-save'),
               onPressed: _busy ? null : () => _save(page),
-              child: _busy
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: c.ink,
-                      ),
-                    )
-                  : const Text('Save'),
+              child: Text(_busy ? 'Saving…' : 'Save'),
             )
           : null,
       children: [

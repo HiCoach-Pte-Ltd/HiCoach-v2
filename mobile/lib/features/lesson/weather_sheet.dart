@@ -183,6 +183,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 color: c.emerald700,
+                semanticsLabel: 'Loading',
               ),
             ),
           ),

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import 'lesson_support.dart';
 
 /// 9:20 am on Sat 12 Dec: Marcus's 9:00 am lesson is under way.
@@ -136,6 +137,19 @@ void main() {
       );
     },
   );
+
+  testPhone('while the times load, the sheet says so', (t) async {
+    final app = await pumpLesson(t, now: nineTwenty, change: marcus);
+    final answer = slow(app);
+    await t.tap(find.text('Weather stop'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('When did weather stop play?'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    answer();
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Loading'), findsNothing);
+  });
 
   testPhone('choosing 9:20 am shows its lines and "Weather stop at 9:20 am"', (
     t,
