@@ -31,7 +31,7 @@ On 24 Dec 2026 Claude went through the app in a browser as a reviewer would, wit
 | 1.2 "The ability to block abusive users" | Each side can block the other. Staff can switch an account off | Chat, the three dots | Pass |
 | 1.2 and 1.5 Contact details easy to find | "Help and contact" | Account; Settings for a coach | Pass |
 | 2.1 A sign-in that works on the day, with the server on | Two sign-ins, made by a command. Their lessons and requests used to run out after 5 to 10 days; now they last about a month | The sign-in screen | Pass, once made on the live server |
-| 2.1 Seeing a booking to the end | A student's own booking needs a Singapore card. Without one: the coach accepts a request, or books a lesson as confirmed, and the student sees it booked | "A booking to the end, without a card" in the notes | Pass for the booking. **Risk** for the card itself: keep the video ready |
+| 2.1 Seeing a booking to the end | A lesson the coach has sent, or one the student books, needs no card while credit covers it. A weekly booking does, and only cards issued in Singapore are taken | "A booking to the end, without a card" in the notes | Pass for the booking (followed again on 26 Dec). **Risk** for the card itself: a video only if Apple asks for one |
 | 2.3.1 New features named in the notes | `reviewer-notes.md` | The notes | Pass |
 | 2.3.3 and 2.3.9 Pictures show the app in use, with made-up people | The app's own screens | The store page | Pass. Compare them with a phone |
 | 2.3.7 A name of 30 characters at most, no prices or other apps' names | `texts.md` | The store page | Pass for the words. **Risk** for three pictures (table above) |
@@ -46,7 +46,7 @@ On 24 Dec 2026 Claude went through the app in a browser as a reviewer would, wit
 | 5.1.1(ii) Sentences that say why a permission is asked | Calendar and photos | When the feature is used | Pass |
 | 5.1.1(iii) Only what is needed; the phone's own photo picker | No location, contacts, camera or microphone | | Pass. The camera sentence Apple may want is P26 |
 | 5.1.1(v) No personal details that aren't needed | The WhatsApp number can't be skipped | The first screen for a new account | **Risk**, decided by Joshua. The reason is in the notes |
-| 5.1.1(v) Closing an account inside the app, whole and not only paused | It closes at once, and says what is deleted and what is kept | Account or Settings, last row | Pass. A new account closed to the end; the two samples list what is still open |
+| 5.1.1(v) Closing an account inside the app, whole and not only paused | It closes at once, and says what is deleted and what is kept | Account; near the bottom of Settings for a coach | Pass. A new account closed to the end; the two samples list what is still open |
 | 5.1.1(v) Ending Sign in with Apple when an account closes | Built, off until Apple's key is stored | Not seen | **Risk** until section P of `joshua-steps.md` is done |
 | 5.1.2(i) "Clearly disclose where personal data will be shared with third parties", and ask first | The sign-in screen links the policy | The sign-in screen | **Risk.** Joshua's words, with the policy |
 | 5.1.4 Children's details | Not in the Kids Category. A parent gives a child's name and year of birth; a child has no sign-in | "A new child" when booking; Account, "Your children" | **Risk**, low: the year (table above). See "Children" below |
