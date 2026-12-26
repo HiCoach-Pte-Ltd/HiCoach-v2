@@ -126,7 +126,7 @@ are on at about 3:50 am and HiCoach opens at about 4:05 am ("How long each step 
 | **2:30 am** | "Loaded." (step 4). 2 am is better |
 | **3:10 am** | "Every number passes." (step 8). Whoever runs the old app rings Joshua now if they have heard nothing |
 | **3:30 am** | The checks by hand and the last look are right, and you said "Go". Only then start on the old app's holds |
-| **4:00 am** | "Jobs are running." If the check's last note gives a time, take one hour before that time when it is earlier than 4 am. Write down the earlier of the two at step 8 |
+| **4:00 am** | "Jobs are running." If the check's last note gives a time, take one hour before that time when it is earlier than 4 am. Write down the earlier of the two at step 8. If it is the note's, "Go" must come half an hour before it, not by 3:30 am |
 
 Later than one of these hours, don't hurry to catch up. Go to "If it is a no-go". Another night costs nothing.
 
@@ -690,7 +690,7 @@ draft announcement says that HiCoach is off until 5 am, and how long it takes to
 | Steps 5 to 8: v2 filled and checked, jobs off | Yes | Nothing, if v2 was closed: no email, no charge | "If it is a no-go" |
 | Step 9, the old app's holds released, v2's jobs still off | Yes | A few lessons in the next 24 hours have no hold in v1 | "If it is a no-go". Then charge those lessons by hand in Stripe, from the list you wrote |
 | Step 9, v2's jobs on, not released | Yes, and sooner is better | The emails that went out, the prices held on moved cards, and later the lessons v2 cancelled | Jobs `off`, wait 5 minutes, then "If it is a no-go". Before emptying, open the people step 7 listed as having no card (Admin, Students) and write down their names: they are the ones who got an email. Write to them. **A lesson v2 has already charged:** emptying names it. Pay it back in Airwallex before the old app opens or anyone charges it in Stripe, or the student pays twice |
-| Step 9, "HiCoach is open.", not released | Yes, but people can book and pay on hicoach.app from that minute. So press release straight after opening | All of the row above, and whatever people booked or paid meanwhile | **Close HiCoach** first, with "Nobody can sign in either". Then the row above. Emptying names each payment and each person who joined |
+| Step 9, "HiCoach is open.", not released | Yes, but people can book and pay on hicoach.app from that minute. So press release straight after opening | All of the row above, and whatever people booked or paid meanwhile | **Close HiCoach** first, with "Nobody can sign in either". Then the row above. Emptying names each payment and each person who joined, but not who booked with credit or without paying ("If it is a no-go", step 6) |
 | Step 9, released in the stores | **No** (decided 7 Dec 2026) | Bookings and payments exist only in v2 | "When v2 is open and something serious is wrong" |
 
 What had gone out on the made-up data, with the jobs on at 1:45 am:
@@ -702,9 +702,11 @@ What had gone out on the made-up data, with the jobs on at 1:45 am:
 
 So wait 10 minutes after "Jobs are running.", look at the admin panel and Airwallex's dashboard, and only then open and release. It looks right when:
 
-- Airwallex shows one held price for each lesson of the next 6 days that a moved card pays for, and each amount is that lesson's price, less any part that credit pays;
-- no more lessons are cancelled than the first number in the check's last note;
-- no more people got "Add your card" than the check's note counts as having no card. At night it can be none: most wait until 8 am.
+- Airwallex shows one held price for each lesson of the next 6 days that a moved card pays for, and each amount is that lesson's price, less any part that credit pays.
+  A card its bank says no to, or wants to approve, has no held price: Airwallex shows the try. A few are normal. The lesson stays, or is cancelled free if it
+  starts within about a day, and HiCoach asks for another card. If most cards are refused, don't open;
+- no more lessons are cancelled than the first number in the check's last note, beyond those of refused cards;
+- no more people got "Add your card" than the check's note counts as having no card, beyond those of refused cards. At night it can be none: most wait until 8 am.
 
 Anything else: don't open. Switch the jobs `off` and send Claude what you see.
 
