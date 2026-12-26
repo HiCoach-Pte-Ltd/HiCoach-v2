@@ -314,11 +314,16 @@ module OldScreens
       press: ->(b) { call(:post, u, "coach/group_classes/#{c.id}/cancel", { scope: "this_class", reason: reason[b]&.dig("reason") }.compact.merge(shown(choice[b])).merge(shown(reason[b])), note: "OLD") } }
   end
 
-  # What the others pay when a student cancelled late: the coach picks one of two prices.
-  def screen_late_choice(change)
-    p = pick(GroupClassPlace.where(still_counts: nil).where.not(late_charge_cents: nil).joins(:group_class).where(group_classes: { status: "open", coach_profile_id: live_coaches.map(&:id) })
-                            .where("group_classes.starts_at > ?", now + 7.hours).order(:created_at, :id).to_a.select { change != :joined || _1.group_class.places.confirmed.count < _1.group_class.capacity }) or return
+  # What the others pay when a student cancelled late: the coach picks one of two prices. Hardly anybody cancels late in a
+  # month, so a student does it first.
+  def screen_late_choice(_change)
+    fits = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where(group_classes: { status: "open", coach_profile_id: live_coaches.map(&:id) }).where("group_classes.starts_at > ?", now + 7.hours)
+                          .order("group_class_places.created_at", :id).to_a.select { |x| x.group_class.places.confirmed.count.between?(2, x.group_class.capacity - 1) && GroupClasses::LateCancel.late?(x, now: now) }
+    p = pick(fits) or return
     c = p.group_class
+    return unless call(:post, @by_id[p.payer_id], "student/group_classes/#{c.id}/leave", { learner_id: p.learner_id, scope: "this_class" }).ok?
+
+    drain
     u = coach_user(coach_of(c))
     asked = ->(b) { b.dig("group_class", "late_cancels").to_a.find { _1["id"] == p.id && _1["question"] } }
     { who: u, about: c, read: -> { call(:get, u, "coach/group_classes/#{c.id}") }, says: ->(b) { asked[b]&.then { |q| [ q["question"], *q["choices"].pluck("label") ] } },
