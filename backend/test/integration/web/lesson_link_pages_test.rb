@@ -875,7 +875,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   # remember a lesson on either phone, so Google Play's link names nobody. Android always opens a lesson link in the
   # browser, so only iPhones are told to tap it again.
   test "the page offers the app, and tells iPhones to tap the link again once it is installed" do
-    at_sample_time { get path }
+    at_sample_time { get path, headers: { "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile" } }
     assert_select "section.web-app-offer" do
       assert_select "a[href=?]", "https://apps.apple.com/sg/app/hicoach/id6743620828", text: "App Store"
       assert_select "a[href=?]", "https://play.google.com/store/apps/details?id=com.app.hiCoach", text: "Google Play"
