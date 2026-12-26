@@ -17,7 +17,7 @@
   "waits": [
     { "learner_id": "00000000-0000-4000-8000-000000000105", "line": "1 person is ahead of Ethan.", "button": "Take Ethan off the waiting list",
       "other_way": { "way": "tell", "button": "Change to \"Tell me when there's a place\" for Ethan",
-                     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait_way" } }
+                     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait_way", "shown": "5f0c" } }
   ],
   "approvals": [
     { "line": "Your bank wants you to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
@@ -84,6 +84,7 @@
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",
     "one_week": [],
     "one_week_class": "00000000-0000-4000-8000-000000000501",
+    "shown": "5f0c",
     "who": {
       "label": "Who is joining?",
       "myself": { "label": "Me, Lisa Moh", "ticked": false, "in": false },
