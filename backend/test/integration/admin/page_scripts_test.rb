@@ -64,7 +64,7 @@ class AdminPageScriptsTest < BrowserTest
     open_page("/admin/pauses")
     find("[name=reason]").set("The move")
     click_button "Close HiCoach"
-    assert_equal "Close HiCoach now? Nobody can book, buy or save a card until you open it again.", find(".admin-ask p").text
+    assert_equal "Close HiCoach now? Nobody can book or buy until you open it again.", find(".admin-ask p").text
     page.driver.browser.action.send_keys(:escape).perform
     find("[name=cards_stopped]").click
     click_button "Close HiCoach"
