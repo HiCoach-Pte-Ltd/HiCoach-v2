@@ -3,7 +3,7 @@
 For whoever answers WhatsApp on 9737 5966. Keep this page open. It has three parts: [the morning](#1-the-morning),
 [what people ask](#2-what-people-ask) and [what you never do](#3-what-you-never-do).
 
-Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 35 questions.
+Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 42 questions.
 [The staff handbook](staff-handbook.md) has every job in the panel, step by step. When a page in the panel says something else than
 this one, the panel is right: tell Joshua.
 
@@ -95,6 +95,13 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [My lesson is at the wrong time](support/answers.md#33-my-lesson-is-at-the-wrong-time) | You, Joshua if the old app had another time |
 | [I get no emails](support/answers.md#34-i-get-no-emails-from-hicoach) | You, Joshua if several people say so |
 | [I asked my bank for my money back](support/answers.md#35-i-asked-my-bank-for-my-money-back) | You, and Joshua the same day |
+| [My bank wants me to approve the payment](support/answers.md#36-my-bank-wants-me-to-approve-the-payment) | You |
+| [My coach sent me a link](support/answers.md#37-my-coach-sent-me-a-link-what-do-i-do) | You |
+| [I bought 4 hours and see 3](support/answers.md#38-i-bought-4-hours-and-i-see-only-3) | You, Joshua if it doesn't add up |
+| [Can both my children use the credit?](support/answers.md#39-can-both-my-children-use-the-same-credit) | You |
+| [Where is my money from the old app? (a coach)](support/answers.md#40-im-a-coach-where-is-my-money-from-the-old-app) | You, then Joshua |
+| [How do I send a first lesson? (a coach)](support/answers.md#41-im-a-coach-how-do-i-send-a-student-their-first-lesson) | You |
+| [Can I get a receipt?](support/answers.md#42-can-i-get-a-receipt-or-a-list-of-what-i-paid) | You, Joshua for a tax invoice |
 
 ### I didn't get my code
 
@@ -484,7 +491,7 @@ Does **Reports** say that the student reported the coach? Then see [The coach di
 
 Somebody has a new WhatsApp number, or typed it wrong. Only they can change it, and coaches and students reach them at the one on their page.
 
-**Look:** the number at the top of their page. Be sure first that it is them: an email from the email on their page.
+**Look:** the number at the top of their page. Be sure first that it is them: write to the email on their page, and wait for their reply to it. An email that only seems to come from there proves nothing.
 
 **Paste, to a student or parent:** "Please open Account, tap 'WhatsApp number', and type the new one. Your coaches then reach you there."
 **Paste, to a coach:** "Please open Settings, tap 'WhatsApp number', and type the new one. Your students then reach you there."
