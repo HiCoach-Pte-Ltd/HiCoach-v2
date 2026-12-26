@@ -159,14 +159,14 @@ class ReminderMailerTest < ActionMailer::TestCase
     job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
     assert_enqueued_with(job: SendEmailJob) { job.perform_now }
 
-    # Down for hours: tried again for about 11 hours, at least every hour, whatever way it can't be reached, and then it is an error.
+    # Down for hours: tried again for a day and an hour at least, about every hour, whatever way it can't be reached, and then it is an error.
     [ Errno::ECONNREFUSED, SocketError, EOFError ].each do |down|
       clear_enqueued_jobs
       job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
       job.define_singleton_method(:perform) { |*, **| raise down }
-      17.times { job.perform_now }
+      31.times { job.perform_now }
       waits = enqueued_jobs.map { Time.zone.parse(_1["scheduled_at"]) - Time.current }
-      assert_in_delta 11.5.hours, waits.sum, 1.5.hours
+      assert_includes 25.hours..30.hours, waits.sum
       assert_operator waits.max, :<, 70.minutes
       assert_raises(down) { job.perform_now }
     end
