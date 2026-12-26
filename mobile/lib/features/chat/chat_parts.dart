@@ -716,8 +716,11 @@ class ChatComposer extends StatelessWidget {
                   key: const ValueKey('chat-add'),
                   tooltip:
                       'Send a lesson, your booking page, a photo or a video',
-                  onPressed: add,
-                  icon: Icon(Symbols.add_circle_rounded, color: c.ink),
+                  onPressed: sending ? null : add,
+                  icon: Icon(
+                    Symbols.add_circle_rounded,
+                    color: sending ? c.grey : c.ink,
+                  ),
                 ),
               Expanded(
                 // The box's name for a screen reader once something is typed:
