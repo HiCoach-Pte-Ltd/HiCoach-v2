@@ -9,7 +9,13 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart'
-    show FocusManager, InteractiveViewer, Rect, Size, SnackBar;
+    show
+        CircularProgressIndicator,
+        FocusManager,
+        InteractiveViewer,
+        Rect,
+        Size,
+        SnackBar;
 
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
@@ -275,6 +281,24 @@ void main() {
       expect(said, findsNothing);
     });
   }
+
+  testPhone('while the photo is read, its page says so', (t) async {
+    final m = MediaApp(picker: FakeMediaPicker(photo: landscapePhoto()));
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    // Up to the crop's first frame; the photo is read right after it, while the
+    // page is still coming in, so what is said is read off the circle.
+    final circle = find.byType(CircularProgressIndicator);
+    for (var i = 0; i < 10 && circle.evaluate().isEmpty; i++) {
+      await t.pump();
+    }
+    expect(
+      t.widget<CircularProgressIndicator>(circle).semanticsLabel,
+      'Loading',
+    );
+    await t.pumpAndSettle();
+    expect(circle, findsNothing);
+  });
 
   testPhone('Back on the crop sends nothing', (t) async {
     final m = MediaApp(picker: FakeMediaPicker(photo: landscapePhoto()));

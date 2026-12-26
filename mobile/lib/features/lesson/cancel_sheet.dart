@@ -340,7 +340,11 @@ class _WhatHappens extends StatelessWidget {
       body = Center(
         child: SizedBox.square(
           dimension: 20,
-          child: CircularProgressIndicator(strokeWidth: 2, color: c.emerald700),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: c.emerald700,
+            semanticsLabel: 'Loading',
+          ),
         ),
       );
     } else if (lines == null) {

@@ -471,6 +471,7 @@ class _BalanceState extends ConsumerState<_Balance> {
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: c.ink,
+                          semanticsLabel: 'Withdrawing',
                         ),
                       )
                     : HcWholeWords(
