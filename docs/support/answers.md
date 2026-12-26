@@ -344,11 +344,12 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 40. I'm a coach. Where is my money from the old app?
 
-> Your wallet here starts at S$0. What you earned in the old app isn't shown in it. A lesson that a student paid for in the old app, or pays for with credit from there, adds nothing to it either. If you think that the old app still owes you something, tell us which lessons and we'll look at it.
+> Your wallet here starts at S$0. What you earned in the old app isn't shown in it. A lesson that a student paid for in the old app, or pays for with credit from there, adds nothing to it either. What you earned there is in one statement that we email you after the move, with a page for each year. Please look in the inbox of the email you used in the old app, and in the spam folder. If you think that the old app still owes you something, tell us which lessons and we'll look at it.
 
 - **They tap:** Wallet. For the first 30 days it says "What you earned in the old app isn't counted here."
 - **You look first:** [My wallet says S$0](../staff-day.md#my-wallet-says-s0), which has a reply for each line you can see.
-- **Waits for Joshua:** money the old app still owes them, and a coach who asks for a statement of what they earned there.
+- **They can't find the statement, or the move was only a few days ago?** Tell Joshua: Joshua sends each one, and can forward it to the same address. A coach with an unclear payment gets theirs later, and a coach who has closed their account gets none.
+- **Waits for Joshua:** money the old app still owes them.
 
 ### 41. I'm a coach. How do I send a student their first lesson?
 
