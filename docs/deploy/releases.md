@@ -62,7 +62,7 @@ has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the ne
 Wait until the run is green before you go to bed: a red one can leave the jobs off, and classes the next day need them (`bad-days.md`, "The jobs stop").
 Is something being charged wrongly right now? Don't wait for a quiet hour: do what `bad-days.md` says, at once.
 
-**Nobody makes a copy of the live database, or runs a long search in it, during a release.** The step that prepares the database then waits, and everybody
+**Nobody exports the live database, or runs a long search in it, during a release.** (Whether Google's daily backup makes a release wait isn't checked.) The step that prepares the database then waits, and everybody
 who opens a lesson waits behind it. Tried on 26 Dec 2026 on Claude's machine, on made-up data (57,000 lessons, 35,000 payments), with 12 people using
 the older server without a pause: the 13 newest database steps (24 to 26 Dec) took 2.5 seconds in all, and nobody got an error or waited longer than usual.
 With one search left open for 12 seconds, pages took up to 10. A server gives up on a page after 30.
