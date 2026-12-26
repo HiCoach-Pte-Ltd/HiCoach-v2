@@ -4,7 +4,7 @@ require "test_helper"
 # taken early" and "Accounts that are switched off"). The money becomes credit, and the one who paid is told so once.
 class SwitchedOffLinkMoneyTest < ActiveSupport::TestCase
   CAME_BACK = "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.".freeze
-  NOT_BOOKED = [ "link_money_back", "Lesson not booked", "Your lesson with Daniel on Thu 17 Dec, 10:00 am isn't booked. #{CAME_BACK}" ].freeze
+  NOT_BOOKED = [ "link_money_back", "Lesson on Thu 17 Dec not booked", "Your lesson with Daniel on Thu 17 Dec, 10:00 am isn't booked. #{CAME_BACK}" ].freeze
 
   setup do
     travel_to t("2026-12-12 08:45")
@@ -61,7 +61,7 @@ class SwitchedOffLinkMoneyTest < ActiveSupport::TestCase
     paid_early(link(repeats: true))
     switch_off
     sweep
-    assert_equal [ [ "link_money_back", "Lesson not booked", "Your weekly lesson with Daniel, Thursdays at 10:00 am, isn't booked. #{CAME_BACK}" ] ], told
+    assert_equal [ [ "link_money_back", "Weekly lesson not booked", "Your weekly lesson with Daniel, Thursdays at 10:00 am, isn't booked. #{CAME_BACK}" ] ], told
   end
 
   test "a link sent to Sarah: the notice that HiCoach cancelled it says it already, so there is no second one" do

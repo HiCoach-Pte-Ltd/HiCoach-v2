@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
@@ -26,6 +27,7 @@ import '../../support/slow_sheet.dart';
 import '../../support/student_screens.dart' show spoken;
 import '../links/links_test.dart'
     show FakeSharing, checkJson, field, tapText, typeIn;
+import '../../support/find_words.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -79,7 +81,8 @@ List<Map<String, dynamic>> _cardMessages() => [
 /// A signed-in coach on Home: the examples answer, and any of [replies] (by
 /// method and path) answers instead.
 TestApp chatApp({
-  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+  Map<(String, String), FutureOr<ResponseBody> Function(RequestOptions)>
+      replies =
       const {},
   List<Override> overrides = const [],
 }) => TestApp(
@@ -424,9 +427,9 @@ void main() {
       'text': 'On my way.',
     });
     expect(find.text('On my way.'), findsOneWidget);
-    expect(find.text('8:45 am'), findsOneWidget);
-    expect(find.text('6:20 pm · Seen'), findsNothing);
-    expect(find.text('6:20 pm'), findsOneWidget);
+    expect(find.words('8:45 am'), findsOneWidget);
+    expect(find.words('6:20 pm · Seen'), findsNothing);
+    expect(find.words('6:20 pm'), findsOneWidget);
     expect(
       t
           .widget<TextField>(find.byKey(const ValueKey('chat-text')))
@@ -436,6 +439,80 @@ void main() {
     );
     // Theirs is said to have gone, not read back.
     expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
+  });
+
+  testPhone("a message on its way isn't back in the box, to be sent twice", (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            jsonReply(201, {'message': _message('m-new', 'On my way.')}),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pumpAndSettle();
+    final gate = Completer<void>();
+    app.adapter.hold = gate.future;
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), hasLength(1));
+    // The rest answers; the message is still on its way.
+    app.adapter.hold = null;
+    await goTo(t, app, Routes.messages);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-$_lisa')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(_box).controller!.text, isEmpty);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), hasLength(1));
+  });
+
+  testPhone('Messages shows the message just sent', (t) async {
+    var sent = false;
+    final app = chatApp(
+      replies: {
+        ('GET', _chats): (_) {
+          final list = _example('coach_conversations');
+          final last = (list['conversations'] as List).first as Map;
+          if (sent) (last['last_message'] as Map)['text'] = 'On my way.';
+          return jsonReply(200, list);
+        },
+        ('POST', '$_chats/$_lisa/messages'): (_) {
+          sent = true;
+          return jsonReply(201, {'message': _message('m-new', 'On my way.')});
+        },
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(_box, findsNothing);
+    expect(find.textContaining('On my way.'), findsOneWidget);
+  });
+
+  testPhone('a chat read from a notice on Home takes its messages off the '
+      'number', (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '/api/v1/coach/home'): (_) =>
+            jsonReply(200, _example('coach_home')..['unread_messages'] = 3),
+      },
+    );
+    await app.pump(t);
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+    app.container.read(routerProvider).push(Routes.chat(_lisa));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Messages, 1 unread'), findsOneWidget);
   });
 
   // First week in the browser, 24 Dec 2026: Back lost a message half typed.
@@ -796,10 +873,10 @@ void main() {
       'Book a lesson with Daniel',
       'hicoach.app/daniel-reyes',
     ]) {
-      expect(find.text(s), findsOneWidget, reason: s);
+      expect(find.words(s), findsOneWidget, reason: s);
     }
     // The line the chat list shows for a card isn't drawn in the chat.
-    expect(find.text('Lesson: Wed 16 Dec, 8:00 am'), findsNothing);
+    expect(find.words('Lesson: Wed 16 Dec, 8:00 am'), findsNothing);
     expect(find.text('Booking page'), findsNothing);
 
     await t.tap(find.byKey(const ValueKey('chat-card-$_cardLesson')));
@@ -829,6 +906,31 @@ void main() {
     expect(find.text('Book a lesson with Daniel'), findsOneWidget);
     expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
     expect(find.text('Send to Lisa'), findsNothing);
+  });
+
+  testPhone('while the booking page is on its way it can\'t be sent again', (
+    t,
+  ) async {
+    final answer = Completer<ResponseBody>();
+    final app = chatApp(
+      replies: {('POST', '$_chats/$_lisa/messages'): (_) => answer.future},
+    );
+    await openLisa(t, app);
+    final add = find.byKey(const ValueKey('chat-add'));
+    await t.tap(add);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('add-booking-page')));
+    await t.pumpAndSettle();
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('add-booking-page')), findsNothing);
+
+    answer.complete(errorReply(409, 'chat_blocked'));
+    await t.pumpAndSettle();
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('add-booking-page')), findsOneWidget);
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), hasLength(1));
   });
 
   testPhone('a card the API refuses shows the reason above the box', (t) async {
@@ -1049,6 +1151,26 @@ void main() {
       find.text("Sent to HiCoach. We'll look at this chat."),
       findsOneWidget,
     );
+  });
+
+  testPhone('while a report is on its way it can\'t be sent again', (t) async {
+    final answer = Completer<ResponseBody>();
+    final app = chatApp(
+      replies: {('POST', '$_chats/$_lisa/report'): (_) => answer.future},
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('menu-report')));
+    await t.pumpAndSettle();
+    await t.enterText(field('What happened?'), 'Rude messages.');
+    await t.tap(find.text('Send to HiCoach'));
+    await t.pump();
+    await t.tap(find.text('Sending…'));
+    await t.pump();
+    answer.complete(jsonReply(201, {'reported': true}));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_chats/$_lisa/report'), hasLength(1));
   });
 
   testPhone('a report whose sheet was closed early is still answered', (
@@ -1383,6 +1505,30 @@ void main() {
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(find.text('Marcus Tan'), findsOneWidget);
+  });
+
+  testPhone("a chat that can't be opened says why", (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {
+          'people': [
+            {
+              'id': 'p-alex',
+              'name': 'Alex Tan',
+              'line': null,
+              'conversation_id': null,
+            },
+          ],
+        }),
+        ('POST', _chats): (_) => errorReply(404, 'chat_person'),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('person-p-alex')));
+    await t.pumpAndSettle();
+    expect(find.text('test message for chat_person'), findsOneWidget);
   });
 
   testPhone('someone the coach already has a chat with opens that chat', (
@@ -1754,12 +1900,12 @@ void main() {
       },
     );
     await openLisa(t, app);
-    expect(find.text('8:45 am'), findsOneWidget);
+    expect(find.words('8:45 am'), findsOneWidget);
 
     read = true;
     app.live.signal(_lisa);
     await t.pumpAndSettle();
-    expect(find.text('8:45 am · Seen'), findsOneWidget);
+    expect(find.words('8:45 am · Seen'), findsOneWidget);
   });
 
   testPhone('a change that fails to load leaves the chat as it was', (t) async {

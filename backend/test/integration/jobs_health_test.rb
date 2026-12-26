@@ -11,6 +11,7 @@ class JobsHealthTest < ActionDispatch::IntegrationTest
     SolidQueue::Process.reset_column_information
     SolidQueue::ReadyExecution.reset_column_information
     SolidQueue::RecurringExecution.reset_column_information
+    SolidQueue::ClaimedExecution.reset_column_information
     %w[Supervisor(fork) Dispatcher Scheduler Worker].each_with_index { |kind, n| part(kind, n) }
   end
 
@@ -59,7 +60,33 @@ class JobsHealthTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a run of a job is slow once it has gone on for 10 minutes on a worker that is alive, while the jobs run" do
+    worker = SolidQueue::Process.find_by!(kind: "Worker")
+    slow = -> { ActiveJob::Base.stub(:queue_adapter_name, "solid_queue") { JobsHealth.slow?(CardHoldsJob) } }
+    going("CardChargesJob", 1.hour.ago, worker)
+    going("CardHoldsJob", 9.minutes.ago, worker)
+    assert_not slow.call
+
+    going("CardHoldsJob", 10.minutes.ago, worker)
+    assert slow.call
+    assert_not JobsHealth.slow?(CardHoldsJob), "with no queue of its own"
+
+    # That worker was killed, and another one has taken over.
+    worker.update!(last_heartbeat_at: 6.minutes.ago)
+    part("Worker", 9)
+    assert_not slow.call
+
+    worker.update!(last_heartbeat_at: Time.current)
+    SolidQueue::Process.find_by!(kind: "Scheduler").destroy!
+    assert_not slow.call
+  end
+
   private
+    def going(job, since, worker)
+      job = SolidQueue::Job.insert!({ queue_name: "default", class_name: job, created_at: since, updated_at: since })
+      SolidQueue::ClaimedExecution.insert!({ job_id: job.first["id"], process_id: worker.id, created_at: since })
+    end
+
     def ran(at)
       job = SolidQueue::Job.insert!({ queue_name: "default", class_name: "LapseRequestsJob", created_at: at, updated_at: at })
       SolidQueue::RecurringExecution.insert!({ job_id: job.first["id"], task_key: "lapse_requests", run_at: at, created_at: at })

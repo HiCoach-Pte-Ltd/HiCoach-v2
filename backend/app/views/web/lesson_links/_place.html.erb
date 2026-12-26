@@ -8,7 +8,8 @@
     <p class="web-error" role="alert"><%= flash[:place_error] %></p>
   <% end %>
   <% if picked %>
-    <div class="web-place-picked">
+    <%# Just picked, it is the page's answer: it takes the focus (shared/answer_script). %>
+    <div class="web-place-picked"<%= " data-answer" if flash[:place_picked] %>>
       <div>
         <p class="web-place-name"><%= @page.lesson.location_name %></p>
         <% if picked.address.present? %>

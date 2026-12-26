@@ -74,8 +74,8 @@ module StudentHolidays
       assert_equal daniel, note.user
       assert_equal({ "starts_on" => "2026-12-19", "ends_on" => "2027-01-09", "set_by_name" => "Lisa Moh", "learner_names" => [ "Chloe" ],
                      "lessons" => [
-                       { "starts_at" => "2026-12-19T11:00:00+08:00", "ends_at" => "2026-12-19T12:00:00+08:00", "learner_name" => "Chloe", "charged" => false },
-                       { "starts_at" => "2027-01-02T11:00:00+08:00", "ends_at" => "2027-01-02T12:00:00+08:00", "learner_name" => "Chloe", "charged" => false }
+                       { "id" => lessons(:chloe_dec_19).id, "starts_at" => "2026-12-19T11:00:00+08:00", "ends_at" => "2026-12-19T12:00:00+08:00", "learner_name" => "Chloe", "charged" => false },
+                       { "id" => lessons(:chloe_jan_2).id, "starts_at" => "2027-01-02T11:00:00+08:00", "ends_at" => "2027-01-02T12:00:00+08:00", "learner_name" => "Chloe", "charged" => false }
                      ],
                      "skipped_dates" => [ "2027-01-09" ], "classes" => [], "to_coach" => true }, note.data)
       assert_not Notification.exists?(kind: "week_skipped")

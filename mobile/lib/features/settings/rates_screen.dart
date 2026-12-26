@@ -17,6 +17,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
@@ -239,6 +240,8 @@ class _PlannedRises extends ConsumerWidget {
       );
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      // Started, or called off on another phone.
+      if (context.mounted && refused(e)) ref.invalidate(plannedRisesProvider);
     } on FormatException {
       messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     }
@@ -371,9 +374,9 @@ class _LoadingOrRetry extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (error == null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space24),
-        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: HiCoachShape.space24),
+        child: Center(child: HcWaiting()),
       );
     }
     return Column(

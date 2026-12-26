@@ -11,6 +11,7 @@ module Admin
       @rows = LessonTimeline.new(@group_class).rows
       places = @group_class.places.includes(:learner, no_show_report: :reported_by, student_weather_report: :reported_by, disagreement: :files)
       @reports = places.flat_map { reports(_1) }.sort_by(&:at)
+      @to_decide = places.filter_map(&:disagreement).reject(&:decided_at)
     end
 
     # POST /group_classes/:id/was_held {held: yes | no}

@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -267,7 +268,10 @@ class _Past extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
       children: [
-        Text(lesson.when, style: HiCoachText.startTime.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(lesson.when),
+          style: HiCoachText.startTime.copyWith(color: c.ink),
+        ),
         Text(lesson.title, style: label),
         if (lesson.who case final who?)
           Text(who, style: label.copyWith(color: c.grey)),

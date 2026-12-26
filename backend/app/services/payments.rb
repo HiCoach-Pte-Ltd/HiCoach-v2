@@ -161,8 +161,10 @@ module Payments
     def initialize(first_intent_id: nil, created_at: nil, **) = super
   end
   # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
-  # "FRAUDULENT"; respond_by is when it needs HiCoach's answer.
-  Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by)
+  # "FRAUDULENT"; respond_by is when it needs HiCoach's answer; made_at is when it came, or nil when Airwallex doesn't say.
+  Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by, :made_at) do
+    def initialize(made_at: nil, **) = super
+  end
 
   def self.gateway
     return @gateway if defined?(@gateway)

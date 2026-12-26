@@ -22,7 +22,8 @@ module StudentHolidays
     # The plan that was applied, for what the page says afterwards.
     attr_reader :plan
 
-    def initialize(user, learners:, starts_on:, ends_on:, now:, coach: nil, waive: false)
+    # shown: Plan#shown as the review gave it; nil from an older app, and then nothing is compared.
+    def initialize(user, learners:, starts_on:, ends_on:, now:, coach: nil, waive: false, shown: nil)
       @user = user
       @learners = learners
       @starts_on = starts_on
@@ -30,6 +31,7 @@ module StudentHolidays
       @now = now
       @coach = coach
       @waive = coach.present? && waive
+      @shown = shown
     end
 
     # The holidays set, one for each learner.
@@ -46,6 +48,7 @@ module StudentHolidays
         @plan = build_plan
         # Again inside the locks: a holiday set meanwhile by the same request sent twice shares these days.
         @plan.validate!
+        Shown.check!(@shown, @plan.shown, Copy.refusal("holiday_does_other"))
         coaches = @plan.coaches
         @plan.resumes
         holidays = @learners.to_h { [ _1.id, new_holiday(_1) ] }
@@ -117,14 +120,14 @@ module StudentHolidays
     end
 
     # What a plan changes with one coach, or of one payer's, for their notification: who is away,
-    # the lessons cancelled, the weeks with no lesson made yet, and the class places given up.
+    # the lessons cancelled, the weeks with no lesson made yet, and the class places given up (paid: not free; checking: not known yet).
     def self.changes(plan, coach: nil, payer: nil)
       items = plan.items.select { coach ? _1.coach == coach : _1.payer == payer }
       places = plan.places.select { coach ? _1.group_class.coach_profile == coach : _1.payer == payer }
       bookings = coach ? plan.bookings.select { _1.coach_profile == coach } : []
       { learner_names: (items.map(&:learner) + places.map(&:learner) + bookings.map(&:learner)).uniq.map(&:name),
         lessons: items.select(&:lesson).map do |item|
-          { starts_at: item.starts_at.in_time_zone.iso8601, ends_at: item.ends_at.in_time_zone.iso8601,
+          { id: item.lesson.id, starts_at: item.starts_at.in_time_zone.iso8601, ends_at: item.ends_at.in_time_zone.iso8601,
             learner_name: item.learner.name, charged: item.decision.charged,
             free_code: (Lessons::Payment.new(item.lesson, now: Time.current).late_free_code if item.decision.charged) }.compact
         end,
@@ -132,7 +135,8 @@ module StudentHolidays
         classes: places.map do |place|
           group_class = place.group_class
           { group_class_id: group_class.id, title: group_class.shown_title, starts_at: group_class.starts_at.in_time_zone.iso8601,
-            learner_name: place.learner.name }
+            learner_name: place.learner.name, paid: (true unless Payments::PlaceMoneyBack.nothing_paid?(place)),
+            checking: (true if CardPayment.maybe_taken?(place)) }.compact
         end }
     end
 

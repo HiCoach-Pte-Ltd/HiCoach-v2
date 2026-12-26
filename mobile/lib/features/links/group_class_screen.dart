@@ -17,6 +17,7 @@ import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/singapore_time_line.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/student_report.dart' show StudentReportBox;
@@ -62,13 +63,27 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   /// Asks which classes (a week of a weekly class has two answers) and why,
   /// cancels them. The page then says what became of this class; the bar is
   /// for later ones, and for a coach who has left the page.
-  Future<void> _cancel(GroupClassDetails details) async {
-    final answer = await showCancelClassSheet(context, details);
+  Future<void> _cancel(
+    GroupClassDetails details, {
+    ClassCancelAnswer? again,
+    String? changed,
+  }) async {
+    final answer = await showCancelClassSheet(
+      context,
+      details,
+      again: again,
+      changed: changed,
+    );
     if (answer == null || !mounted) return;
     await _send(
-      (it) =>
-          it.cancel(answer.scope, reason: answer.reason, detail: answer.detail),
+      (it) => it.cancel(
+        answer.scope,
+        reason: answer.reason,
+        detail: answer.detail,
+        shown: answer.shown,
+      ),
       pageSays: answer.scope == 'this_class',
+      askAgain: (now, changed) => _cancel(now, again: answer, changed: changed),
     );
   }
 
@@ -85,7 +100,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   /// The choice about a student who cancelled late.
   Future<void> _answerLateCancel(LateCancel cancel, bool counts) =>
       _answer(cancel.id, counts, (it) async {
-        await it.answerLateCancel(cancel.id, counts: counts);
+        await it.answerLateCancel(cancel, counts: counts);
         return 'Saved.';
       });
 
@@ -124,11 +139,23 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
     });
   }
 
+  /// The class as it is now, or null when it can't be read.
+  Future<GroupClassDetails?> _readNow() async {
+    if (!mounted) return null;
+    try {
+      return await ref.read(groupClassProvider(widget.id).future);
+    } on Object {
+      return null;
+    }
+  }
+
   /// Sends a change and says what came of it, unless the page, still open,
-  /// says it itself ([pageSays]).
+  /// says it itself ([pageSays]). When what it does had changed, so nothing
+  /// was done, [askAgain] opens its question on the class as it is now.
   Future<void> _send(
     Future<String> Function(GroupClassController it) change, {
     bool pageSays = false,
+    void Function(GroupClassDetails now, String changed)? askAgain,
   }) async {
     if (_sending) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -143,9 +170,13 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
       if (!pageSays || !stillOpen(this)) say(said);
     } on Object catch (e) {
       if (_isSignOut(e)) return;
-      say(refusalMessage(e));
       // The class may have started or been cancelled meanwhile.
       if (mounted) ref.invalidate(provider);
+      if (askAgain != null && e is ApiError && e.code == shownChanged) {
+        final now = await _readNow();
+        if (now != null && mounted) return askAgain(now, e.message);
+      }
+      say(refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -153,7 +184,6 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(groupClassProvider(widget.id));
     final details = state.value;
     if (widget.openShare && !_shareOpened && details != null && details.open) {
@@ -180,7 +210,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                 wayOn: Routes.schedule,
               ),
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       spacing: HiCoachShape.space16,
       children: [
         if (details != null) ?singaporeTimeLine(ref),

@@ -83,6 +83,12 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal("class_change_too_late", assert_raises(Requests::Refused) { change(rates: rates(7000, 7000)) }.code)
   end
 
+  test "a change can start with the last class" do
+    @series.update!(ends_on: "2026-12-30")
+    change(rates: rates(7000, 5000))
+    assert_equal [ Date.new(2026, 12, 30), Date.new(2026, 12, 30) ], [ @series.reload.next_on, @series.last_class_on ]
+  end
+
   test "a lower price is for the next class nobody's money is held for" do
     place = @first.places.first
     CardPayment.create!(group_class_place: place, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")
@@ -311,6 +317,29 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_no_difference(-> { told.count }) { change(rates: rates(6000, 5000)) }
   end
 
+  test "from an old screen, only what the coach changed on it changes" do
+    change(rates: rates(7000, 5000), starts_on: "2027-01-02")
+    # The other phone's screen was read before that: it still says S$60 and Sun 27 Dec, and the coach changes only the place.
+    change(rates: [], location_name: "Bishan Sports Hall", starts_on: "2026-12-27", changed: %w[place])
+    assert_equal [ [ 6000, 6000, 6000, 7000 ], [ "Kallang Tennis Centre" ] * 3 + [ "Bishan Sports Hall" ] ], [ prices, places ]
+
+    # One class size, with another day picked. The other size and the place stay.
+    change(rates: [ { students: 2, hourly_rate_cents: 5500 } ], starts_on: "2026-12-27", changed: %w[rates starts_on])
+    assert_equal [ { "1" => 7000, "2" => 5500 }, "Bishan Sports Hall", Date.new(2026, 12, 30) ],
+                 @series.reload.values_at(:next_rates, :next_location_name, :next_on)
+    assert_no_difference(-> { told.count }) { change(starts_on: "2026-12-27", changed: []) }
+
+    # Today's price again calls off the price alone.
+    change(rates: rates(6000, 5000), changed: %w[rates])
+    assert_equal [ nil, "Bishan Sports Hall" ], @series.reload.values_at(:next_rates, :next_location_name)
+  end
+
+  test "an old screen doesn't put back a price lowered on the other phone" do
+    change(rates: rates(4000, 4000))
+    change(rates: [], location_name: "Bishan Sports Hall", starts_on: "2026-12-27", changed: %w[place])
+    assert_equal [ 4000 ] * 4, prices
+  end
+
   test "leaving before the new price starts is free" do
     give_card(users(:lisa))
     change(rates: rates(7000, 5000))
@@ -324,6 +353,15 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal "Clinic with Daniel changes", mail.subject
     assert_match "cancel the entire series", mail.lines.last
     assert_match "From Wed 30 Dec each student pays S$70", GroupClasses::Page.new(@first.reload, users(:lisa), now: now).change_line
+  end
+
+  test "an email that waited isn't sent once the change is off or planned anew" do
+    settled = -> { told.map { |notice| Emails::Urgent.settled?(notice, now) } }
+    travel_to(now) { change(rates: rates(7000, 5000)) }
+    travel_to(now + 1.hour) { change(location_name: "Bishan Sports Hall", changed: %w[place]) }
+    assert_equal [ true, false ], settled.call
+    travel_to(now + 2.hours) { change(rates: rates(6000, 5000), location_name: "Kallang Tennis Centre") }
+    assert_equal [ true, true, false ], settled.call
   end
 
   test "a one-off class can't be changed like that" do

@@ -62,6 +62,18 @@ module Disagreements
         assert_equal 8000, lesson.card_payments.sole.card_refunds.sole.amount_cents
         assert_equal "S$40 was paid to Daniel for this already.", refused { make_up("40") }
         assert_equal before + 3612, wallet_cents
+        assert_equal [ [ daniel.user, "HiCoach has paid you", "Too much was given back for the lesson on Tue 15 Dec, 10:00 am. HiCoach has paid you S$40 for it." ] ],
+                     Notification.where(kind: "lesson_paid_later").map { [ _1.user, _1.title, _1.body ] }
+      end
+    end
+
+    test "a notice about it that fails doesn't undo what HiCoach made up" do
+      with_payments do
+        teach
+        disagree
+        decide("refunded-60")
+        Notify.stub(:record, ->(**) { raise "no notices today" }) { make_up("40") }
+        assert_equal 4000, @disagreement.reload.made_up_cents
       end
     end
 
@@ -1379,7 +1391,7 @@ module Disagreements
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
-        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card." ] ]
+        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card. HiCoach sorts that out." ] ]
         assert_equal once, told.call
 
         fake.refuse_refund = false
@@ -1434,6 +1446,22 @@ module Disagreements
                                                                 "HiCoach sorts that out. Nothing more comes off your wallet for it." ],
                      [ notice.user, notice.title, notice.body ]
         assert_equal before, wallet.call
+      end
+    end
+
+    test "a coach whose account is switched off meanwhile is told neither that a refund failed nor what HiCoach makes up" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        daniel.user.update_columns(switched_off_at: Time.current)
+        CardRefundsJob.perform_now
+        make_up("40")
+        fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "closed")
+        CardRefundsJob.perform_now
+        assert_equal "failed", refund.status
+        assert_equal 4000, CoachEarning.where(source: MakeUp::SOURCE).sum(:amount_cents)
+        assert_empty Notification.where(user: daniel.user, kind: %w[student_refund_failed lesson_paid_later])
       end
     end
 

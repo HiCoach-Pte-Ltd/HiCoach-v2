@@ -823,4 +823,26 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
       assert_select "input[name=shown_cents][value='11000']", who == :lisa ? 1 : 0
     end
   end
+
+  test "declining on a page from before the money was taken declines nothing: the page says what becomes of it, and one more press declines" do
+    make for_sarah: true
+    pick NEAR
+    sarah.update!(password: "correct-horse")
+    post "/auth/password", params: { email: sarah.email, password: "correct-horse" }
+    decline = "/l/#{link.display_code}/decline"
+    get decline
+    assert_select ".web-lines p", /Nothing is charged/
+    old = css_select("input[name=shown]").sole["value"]
+    paid_early
+
+    post decline, params: { shown: old }
+    assert_redirected_to decline
+    assert_equal "waiting_for_student", lesson.status
+    follow_redirect!
+    assert_select ".web-error", "What happens to the money for this lesson has changed, so it isn't declined yet. Check it and press again."
+    assert_select ".web-lines p", /The S\$80 already taken from the card comes back as 1 h of credit\./
+
+    post decline, params: { shown: css_select("input[name=shown]").sole["value"] }
+    assert_equal "cancelled", lesson.status
+  end
 end

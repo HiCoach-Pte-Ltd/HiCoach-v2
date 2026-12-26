@@ -159,7 +159,12 @@ class TravelFoot extends ConsumerWidget {
       if (!state.hasError || state.isLoading) {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space16),
-          child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: c.emerald700,
+              semanticsLabel: 'Loading',
+            ),
+          ),
         );
       }
       final error = state.error;

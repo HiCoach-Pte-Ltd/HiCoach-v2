@@ -30,7 +30,9 @@ module Payouts
     # transfer: a Payments::Transfer, what Airwallex says.
     def from(transfer)
       status = transfer.status == "sending" ? "sent" : transfer.status
-      reason = transfer.failure_reason || (transfer.state == "CANCELLED" ? "Cancelled at Airwallex" : "Airwallex gave no reason")
+      # Airwallex cancels a failed transfer by itself seconds later: the bank's reason says more than that.
+      known = @payout.failure_reason if @payout.airwallex_id == transfer.id
+      reason = transfer.failure_reason || (transfer.state == "CANCELLED" ? known || "Cancelled at Airwallex" : "Airwallex gave no reason")
       record(status: status, airwallex_id: transfer.id, airwallex_status: transfer.state, reason: reason)
     end
 

@@ -460,6 +460,8 @@ void main() {
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.textContaining('No lessons'), findsNothing);
+    // When it is set decides the penalty point for the class so soon.
+    expect(find.textContaining('If you set it now, '), findsOneWidget);
     expect(find.text('Classes to cancel · 2'), findsOneWidget);
     expect(find.text('Thu 24 Dec'), findsOneWidget);
     expect(find.text('Sun 27 Dec'), findsOneWidget);
@@ -520,7 +522,11 @@ void main() {
     await t.pumpAndSettle();
     expect(told.single.$2, isTrue, reason: "takes the form's place");
     final posted = app.requestsTo('POST', '/api/v1/coach/holidays').single;
-    expect(posted.data, {'starts_on': '2026-12-24', 'ends_on': '2026-12-27'});
+    expect(posted.data, {
+      'starts_on': '2026-12-24',
+      'ends_on': '2026-12-27',
+      'shown': example('coach_holiday_preview')['shown'],
+    });
     for (final s in [
       'Holiday set',
       'Thu 24 – Sun 27 Dec',
@@ -712,6 +718,42 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
       hasLength(3), // dates, review opening, after the refusal
     );
+  });
+
+  testPhone('it would do something else by now: the review says what, and '
+      'one more press sends that', (t) async {
+    var changed = false;
+    final app = await openReview(
+      t,
+      previewReply: (_) => jsonReply(200, {
+        ...example('coach_holiday_preview'),
+        if (changed) ...{
+          'shown': 'now',
+          'what_happens': ['This is new.'],
+        },
+      }),
+      setReply: (_) {
+        if (changed) return jsonReply(201, doneBody());
+        changed = true;
+        return errorReply(409, 'shown_changed');
+      },
+    );
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.text('test message for shown_changed'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('This is new.', skipOffstage: false), findsOneWidget);
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(
+      [
+        for (final sent in app.requestsTo('POST', '/api/v1/coach/holidays'))
+          (sent.data as Map)['shown'],
+      ],
+      [example('coach_holiday_preview')['shown'], 'now'],
+    );
+    expect(find.text('Holiday set'), findsOneWidget);
   });
 
   testPhone('set with the answer lost: the review stays, and pressing again '

@@ -152,7 +152,7 @@ module Student
       payment = ask.payment
       mine = ask.pays?
       lines = [ (money_line(payment, held: held_now?(starts_at)) if mine), late_line(payment, mine: mine),
-                RenewalLine.words(ask.renewals, coach_first_name), (Copy.least_line(payment) if mine && payment.raised?) ]
+                RenewalLine.words(ask.renewals, coach_first_name, card_minutes: payment.card_minutes), (Copy.least_line(payment) if mine && payment.raised?) ]
       Amount.new(from: starts_at.iso8601, shown_cents: ask.shown_cents, line: lines.compact.join(" ").presence)
     end
 

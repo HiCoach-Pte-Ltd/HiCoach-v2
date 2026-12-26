@@ -48,8 +48,11 @@ class _LostCardState extends State<LostCard> {
         children: [
           const SizedBox(height: HiCoachShape.space4),
           Text(
-            'Lessons you missed out on show here, such as those stopped by '
-            'weather or cancelled in time.',
+            [
+              'Lessons you missed out on show here, such as those stopped by '
+                  'weather or cancelled in time.',
+              ?lost.classesLine,
+            ].join(' '),
             style: grey,
           ),
         ],
@@ -66,6 +69,7 @@ class _LostCardState extends State<LostCard> {
           [
             if (count > 0) '$lessons.',
             'Pick a reason to see it month by month.',
+            ?lost.classesLine,
           ].join(' '),
           style: grey,
         ),

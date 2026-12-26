@@ -169,6 +169,29 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a colleague who holds back one coach and releases another with the same amount: the page opened before sends to neither" do
+    with_payments do
+      daniels, meis = asked, mei_asks
+      daniels.update!(amount_cents: meis.amount_cents)
+      hold = ->(withdrawal) { Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current) }
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        hold.call(meis).hold!("Bank account to check")
+        page
+        shown = css_select("form#send input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }.slice("count", "total_cents", "listed")
+        assert_equal daniels.id, shown["listed"]
+        hold.call(meis).release!
+        hold.call(daniels).hold!("The bank asked us to wait")
+
+        post approve_admin_payouts_path, params: shown
+        assert_includes back_on_the_page, "The list changed while you were looking at it. Check it and approve again."
+        assert_equal 0, Payout.count
+        post approve_admin_payouts_path, params: css_select("form#send input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+        assert_equal meis, Payout.sole.withdrawal
+      end
+    end
+  end
+
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked
@@ -327,7 +350,19 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
-          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since" ].each { assert_includes body, _1.sub("&#39;", "'") }
+          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since",
+          "Ask Daniel to change the bank account in Wallet, in the app." ].each { assert_includes body, _1.sub("&#39;", "'") }
+        number = daniel.user.whatsapp_number
+        daniel.user.update!(whatsapp_number: nil)
+        page
+        assert_select "a[href^='https://wa.me/']", 0
+        daniel.user.update!(whatsapp_number: "+12025550143")
+        page
+        assert_select "a[href='https://wa.me/12025550143']", "Open WhatsApp"
+        # Somebody who can't sign in can't change it.
+        daniel.user.update!(switched_off_at: t(SUNDAY))
+        assert_not_includes page, "Ask Daniel to change"
+        daniel.user.update!(switched_off_at: nil, whatsapp_number: number)
       end
 
       # The coach puts their bank account right. It waits for the first Sunday of the new one, and then staff send it again.
@@ -339,6 +374,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         body = page
         assert_includes body, "Waits: new bank account, since Sun 13 Dec. It can be sent from Sun 20 Dec"
         assert_not_includes body, "Send again now"
+        assert_includes body, "None of the payouts below can be sent yet: each row says why."
+        assert_not_includes body, "This list comes to"
         assert_select "form[action='#{approve_admin_payouts_path}']", 0
       end
 
@@ -406,6 +443,15 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal "requested", withdrawal.reload.status
         assert_no_enqueued_jobs
 
+        fake.balance = 139_955
+        assert_includes approve(count: 1, total_cents: 139_956), "Airwallex has S$1,399.55 and this comes to S$1,399.56. Nothing was sent"
+
+        less = "in Airwallex, less than the"
+        fake.balance = 139_956 + 50_000
+        assert_not_includes page, less
+        fake.balance -= 1
+        assert_includes page, "leaves S$499.99 #{less}"
+
         fake.balance = 139_956 + 20_000
         body = page
         assert_includes body, "leaves S$200 in Airwallex, less than the"
@@ -435,7 +481,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
       with_payments do |fake|
         body = page
-        assert_includes body, "<strong>S$0</strong> for 0 payouts"
+        assert_includes body, "None of the payouts below can be sent yet: each row says why."
         assert_not_includes body, "Approve and send"
         assert_includes approve(count: 0, total_cents: 0), "There is nothing to send."
         assert_empty fake.payouts
@@ -534,6 +580,37 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       # The link leads to the card that pays her back.
       get admin_coach_path(ben)
       assert_select "section#removal h2", "Remove this coach"
+    end
+  end
+
+  test "a closed coach with one student who waits and one who gave up their credit: the amount is the one removing sends" do
+    with_payments do |fake|
+      sign_in_approver
+      travel_to t(SATURDAY)
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+      %i[sarah_koh lisa].each do |who|
+        link = PackageLink.create!(coach_profile: ben, package: package)
+        fake.intent_becomes(Packages::Buy.new(link, users(who), now: Time.current).start[:intent_id], "SUCCEEDED")
+        link.update!(cancelled_at: Time.current)
+      end
+      close_ben
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      sarahs, lisas = %i[sarah_koh lisa].map { CreditBatch.find_by!(payer: users(_1), coach_profile: ben) }
+      sarahs.update!(given_up_at: Time.current)
+
+      page
+      both = "S$1,830.24"
+      assert_select "ul#closed-credit li", "Ben Ong: Lisa Moh has unused credit. Removing the coach pays back #{both}, " \
+                                           "S$915.12 of it for credit that students gave up by closing their account."
+      get admin_coach_path(ben)
+      assert_includes css_select("section#removal").text.squish, "#{both} goes back to 2 students."
+
+      # Lisa's credit has no payment behind it: hers is settled by hand, and Sarah's still goes back.
+      lisas.update!(package_purchase: nil)
+      page
+      assert_select "ul#closed-credit li", "Ben Ong: Lisa Moh has unused credit. It has no payment behind it, so nothing goes back for it: settle it by hand. " \
+                                           "Removing the coach pays back S$915.12 for credit that students gave up by closing their account."
     end
   end
 

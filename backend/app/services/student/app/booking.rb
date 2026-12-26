@@ -40,7 +40,7 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
+          promo: promo(page), money_line: page.money_line, weather_line: page.weather_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
       end
 
       # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as
@@ -70,17 +70,17 @@ module Student
 
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
-      # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
+      # time, for one another weekly lesson or class has in later weeks, or while the request would be refused). promo_line is what a promo code typed would take off, or
       # why it can't be used (null with no code, or no time picked); promo_refusal is that sentence only when it can't.
       # shown_cents is what the card pays as this says it, which the app sends back with the request; the weekly
-      # question has its own, for a yes. card_line and steps are
+      # question has its own, for a yes. shown is the same for the coach's rules said here and in that question. card_line and steps are
       # the screen's for this request: with no card saved, whether one is needed depends on what credit pays.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
-        card = { card_line: page.card_line(book), steps: page.steps(book) }
+        card = { weather_line: page.weather_line(book.class? ? "class" : "lesson"), card_line: page.card_line(book), steps: page.steps(book) }
         promo = book.promo_said
-        card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal)
+        card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal, shown: Requests::Book.shown(page.coach))
         return { money_line: money_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
@@ -93,7 +93,7 @@ module Student
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
-                     .merge(shown_cents: book.weekly_lesson_cents, first_time: page.first_time?) unless repeat || custom) }
+                     .merge(shown_cents: book.weekly_lesson_cents, first_time: page.first_time?) unless repeat || custom || book.weekly_taken) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and

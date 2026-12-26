@@ -17,9 +17,12 @@ module Emails
       notification.kind != "reschedule_proposed" || lesson.reschedule_requests.exists?(status: "waiting", requested_by_id: lesson.coach_profile.user_id)
     end
 
-    # The notice's own words, and for a request what the lesson's page says happens without an answer.
+    # The notice's own words, and for a request what the lesson's page says happens without an answer. nil when the lesson
+    # is over or off as the email leaves, which can be a day later, or the request is answered. A place or time that changed
+    # again since is still sent: now_line says how it is now.
     def self.message(notification)
-      return unless Emails.theirs?(notification)
+      return unless Emails.theirs?(notification) && wanted?(notification)
+      return if notification.kind == "reschedule_proposed" && old_news?(notification)
 
       words = Push::Words.for(notification) or return
 
@@ -28,7 +31,13 @@ module Emails
       else now_line(notification)
       end
       Message.new(subject: words.title, lines: [ words.body, more ].compact,
-                  button: "See the lesson", url: WebAddress.url("home/lessons/#{notification.lesson_id}"))
+                  button: button(notification), url: WebAddress.url("home/lessons/#{notification.lesson_id}"))
+    end
+
+    def self.button(notification)
+      return "See the lesson" unless notification.kind == "reschedule_proposed"
+
+      "Answer #{Copy.first_name(notification.lesson.coach_profile.user.name)}"
     end
 
     # Asked when the email goes, which can be 5 minutes after the notice: whether a later notice says all that this one

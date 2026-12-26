@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/fake_api.dart';
 import '../support/parse_example.dart' show readExample;
 import '../support/slow_answer.dart';
+import '../support/find_words.dart';
 
 const _side = '/api/v1/student';
 const _id = '00000000-0000-4000-8000-000000000001';
@@ -143,7 +144,7 @@ final List<_Case> _cases = [
     name: 'asking to move a lesson',
     routes: [Routes.studentLesson(_id), Routes.studentMove(_id)],
     button: (t) async {
-      await _tap(t, find.text('7:00 am').first);
+      await _tap(t, find.words('7:00 am').first);
       return _button('Ask Daniel');
     },
     path: '$_lesson/move',
@@ -155,7 +156,7 @@ final List<_Case> _cases = [
     name: 'reporting weather',
     routes: [Routes.studentLesson(_id), Routes.studentWeather(_id)],
     button: (t) async {
-      await _tap(t, find.textContaining('11:05 am'));
+      await _tap(t, find.textContaining('11:05\u00A0am'));
       return _button('Report weather');
     },
     path: '$_lesson/weather',
@@ -390,7 +391,7 @@ void main() {
   group('booking', () {
     Future<void> toSend(WidgetTester t, TestApp app) async {
       await _open(t, app, [Routes.studentBook('daniel-reyes')]);
-      await _tap(t, find.text('7:00 am').first);
+      await _tap(t, find.words('7:00 am').first);
       await _tap(t, _button('Next'));
     }
 
@@ -416,6 +417,27 @@ void main() {
       expect(_at(app), Routes.studentAccount);
       expect(sent(app, _booking), 1);
     });
+  });
+
+  _testPhone('booked after leaving, with a payment to approve, says so', (
+    t,
+  ) async {
+    const line = 'Your bank wants you to approve the S\$80 hold.';
+    final app = _app({
+      _booking: {
+        ..._example('booking_sent'),
+        'approve': {
+          'lesson_id': _id,
+          'line': line,
+          'web_url': 'https://hicoach.app/account/pay/$_id',
+        },
+      },
+    });
+    await _open(t, app, [Routes.studentBook('daniel-reyes')]);
+    await _tap(t, find.words('7:00 am').first);
+    await _tap(t, _button('Next'));
+    await answeredAfter(t, app, _button('Book now'), () => away(t, app));
+    expect(find.textContaining(line), findsOneWidget);
   });
 
   group('a chat', () {
@@ -500,7 +522,7 @@ void main() {
       'still told', (t) async {
     final app = _app();
     await _open(t, app, [Routes.studentLesson(_id), Routes.studentMove(_id)]);
-    await _tap(t, find.text('7:00 am').first);
+    await _tap(t, find.words('7:00 am').first);
     final refusal = slow(app);
     await t.tap(_button('Ask Daniel'));
     await t.pump();

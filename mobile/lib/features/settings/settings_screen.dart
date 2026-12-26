@@ -19,6 +19,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../auth/change_password_screen.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
@@ -279,13 +280,9 @@ class _Rules extends ConsumerWidget {
               ),
             ),
           ] else
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: HiCoachShape.space24,
-              ),
-              child: Center(
-                child: CircularProgressIndicator(color: c.emerald700),
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: HiCoachShape.space24),
+              child: Center(child: HcWaiting()),
             ),
         ],
       );

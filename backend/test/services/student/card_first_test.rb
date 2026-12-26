@@ -7,7 +7,7 @@ module Student
     NOW = "2026-12-12 08:45"
     TONIGHT = "2026-12-12 20:00"
     BY_NOW = "This lesson is cancelled if there is no card by Tue 15 Dec, 10:00 am. Add your card in Account, Your card."
-    IF_IT_STAYS = BY_NOW.sub("This lesson", "If the lesson stays at Wed 16 Dec, 10:00 am, it")
+    IF_IT_STAYS = BY_NOW.sub("This lesson", "If the lesson stays on Wed 16 Dec, 10:00 am, it")
     NO_CARD = "too soon to add a card afterwards: once you accept, the lesson is cancelled. You have no card that works: add one first, in Account, Your card."
 
     setup { lisa.update!(airwallex_customer_id: "cus_lisa") }
@@ -42,6 +42,24 @@ module Student
       end
     end
 
+    # Read at 6:55 pm, 5 minutes before the last moment for a card, and pressed 5 minutes after it.
+    test "accepting on a card read before the new time was too soon moves nothing and says what to do first" do
+      with_payments do
+        lesson.update!(cancellation_window_hours: 12)
+        request = asked("2026-12-13 19:00")
+        shown = ->(at) { RequestCard.new(request.reload, lisa, now: t(at)).choices.sole.shown }
+        press = ->(sent) { Reschedules::Answer.new(request.reload, by: lisa, accept: true, now: t("2026-12-12 19:05"), shown: sent).call }
+
+        refused = assert_raises(::Requests::Refused) { press.(shown.("2026-12-12 18:55")) }
+        assert_equal [ "shown_changed", "The new time is now too soon to put your card right afterwards, so nothing is moved yet. Put your card right first." ],
+                     [ refused.code, refused.message ]
+        assert_equal [ "waiting", t("2026-12-16 10:00") ], [ request.reload.status, lesson.reload.starts_at ]
+
+        press.(shown.("2026-12-12 19:05"))
+        assert_equal t("2026-12-13 19:00"), lesson.reload.starts_at
+      end
+    end
+
     test "with several times, it says up to which it is too soon" do
       with_payments do
         request = asked(TONIGHT, "2026-12-13 08:00", "2026-12-14 18:00")
@@ -60,7 +78,7 @@ module Student
         request = asked(TONIGHT)
         assert_equal "The new time is too soon to approve the payment afterwards: once you accept, the lesson is cancelled. " \
                      "Your bank still wants you to approve it: do that first.", page.request_card.lines.last
-        assert_equal "Your bank wants you to approve the payment for this lesson. If the lesson stays at Wed 16 Dec, 10:00 am, " \
+        assert_equal "Your bank wants you to approve the payment for this lesson. If the lesson stays on Wed 16 Dec, 10:00 am, " \
                      "approve it by Tue 15 Dec, 10:00 am, or the lesson is cancelled.", page.approve_line
         accept(request)
         assert_equal "cancelled", lesson.reload.status
@@ -77,7 +95,7 @@ module Student
         request = asked(TONIGHT)
         assert_equal "The new time is too soon to add another card afterwards: once you accept, the lesson is cancelled. " \
                      "Your card was declined: add another first, in Account, Your card.", page.request_card.lines.last
-        assert_equal "Your card was declined. If the lesson stays at Wed 16 Dec, 10:00 am, it is cancelled if there is no working card " \
+        assert_equal "Your card was declined. If the lesson stays on Wed 16 Dec, 10:00 am, it is cancelled if there is no working card " \
                      "by Tue 15 Dec, 10:00 am. Add another card in Account, Your card.", page.add_card_line
         accept(request)
         assert_equal "cancelled", lesson.reload.status
@@ -109,7 +127,7 @@ module Student
 
         request = asked("2026-12-12 19:00", "2026-12-13 07:00")
         assert_equal "These times are #{NO_CARD}", page.request_card.lines.last
-        assert_equal goes_ahead.sub("It goes", "If the lesson stays at Sat 12 Dec, 6:00 pm, it goes"), page.add_card_line
+        assert_equal goes_ahead.sub("It goes", "If the lesson stays on Sat 12 Dec, 6:00 pm, it goes"), page.add_card_line
         travel_to(t(NOW)) { Reschedules::Answer.new(request, by: lisa, accept: true, now: t(NOW), starts_at: t("2026-12-13 07:00")).call }
         hold_cards
         assert_equal "cancelled", lesson.reload.status

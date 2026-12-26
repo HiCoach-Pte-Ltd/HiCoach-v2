@@ -676,6 +676,45 @@ void main() {
       );
     });
 
+    testPhone('two taps on Accept, or one on Decline after it, send one '
+        'answer', (t) async {
+      final app = await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: answered,
+      );
+      await t.ensureVisible(find.text('Decline'));
+      await t.pumpAndSettle();
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      await t.tap(find.text('Accept new time'));
+      await t.pump();
+      await t.tap(find.text('Sending…'));
+      await t.tap(find.text('Decline'));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(app.adapter.requests.where((r) => r.method == 'POST').length, 1);
+    });
+
+    testPhone('Accept says who else was told the time is taken', (t) async {
+      await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: (_) => jsonReply(200, {
+          ...example('coach_requests'),
+          'requests_waiting': 2,
+          'declined_names': ['Priya Lim'],
+        }),
+      );
+      await tapText(t, 'Accept new time');
+      expect(
+        find.text('Lesson moved. Priya Lim was told the time is taken.'),
+        findsOneWidget,
+      );
+    });
+
     testPhone('"Lesson moved." waits until the page has the new time', (
       t,
     ) async {

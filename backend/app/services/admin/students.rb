@@ -86,7 +86,7 @@ module Admin
       used, booked = batch.credit_uses.reject(&:returned?).partition { _1.status == "used" }.map { |uses| uses.sum(&:minutes) }
       by_bank = batch.package_purchase&.card_disputes.to_a.sum(&:credit_minutes)
       { "used by lessons" => used, "kept for booked lessons" => booked,
-        "ended, not used" => (batch.expires_on < today ? batch.left_minutes : 0),
+        "#{batch.given_up_at ? 'given up when they closed their account' : 'ended'}, not used" => (batch.given_up_at || batch.expires_on < today ? batch.left_minutes : 0),
         "taken when their bank took the payment back" => by_bank,
         "turned back into money, see Payments" => batch.paid_back_minutes - by_bank }
         .filter_map { |what, minutes| "#{Copy.duration(minutes)} #{what}" if minutes.positive? }

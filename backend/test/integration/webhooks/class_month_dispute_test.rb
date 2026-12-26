@@ -137,17 +137,37 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       assert_includes page.call, "S$36 of the month you paid couldn't be sent back to your card."
       get admin_disagreements_path
       assert_select "form[action='#{again}']", count: 1
+      # Settled by hand only half an hour after it failed (Payments::SendRefund.settle_from).
+      assert_select "form[action='#{by_hand}']", count: 0
+      assert_match(/Don't pay Marcus another way before/, response.body)
+      travel 31.minutes
+      get admin_disagreements_path
       assert_select "form[action='#{by_hand}']", count: 1
 
       bank_says("CHARGEBACK", "LOST", "lost")
       assert_includes page.call, "S$36 of the month you paid isn't sent to your card, because your bank gave you S$108 of that payment back."
-      travel 31.minutes
       post by_hand, params: { note: "The bank gave back all of it.", hicoach_paid: "no" }
       assert_equal staff, refund.reload.settled_by
       assert_includes page.call, "S$36 of the month you paid was settled another way."
       post again
       assert_equal "That refund isn't waiting to be sent again.", flash[:alert]
       assert_empty @airwallex.refunds
+    end
+  end
+
+  test "HiCoach accepted the bank's enquiry about the month: staff's page opens and says how to settle a class the coach cancelled" do
+    month_partly_used do
+      bank_says("RFI", "ACCEPTED", "accepted")
+      cancelled = @month.shares.map(&:group_class).find { _1.starts_at.to_date == Date.new(2026, 12, 23) }
+      GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call
+      ClassPaymentsJob.perform_now
+      CardRefundsJob.perform_now
+      assert_equal [ [ 3600, "failed" ] ], @month.card_refunds.pluck(:amount_cents, :status)
+      assert_empty @airwallex.refunds
+      sign_in_staff
+      get admin_disagreements_path
+      assert_response :ok
+      assert_includes CGI.unescapeHTML(response.body), "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so S$36 can't be sent from here"
     end
   end
 

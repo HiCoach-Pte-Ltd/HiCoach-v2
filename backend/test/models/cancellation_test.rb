@@ -69,6 +69,14 @@ class CancellationTest < ActiveSupport::TestCase
     assert_equal 60, c.credit_back_minutes
   end
 
+  test "once HiCoach decided what goes back, a weather cancellation gives no credit of its own" do
+    c = build("weather", inside_window: true)
+    Disagreement.create!(lesson: c.lesson, side: "student", opened_by: c.lesson.payer, opened_at: now, reason: "The court was dry.",
+                         outcome: "refunded", refunded_minutes: 60, refunded_cents: 8000, decided_at: now)
+    c.lesson.reload
+    assert_equal [ true, 0 ], [ c.charged?, c.credit_back_minutes ]
+  end
+
   test "cancellations for any other reason are not charged to the student" do
     (Cancellation::REASONS - %w[student student_holiday weather]).each do |reason|
       assert_not build(reason, inside_window: true).charged?, reason

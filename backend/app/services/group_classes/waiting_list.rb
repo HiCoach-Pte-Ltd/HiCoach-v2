@@ -37,7 +37,7 @@ module GroupClasses
     # What changing the way tells the student, on hicoach.app and in the app.
     # For a child it names them. "automatic" with a place open gives it at once: then the page says it is
     # booked, so nothing is said here (nil), or the payment couldn't be held and they are off the list.
-    def self.way_notice(group_class, way, user, learner_id)
+    def self.way_notice(group_class, way, user, learner_id, now:)
       child = Learner.where(id: Family.child_ids(user)).find_by(id: learner_id.to_s)
       name = Family.first_name(child.name, user) if child
       status = GroupClassWait.where(group_class: group_class, learner_id: learner_id.to_s).in_line.last&.status
@@ -45,6 +45,8 @@ module GroupClasses
       return "A place was open, but the payment couldn't be held, so #{name || 'you'} didn't get it. Check your card, then join again." if status == "missed"
 
       if way == "automatic"
+        return "Automatic joining has stopped. We'll tell you when there's a place#{" for #{name}" if name}." unless gives?(group_class, now)
+
         return name ? "#{name} joins automatically when a place opens and it's their turn." : "You'll join automatically when a place opens and you're first in line."
       end
 
@@ -54,15 +56,21 @@ module GroupClasses
     # One of this login's learners (Family) in line changes to the other way, keeping their place in
     # line. Sent again, nothing changes. Raises Requests::Refused: class_way, class_not_in_line, and
     # for "Join automatically", which needs a saved card, payment_owed and card_needed. Whoever picks
-    # "Join automatically" pays for the place: a child's other parent then pays with their own card.
-    def self.change_way(group_class, user, learner_id, way:, now:)
+    # "Join automatically" pays for the place: a child's other parent then pays with their own card. So with shown, what
+    # the page said of the class (Page.shown), it is refused when that has changed since (shown_changed): that parent was
+    # told of no other price.
+    def self.change_way(group_class, user, learner_id, way:, now:, shown: nil)
       refuse("class_way") unless GroupClassWait::WAYS.include?(way)
       check_card!(user, now) if way == "automatic"
 
       CoachLock.with(group_class.coach_profile) do
         mine = waits(group_class).where(id: Family.waits(user).select(:id), learner_id: learner_id.to_s)
         refuse("class_not_in_line") unless mine.exists?
-        mine.where.not(way: way).update_all({ way: way, updated_at: now }.merge(way == "automatic" ? { payer_id: user.id } : {}))
+        changing = mine.where.not(way: way)
+        if shown && way == "automatic" && changing.exists?
+          Shown.check!(shown, Page.shown(group_class.reload, now), Copy.refusal("class_way_changed"))
+        end
+        changing.update_all({ way: way, updated_at: now }.merge(way == "automatic" ? { payer_id: user.id } : {}))
       end
     end
 
@@ -103,6 +111,15 @@ module GroupClasses
 
     # Whether someone in line goes before a student who joins now.
     def self.ahead?(group_class, now, line = line(group_class)) = gives?(group_class, now) && next_for(group_class, line).present?
+
+    # Those in line for this week of a weekly class that has no place every week, once the list gives nobody a place
+    # any more: a place that is free then is theirs to join, for this week only (Page, Join).
+    def self.join_this_week(group_class, now, line = line(group_class))
+      series = group_class.group_class_series
+      return [] if series.nil? || gives?(group_class, now) || spaces_every_week(series).positive?
+
+      takers(group_class, line)
+    end
 
     # The places left in this class; for a weekly class, in this week.
     def self.spaces(group_class) = group_class.capacity - group_class.joined

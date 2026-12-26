@@ -86,6 +86,18 @@ class NoShowsTest < ActiveSupport::TestCase
     assert_empty NoShows::AcceptUnanswered.new(now: t("2026-12-13 00:01")).call
   end
 
+  test "staff's history says who settled it: Daniel, who agreed, or HiCoach when nobody answered, never Lisa" do
+    step = -> { Admin::LessonTimeline.new(lesson.reload).rows.select { _1.what.start_with?("Cancelled") }.map { [ _1.what, _1.who ] } }
+    report
+    Lesson.transaction do
+      answer(true)
+      assert_equal [ [ "Cancelled (the coach didn't show up)", daniel.name ] ], step.call
+      raise ActiveRecord::Rollback
+    end
+    NoShows::AcceptUnanswered.new(now: t("2026-12-13 00:00")).call
+    assert_equal [ [ "Cancelled (the coach didn't show up: nobody answered in time)", "HiCoach" ] ], step.call
+  end
+
   test "a report that can't be settled is reported to staff, and the next one is settled all the same" do
     other = create_confirmed(learner: :sarah_koh, coach_profile: coach_profiles(:mei), starts_at: lesson.starts_at, ends_at: lesson.ends_at)
     report

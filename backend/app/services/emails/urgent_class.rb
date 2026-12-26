@@ -23,6 +23,10 @@ module Emails
       when "class_month_unpaid" then !place&.open?
       when "class_place_open"
         place&.status != "waiting" || !to_come?(place.group_class, now) || place.group_class.joined >= place.group_class.capacity
+      when "class_place_missed"
+        group_class = GroupClass.find(notification.data.fetch("group_class_id"))
+        !to_come?(group_class, now) || group_class.places.confirmed.exists?(learner_id: place&.learner_id)
+      when "class_terms_changed" then change_off?(notification)
       when "class_every_week_open" then place.nil? || GroupClasses::WaitingList.spaces_every_week(place.group_class.group_class_series) < 1
       else false
       end
@@ -32,7 +36,17 @@ module Emails
     # A place they have, with no money held or taken for it.
     def self.needs_money?(place, now) = in_class?(place, now) && !place.card_payments.exists?(status: %w[held charged])
     def self.to_come?(group_class, now) = group_class.status == "open" && group_class.starts_at > now
-    private_class_method :to_come?
+
+    # The change it tells of was called off or planned anew since, and a later notice said so ("The change from Wed 3 Feb we
+    # told you about is off."). Read last, this one would be believed.
+    def self.change_off?(notification)
+      return false unless notification.data["next_on"]
+
+      weeks = GroupClass.where(group_class_series_id: GroupClass.where(id: notification.data["group_class_id"]).select(:group_class_series_id)).ids
+      Notification.where(user_id: notification.user_id, kind: notification.kind).where("created_at > ?", notification.created_at)
+                  .any? { weeks.include?(_1.data["group_class_id"]) && _1.data["lines"].first.end_with?(GroupClasses::ChangeTerms::IS_OFF) }
+    end
+    private_class_method :to_come?, :change_off?
 
     def initialize(notification)
       @notification = notification
@@ -196,8 +210,9 @@ module Emails
       else "Your card was declined, so #{money} for #{month} isn't paid"
       end
       Message.new(subject: "Pay for #{month} to keep #{whose} place in the class",
-                  lines: [ "#{why}. It's for #{whose} place in #{title}, every #{@class.group_class_series.weekday_name}.",
-                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or the place is given up." ],
+                  lines: [ "#{why}.",
+                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or #{whose} place in #{title}, every " \
+                           "#{@class.group_class_series.weekday_name}, is given up." ],
                   button: "Pay for #{month}", url: WebAddress.url("account/pay/month/#{@place.id}"))
     end
 
@@ -210,7 +225,7 @@ module Emails
 
     def unpaid
       Message.new(subject: "#{whose.upcase_first} class on #{day} isn't paid for yet",
-                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid for yet.",
+                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time} isn't paid yet.",
                            "You can't book another lesson or join a class until it's paid." ],
                   button: "Pay now", url: WebAddress.url("account/card"))
     end

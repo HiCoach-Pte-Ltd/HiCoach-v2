@@ -28,7 +28,21 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     assert_equal 109_628, result[:total_cents]
     assert_equal "S$1,096.28 in the last 12 months", result[:total_line]
     assert_equal 48_800, result[:average_cents], "October and November only, to the whole dollar"
-    assert_equal "S$488 a month on average", result[:average_line]
+    assert_equal "S$488 a month on average, Oct to Nov", result[:average_line]
+  end
+
+  test "a coach moved from the old app reads that it isn't counted, while the period began before the move" do
+    V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-10-01 01:00"))
+    earn(40_000, "2026-10-03 11:00")
+    lines = ->(at) { %w[3m 12m 2026 all].map { trend(_1, at: t(at))[:total_line] } }
+    assert_equal [ "S$400 in the last 3 months, not counting the old app", "S$400 in the last 12 months, not counting the old app",
+                   "S$400 in 2026, not counting the old app", "S$400 in total, not counting the old app" ], lines.("2026-12-12 08:45")
+    assert_equal [ "S$0 in the last 3 months", "S$400 in the last 12 months, not counting the old app" ], lines.("2027-01-04 08:45").first(2)
+    assert_equal "S$400 in the last 12 months", lines.("2027-09-02 08:45").second, "October 2026 began on the day of the move"
+    assert_equal "S$0 in the last 12 months", lines.("2027-10-02 08:45").second
+    assert_equal "S$0 in 2027", trend("2027", at: t("2027-10-02 08:45"))[:total_line]
+    in_months = Coach::EarningsTrend.new(coach, months: [ Date.new(2026, 10, 1) ], now: t("2026-12-12 08:45")).call
+    assert_equal "S$400 in these months", in_months[:total_line], "Earnings says it above its own graph"
   end
 
   test "a month with nothing earned after the first earning shows S$0" do
@@ -94,6 +108,7 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     earn(-8_000, "2026-11-20 11:00", source: "chargeback")
     earn(99_999, "2026-11-08 11:00", coach_profile: coach_profiles(:mei))
     assert_equal [ [ "Nov", 42_000 ], [ "Dec", 0 ] ], figures(trend)
+    assert_equal "S$420 a month on average, Nov", trend[:average_line], "one month is named alone"
   end
 
   test "with only this month so far there is no average" do

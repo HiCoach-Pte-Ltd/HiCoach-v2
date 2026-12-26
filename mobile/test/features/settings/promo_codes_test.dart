@@ -310,6 +310,8 @@ void main() {
       expect(find.text("That isn't one of your codes."), findsOneWidget);
       expect(find.text('Can be typed until Sun 31 Jan'), findsOneWidget);
       expect(t.widget<OutlinedButton>(_stop).onPressed, isNotNull);
+      // It may have ended or been stopped on another phone.
+      expect(app.requestsTo('GET', _path), hasLength(2));
     });
 
     testPhone('a stopped code and an ended one have no Stop code beside a '
@@ -532,6 +534,41 @@ void main() {
       expect(find.text('Working out what you receive…'), findsNothing);
       expect(find.text('50% off'), findsOneWidget);
       expect(find.text(_receive), findsOneWidget);
+    });
+
+    testPhone('what a lesson brings is never that of the discount typed '
+        'before', (t) async {
+      final slowFirst = Completer<ResponseBody>();
+      ResponseBody off(String percent) => jsonReply(200, {
+        'discount_line': '$percent% off',
+        'receive_line': 'You receive it at $percent%.',
+      });
+      final app = _app(
+        replies: {
+          ('GET', '$_path/preview'): (o) =>
+              switch (o.queryParameters['percent_off'] as String) {
+                '5' => slowFirst.future,
+                final percent => off(percent),
+              },
+        },
+      );
+      await _openForm(t, app);
+      await t.enterText(_box('promo-value'), '5');
+      await t.pump(packageLiveDelay);
+      await t.enterText(_box('promo-value'), '50');
+      await t.pumpAndSettle(packageLiveDelay);
+      expect(find.text('You receive it at 50%.'), findsOneWidget);
+      slowFirst.complete(off('5'));
+      await t.pumpAndSettle();
+      expect(find.text('You receive it at 50%.'), findsOneWidget);
+      expect(find.text('You receive it at 5%.'), findsNothing);
+
+      // Another number: the old words go at once.
+      await t.enterText(_box('promo-value'), '20');
+      await t.pump();
+      expect(find.text('You receive it at 50%.'), findsNothing);
+      await t.pumpAndSettle(packageLiveDelay);
+      expect(find.text('You receive it at 20%.'), findsOneWidget);
     });
 
     testPhone('an amount is asked about in cents, and a coach with no rate '

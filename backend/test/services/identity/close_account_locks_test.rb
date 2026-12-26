@@ -23,10 +23,18 @@ class CloseAccountLocksTest < ActiveSupport::TestCase
   teardown do
     finish_threads
     [ Notification, LessonEvent, Cancellation ].each { _1.where(lesson_id: @lesson.id).delete_all }
+    CreditUse.where(lesson_id: @lesson.id).delete_all
     @lesson.delete
     [ GuardianLink, ParentInvite ].each { _1.where(learner_id: @child.id).delete_all } if @child
     @child&.delete
-    Notification.where(user_id: [ @user, @other ].compact.map(&:id)).delete_all
+    if @purchase
+      batch = @purchase.credit_batch
+      CoachEarning.where(package_purchase_id: @purchase.id).delete_all
+      batch.delete
+      @purchase.delete
+      @package.delete
+    end
+    Notification.where(user_id: [ @user, @other, mei.user ].compact.map(&:id)).delete_all
     @other&.delete
     CoachStudent.where(payer_id: @user.id).delete_all
     @learner.delete
@@ -78,6 +86,65 @@ class CloseAccountLocksTest < ActiveSupport::TestCase
     ActiveRecord::Base.connection.select_value(
       "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event <> 'advisory'"
     )
+  end
+
+  # Wei Ling has 3 hours of Mei's tennis credit, "Paid per lesson", and nothing asked for.
+  def with_credit
+    @lesson.update!(status: "cancelled")
+    @package = Package.create!(coach_profile: mei, sport: sports(:tennis), hours: 3, price_cents: 24_000, payout: "per_lesson")
+    @purchase = PackagePurchase.create!(package: @package, coach_profile: mei, sport: sports(:tennis), payer: @user, hours: 3, price_cents: 24_000,
+                                        expiry_weeks: 52, payout: "per_lesson")
+    Packages::Buy.grant(@purchase, charged_cents: 24_000, now: now)
+    Identity::CloseAccount.new(@user, now: now, ends_credit: true).call.dig(:confirm, :credit)
+  end
+
+  def close_with(seen) = Identity::CloseAccount.new(User.find(@user.id), now: now).close!("CLOSE", credit: seen)
+  def expired = CoachEarning.where(package_purchase: @purchase, source: "package_credit_expired").count
+
+  test "two phones close at the same moment: the credit is given up once, by the one that closed" do
+    seen = with_credit
+    at_the_lock = gate
+    answers = Queue.new
+    holder_ready = Queue.new
+    holder = on_its_own_connection { CoachLock.with(mei) { holder_ready << true; at_the_lock.pop } }
+    holder_ready.pop(timeout: 5)
+    phones = Array.new(2) do
+      on_its_own_connection do
+        close_with(seen)
+        answers << :closed
+      rescue Identity::Access::Refused
+        answers << :refused
+      end
+    end
+    wait_until("both closings wait for Mei's lock") { waiting_for_a_coach == 2 }
+    at_the_lock << true
+    assert [ holder, *phones ].all? { _1.join(15) }, "something is still waiting for a lock"
+
+    assert_equal %i[closed refused], Array.new(2) { answers.pop(timeout: 1) }.sort
+    assert_equal [ now, 0 ], [ @purchase.credit_batch.reload.given_up_at, expired ]
+  end
+
+  test "the coach books on the credit at the same moment: the closing sees the lesson, and no credit ends" do
+    seen = with_credit
+    booked = Queue.new
+    go = gate
+    coach = on_its_own_connection do
+      CoachLock.with(mei) do
+        Lesson.find(@lesson.id).update!(status: "confirmed")
+        booked << true
+        go.pop
+      end
+    end
+    assert booked.pop(timeout: 5), "the booking never got Mei's lock"
+    refused = nil
+    closing = on_its_own_connection { refused = assert_raises(Requests::Refused) { close_with(seen) } }
+    wait_until("the closing waits for Mei's lock") { waiting_for_a_coach == 1 }
+    go << true
+
+    assert [ coach, closing ].all? { _1.join(15) }, "something is still waiting for a lock"
+    assert_equal "close_outstanding", refused.code
+    assert_equal [ nil, 0 ], [ @purchase.credit_batch.reload.given_up_at, expired ]
+    assert_nil @user.reload.closed_at
   end
 
   test "both parents close in the same second: the second one sees that the first has gone, and the birth year goes" do

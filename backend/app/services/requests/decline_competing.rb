@@ -14,11 +14,11 @@ module Requests
   # declined only when none of its times can still be picked (Reschedules::Answer.free?); otherwise
   # the time taken shows as "No longer free" and the others stay on offer. A booking offering several
   # times (another time for a skipped week) is treated the same way (AcceptBooking.free?).
-  # A one-off class that everybody has left doesn't hold its time, and whoever left it late pays
-  # nothing once the time is taken (GroupClasses::LateCancel.free).
+  # A one-off class nobody is in doesn't hold its time: it closes, and the coach is told (GroupClasses::TimeTaken). Whoever
+  # left it late pays nothing then (GroupClasses::LateCancel.free).
   # Competing means sharing at least a minute (Overlap). Call it inside CoachLock.with.
   module DeclineCompeting
-    # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), or a list
+    # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), the class made from it, or a list
     # of records to leave alone (an accepted reschedule request and the lesson it moves).
     # Returns the names of the people told their request was declined (the payers: for a child's
     # lesson, the parent), each once.
@@ -34,6 +34,13 @@ module Requests
       occurrences = Series::Occurrences.new(series)
       occurrences = Series::WeeksIn.new(occurrences, usual_dates) if usual_dates
       decline(coach_profile, SeriesWanted.new(occurrences, now), Array(except), now)
+    end
+
+    # Only the classes nobody is in at a time that is taken, for what takes a time without declining the requests for it:
+    # a week the daily jobs make (Series::Extend, GroupClasses::ExtendWeekly), a lesson that is back on after a holiday,
+    # and a weekly lesson staff make longer.
+    def self.close_classes(coach_profile, starts_at:, ends_at:, now:)
+      CoachLock.with(coach_profile) { empty_classes(coach_profile, TimeWanted.new(starts_at, ends_at), [], now) }
     end
 
     # The names of the people whose request call would decline, changing nothing, for a form to say
@@ -108,13 +115,19 @@ module Requests
 
     def self.decline(coach_profile, wanted, except, now)
       CoachLock.with(coach_profile) do
-        left_classes(coach_profile, wanted)
         told = bookings(coach_profile, wanted, except, now) +
                series(coach_profile, wanted, except, now) +
                reschedules(coach_profile, wanted, except, now) +
                lesson_links(coach_profile, wanted, except, now)
+        empty_classes(coach_profile, wanted, except, now)
         told.uniq
       end
+    end
+
+    # Whoever left one late is freed first, while it is still open.
+    def self.empty_classes(coach_profile, wanted, except, now)
+      left_classes(coach_profile, wanted)
+      (wanted.lessons(GroupClasses::TimeTaken.empty(coach_profile, now: now)) - except).each { GroupClasses::TimeTaken.call(_1) }
     end
 
     def self.bookings(coach_profile, wanted, except, now)
@@ -204,6 +217,6 @@ module Requests
                     data: { starts_at: starts_at.in_time_zone.iso8601, ends_at: ends_at.in_time_zone.iso8601 })
     end
 
-    private_class_method :names, :decline, :bookings, :series, :reschedules, :lesson_links, :left_classes, :overlapping, :close, :tell
+    private_class_method :names, :decline, :bookings, :series, :reschedules, :lesson_links, :empty_classes, :left_classes, :overlapping, :close, :tell
   end
 end

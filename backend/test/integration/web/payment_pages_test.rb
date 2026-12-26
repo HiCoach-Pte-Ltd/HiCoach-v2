@@ -208,6 +208,26 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "moved to exactly 6 days ahead while the bank's form is open: the money stays held, and the page says so" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        lesson.reload.move_to!(Time.current + 6.days, Time.current + 6.days + 1.hour)
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Payment for Fri 18 Dec, 8:45 am approved. S$80 is held on your card, not taken."
+
+        CardHoldsJob.perform_now
+        assert_not_includes fake.released, intent_id
+      end
+    end
+  end
+
   test "moved more than 6 days ahead while the bank's form is open: the page says the money is let go and held again later" do
     give_card(sarah)
     lesson = sarahs_lesson
@@ -538,7 +558,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
           get page
           assert_select "##{id}-start[data-done=?]", done
           assert_select "##{id}-status[role=status]"
-          assert_includes response.body, "This is taking too long to open. Check your connection, then try again."
+          assert_includes response.body, "This is taking too long to open. Check your connection, or turn off your ad blocker for this page, then try again."
           # No answer from HiCoach is said in HiCoach's words, and the finished form's check can be sent again.
           assert_select "script", text: /couldn\\'t be reached\. Check your connection, then try again/
           assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/

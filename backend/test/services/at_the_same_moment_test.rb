@@ -363,6 +363,17 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal 2, @bank.held.size
   end
 
+  test "a week of a weekly class given up twice at once: only that week is, and nothing is charged" do
+    group_class = class_of_two(repeats: true)
+    joins(group_class, @ann).call
+    second = group_class.group_class_series.group_classes.order(:starts_at).second
+    leaves = -> { GroupClasses::Leave.new(GroupClass.find(second.id), ann, learner_id: own(@ann).id, scope: "this_class", now: now, shown_cost: "0").call }
+    assert_equal [ Copy.refusal("class_no_place"), "done" ].sort, at_once(leaves, leaves).map(&:to_s).sort
+    weeks = group_class.group_class_series.group_classes.order(:starts_at)
+    assert_equal [ 1, 0, 1 ], weeks.first(3).map(&:joined)
+    assert_empty GroupClassPlace.late
+  end
+
   test "the waiting list gives the last place as another student joins: the one in line gets it" do
     group_class = class_of_two
     cat = student("Cat")
@@ -520,7 +531,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
 
   test "a package renews as the payment she approved by hand arrives, in either order: it is paid once" do
     2.times do |i|
-      empty_the_database(but: [ Sport, Fee ])
+      empty_the_database(but: [ Sport, Fee, RenewalSwitch ])
       Payments.gateway = @bank = Books::Bank.new
       @mia = coach("Mia Seah", "mia-seah")
       @ann = student("Ann")

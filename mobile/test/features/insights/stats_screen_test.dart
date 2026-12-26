@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart' show slow;
 import '../home/earnings_trend_test.dart' show testPhone;
 import 'earnings_screen_test.dart' show earningsApp, open, tap;
 
@@ -102,6 +103,27 @@ void main() {
     await tap(t, find.byKey(ValueKey('contact-${alex['learner_id']}')));
     expect(find.text('64% taken'), findsNothing);
     expect(find.text('Send a package'), findsWidgets);
+  });
+
+  testPhone('Message pressed twice opens one chat, and says why when it '
+      "can't", (t) async {
+    const chats = '/api/v1/coach/conversations';
+    final app = earningsApp();
+    await openStats(t, app);
+    final ravi = (_stats()['contacts'] as List).first as Map;
+    final message = find.byKey(ValueKey('contact-${ravi['learner_id']}'));
+    await t.ensureVisible(message);
+    await t.pumpAndSettle();
+    final answer = slow(app);
+    await t.tap(message);
+    await t.pump();
+    await t.tap(message);
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', chats), hasLength(1));
+    // No chat opens in this app: the refusal is said.
+    expect(find.text('test message for not_found'), findsOneWidget);
   });
 
   testPhone('the booking page, the students and the weather', (t) async {

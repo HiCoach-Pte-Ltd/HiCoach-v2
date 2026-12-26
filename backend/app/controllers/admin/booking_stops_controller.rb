@@ -8,10 +8,17 @@ module Admin
 
     # DELETE /students/:student_id/booking_stop
     def destroy
-      act { BookingStops.lift(student, by: current_staff, now: Time.current) && "#{student.name} can book again." }
+      act { BookingStops.lift(student, by: current_staff, now: Time.current) && lifted }
     end
 
     private
+
+    # Somebody whose account is off can't book yet either.
+    def lifted
+      return "#{student.name} can book again." unless Identity::Access.refused?(student)
+
+      "The stop is lifted. #{student.name} still can't book: the account is #{Identity::Access.shut_how(student)}."
+    end
 
     def student = @student ||= Students.all.find(params[:student_id])
 

@@ -42,6 +42,15 @@ module Prices
       count == 1 ? "1 weekly lesson isn't changed. Its student has been told." : "#{count} weekly lessons aren't changed. Their students have been told."
     end
 
+    # A weekly lesson that began after the coach saw the list: [] or a line each.
+    def self.unlisted(series)
+      names = Copy.line_names(series.map { _1.learner.name })
+      series.map do |it|
+        "#{names.fetch(it.learner.name)}'s weekly lesson, #{series_when(it)}, wasn't on the list you saw, so it keeps #{rate(it.rate_cents)}. " \
+          "To change it too, set the rate again and pick it."
+      end
+    end
+
     # The packages priced as a discount off the rate, which follow it: [] or one line.
     def self.packages(count)
       return [] if count.zero?

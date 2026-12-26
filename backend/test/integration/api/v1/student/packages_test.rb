@@ -41,7 +41,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Your packages", "Daniel Reyes", nil ], [ body["title"], coach["name"], body["none_line"] ]
     assert_equal [ "10 h of credit until 11 Dec 2027" ], coach["credit_lines"]
     assert_equal [ { "id" => @purchase.id, "line" => "Your 10 hours of tennis renews automatically.", "button" => "Turn off",
-                     "auto_renew" => true, "renew_now_line" => nil, "shown_cents" => nil, "api_path" => off_path, "web_url" => nil } ],
+                     "auto_renew" => true, "renew_now_line" => nil, "shown_cents" => nil, "shown" => nil, "api_path" => off_path, "web_url" => nil } ],
                  coach["packages"]
 
     get "/api/v1/student/home", headers: lisa_headers

@@ -70,7 +70,7 @@ void main() {
       'Day off',
       'Pick a time',
       "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson "
-          'stays at Sat 12 Dec, 11:00 am.',
+          'stays on Sat 12 Dec, 11:00 am.',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -228,7 +228,7 @@ void main() {
     expect(
       find.text(
         "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson "
-        'stays at Sat 12 Dec, 11:00 am.',
+        'stays on Sat 12 Dec, 11:00 am.',
       ),
       findsOneWidget,
     );
@@ -237,10 +237,12 @@ void main() {
   testPhone('sending posts and returns to the lesson showing "Request sent '
       'to Lisa"', (t) async {
     final app = await openPicker(t, proposeReply: sentReply);
+    final readAgain = await holdPages(t, app);
     await t.tap(find.text('9:00 am'));
     await t.pumpAndSettle();
     await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
     await t.pumpAndSettle();
+    expect(readAgain(), ['home', 'schedule', 'requests']);
     final post = app
         .requestsTo(
           'POST',

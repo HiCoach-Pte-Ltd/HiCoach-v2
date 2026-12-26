@@ -130,6 +130,17 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     assert_equal [ held, [ "Withdrawal goes on", "Your withdrawal of #{sum} is no longer on hold. To be paid on Sun 13 Dec." ] ], news.call
   end
 
+  test "a coach whose account is switched off isn't told that staff hold a payout back, or let it go" do
+    asked = travel_to(saturday) { Coach::Withdraw.new(daniel, now: saturday).call }
+    daniel.user.update_columns(switched_off_at: saturday)
+    travel_to(saturday) do
+      hold = Payouts::Hold.new(asked.reload, by: approver, now: saturday)
+      hold.hold!("Two accounts with one name")
+      hold.release!
+    end
+    assert_empty Notification.where(user: daniel.user, kind: %w[payout_held payout_released])
+  end
+
   test "an Airwallex balance of exactly the total is enough" do
     with_payments do |fake|
       fake.balance = 139_956
@@ -272,7 +283,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
   test "a try that stopped half way, with its server, is taken up again" do
     with_payments do |fake|
       payout = approved
-      payout.update_columns(sending_since: sunday + 3.minutes)
+      payout.update_columns(sending_since: sunday + 10.seconds)
       every_five_minutes(sunday + 5.minutes)
       assert_empty fake.payouts, "that try may still be with Airwallex"
       every_five_minutes(sunday + 10.minutes)
@@ -317,6 +328,8 @@ class PayoutsSendingTest < ActiveSupport::TestCase
           assert_match(/\ACan be sent again from .+ am\. HiCoach first makes sure/, Payouts::List.new(now: Time.current).due.sole.waits_for)
           assert_equal "There is nothing to send.", assert_raises(Admin::Refused, &approve).message
         end
+        assert_equal sunday + 35.minutes, payout.waits_until(sunday + 35.minutes - 1.second)
+        assert_nil payout.waits_until(sunday + 35.minutes), "30 minutes after it failed"
         travel_to(sunday + 36.minutes) do
           fake.stub(:find_payout, ->(_) { raise Payments::Unavailable, "down" }) do
             assert_match(/\AAirwallex couldn't be reached to check .+ Nothing was sent/, assert_raises(Admin::Refused, &approve).message)
@@ -645,6 +658,21 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a transfer Airwallex cancels after the bank refused it keeps the bank's reason, and the coach is told once" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "90701: Account closed")
+      Payouts::Sync.new(payout, now: sunday).call
+      fake.payout_becomes(payout.airwallex_id, "CANCELLED")
+      Payouts::Sync.new(payout, now: sunday).call
+      assert_equal [ "failed", "90701: Account closed", "CANCELLED" ], payout.reload.values_at(:status, :failure_reason, :airwallex_status)
+      Payouts::Sync.new(payout, now: sunday).call
+      assert_equal "90701: Account closed", payout.reload.failure_reason, "asked once more"
+      assert_equal 1, told("payout_failed")
+    end
+  end
+
   test "a paid transfer is asked after for three days, and a cancelled one has failed" do
     with_payments do |fake|
       payout = approved
@@ -707,6 +735,9 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       assert_equal [ "failed", 139_956 ], payout.values_at(:status, :amount_cents)
       assert_empty CoachEarning.where(withdrawal: withdrawal), "its earnings can be withdrawn again later"
       assert_not_includes Withdrawal.to_send.or(Withdrawal.unpaid), withdrawal
+
+      assert_equal [ 0, "Couldn't be paid. It isn't sent again: the S$1,399.56 covers a payment a student gets back" ],
+                   Coach::Wallet.new(daniel, now: sunday + 2.hours).withdrawals_page(1)[:withdrawals].first.values_at(:amount_cents, :line)
 
       # Airwallex says it again: nothing comes back to life, and nobody is told twice.
       Payouts::Sync.new(payout, now: sunday + 3.hours).call

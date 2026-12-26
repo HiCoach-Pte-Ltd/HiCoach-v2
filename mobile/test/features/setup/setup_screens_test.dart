@@ -294,10 +294,15 @@ void main() {
       await open(t, app, Routes.setupSport);
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
-      // It asks first; "Keep it" sends nothing.
+      // It asks first; "Keep it", or a tap beside the question, sends nothing.
       expect(find.text('Stop teaching Pickleball?'), findsOneWidget);
       await t.tap(find.text('Keep it'));
       await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Stop teaching Pickleball'));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      expect(find.text('Stop teaching Pickleball?'), findsNothing);
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
         isEmpty,
@@ -636,6 +641,26 @@ void main() {
         find.text('Mon 1 Feb has your usual hours again.'),
         findsOneWidget,
       );
+    });
+
+    testPhone('says why the usual hours on a date were refused', (t) async {
+      final app = setupApp(
+        replies: {
+          ('DELETE', '/api/v1/coach/weekly_hours/other_dates/2027-02-01'): (
+            _,
+          ) => errorReply(422, 'invalid_hours'),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.scrollUntilVisible(
+        find.text('Use usual hours'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(find.text('Use usual hours'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for invalid_hours'), findsOneWidget);
+      expect(find.text('Mon 1 Feb'), findsOneWidget);
     });
 
     testPhone('shows each day; a changed day is saved with the whole week', (

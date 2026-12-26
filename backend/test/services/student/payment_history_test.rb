@@ -101,6 +101,33 @@ module Student
       assert_equal [ 3, "Total S$750", nil ], [ shown.size, page.months.sole.total_line, page.months.sole.ways_line ]
     end
 
+    test "credit nobody booked by its last day is said on that day, S$0, but not what a lesson still holds" do
+      bought = package(75_000, "2026-12-01 09:00")
+      batch = give_credit(lisa, 240, source: "package", package_purchase: bought, expires_on: "2026-12-31")
+      assert_equal %w[used reserved], [ [ "2026-12-08 09:00", "completed" ], [ "2027-01-05 09:00", "confirmed" ] ].map { |at, status|
+        held = lesson(at, status: status, reserved_credit_minutes: 60)
+        CreditUse.where(lesson: held).delete_all
+        CreditUse.create!(credit_batch: batch, lesson: held, minutes: 60, status: status == "completed" ? "used" : "reserved").status
+      }
+      give_credit(lisa, 30, source: "waiver", expires_on: "2026-12-30", paid_back_minutes: 30)
+      expired = -> { rows.select { _1.lines.last.include?("expired") } }
+      assert_empty expired.call, "it can still be booked with on its last day, and what went back as money didn't expire"
+
+      travel_to t("2027-01-01 00:01")
+      assert_equal [ [ "Thu 31 Dec", "Tennis credit with Daniel", nil, "2 credits expired unused, from 10 hours of tennis bought on Tue 1 Dec", "S$0" ] ], expired.call.map { words(_1) }
+      assert_equal "Total S$750", page.months.sole.total_line
+      assert_empty rows(users(:james_wu)), "each login sees its own"
+    end
+
+    test "an hour that came back is taken off credit already past its last day, not off credit that ends that day" do
+      used = lesson("2026-12-14 09:00", status: "cancelled")
+      give_credit(lisa, 60, expires_on: "2026-12-10")
+      give_credit(lisa, 30, expires_on: "2026-12-12")
+      give_credit(lisa, 60, source: Credits::KEPT_SOURCE, lesson: used, added_at: t("2026-12-12 09:00"), expires_on: "2027-01-09")
+      expired = rows.select { _1.lines.last.include?("expired") }
+      assert_equal [ [ "Sat 12 Dec", "0.5 credits expired unused" ] ], expired.map { [ _1.day, _1.lines.last[/\A.*unused/] ] }
+    end
+
     test "a refund counts once it hasn't failed, and money a bank took back comes off" do
       paid = charge(lesson("2026-12-08 09:00"), 8000, "2026-12-08 10:00")
       refund(paid, 1000, "2026-12-09 09:00", status: "sent")

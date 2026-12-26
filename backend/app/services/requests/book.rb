@@ -41,7 +41,9 @@ module Requests
   #
   # The page and the app send back what they said the card pays (shown_cents, from the method of that name). When
   # that has changed since, because the coach's rate changed or credit was used or ran out, nothing is made or held
-  # (book_price_changed) and the page shows it as it is now.
+  # (book_price_changed) and the page shows it as it is now. The same goes for the coach's rules that the page said and
+  # the lesson then keeps (shown; shown_changed): until when cancelling is free, and what counts when weather stops it.
+  # And for a distance charge they said isn't charged when no trip is made (place_shown; book_charge_changed).
   #
   # A promo code (promo_code; spec, "Promo codes", the rules of 21 Dec 2026): one of the coach's own, typed on
   # the page. A login uses a code once, so it comes off one lesson: the earliest lesson asked for that a card
@@ -60,12 +62,13 @@ module Requests
   # than the coach's minimum notice; for a custom time, any time that isn't CustomTime :free),
   # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
+  # book_weekly_taken (repeat for a time another weekly lesson or class of the coach has in later weeks: weekly_taken),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request; or the child's other parent asked for it for the same child),
   # card_declined, card_still_checked (a second press whose wait for the first's card was stopped: BookingHolds.wait_for),
   # card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
-  # book_price_changed.
+  # book_price_changed, shown_changed.
   class Book
     HORIZON_DAYS = 28
     # The lengths a student picks from, in minutes (Joshua, 11 Dec 2026); the page opens on 1 h.
@@ -120,6 +123,17 @@ module Requests
     # (S$120 for 1 h 30 min at S$80 an hour).
     def self.price_cents(coach_sport, length) = Lesson.price_cents_for(coach_sport.hourly_rate_cents, length)
 
+    # What the page says of the coach's rules that a lesson keeps from its booking, to compare and never to show: free
+    # cancelling (Student::CancelLine.before), and the weather rule, where the page says one (Weather.booking_line).
+    def self.shown(coach_profile)
+      minute = coach_profile.cancellation_night_before_minute
+      [ minute ? "night#{minute}" : "hours#{coach_profile.cancellation_window_hours}",
+        coach_profile.weather_step_minutes == WeatherReport::WHOLE_LESSON ? "whole" : "part" ].join("-")
+    end
+
+    # The same of the coach's distance charge for the place picked: whether it is charged when no trip is made.
+    def self.place_shown(coach_profile) = coach_profile.surcharge_when_no_trip ? "kept" : "dropped"
+
     # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
     NEW_CHILD = "new".freeze
 
@@ -133,11 +147,12 @@ module Requests
     # arrive twice (a second press, a bad connection): when every lesson or weekly request it asks for
     # already waits for the coach exactly as asked, call answers with those and makes, holds and tells
     # nothing new. shown_cents: what the page said the card pays, as it was sent; nil from an app build that doesn't
-    # send it, and while the page had no amount to show, and then nothing is compared.
+    # send it, and while the page had no amount to show, and then nothing is compared. shown and place_shown: what it said
+    # of the coach's rules and of the distance charge (Book.shown, Book.place_shown), compared in the same way.
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, title: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
-                   custom: nil, again: false, promo_code: nil, shown_cents: nil)
+                   custom: nil, again: false, promo_code: nil, shown_cents: nil, shown: nil, place_shown: nil)
       @user = user
       @coach = coach_profile
       # A suggested start is on its day too, so the page can send it twice.
@@ -162,6 +177,8 @@ module Requests
       @again = again
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
+      @shown_rules = shown.presence
+      @place_shown = place_shown
     end
 
     def call
@@ -198,17 +215,20 @@ module Requests
           raise Refused.new("book_asked_already", Copy.other_parent_asked(other.name, learner.name)) if other
         end
         next waiting if waiting
+        taken = @repeat ? weekly_taken : nil
+        raise Refused.new("book_weekly_taken", Copy.book_weekly_taken(taken.starts_at)) if taken
 
         # Read again under the lock, so the price kept on the lessons is the one compared below.
         coach_sport = coach_sport!
         @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
         lesson_for_code(code, planned) if code && !@repeat
+        price_changed = Payments.on? && @shown && @shown != shown_cents.to_s
+        check_rules!(price_changed)
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if card_needed?
-        compare = Payments.on? && @shown
-        refuse("book_price_changed") if compare && @shown != shown_cents.to_s
-        credit = planned.map(&:reserved_credit_minutes) if compare && !@repeat
+        refuse("book_price_changed") if price_changed
+        credit = planned.map(&:reserved_credit_minutes) if Payments.on? && @shown && !@repeat
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
         check_credit_taken!(records) if no_card? && !@repeat
@@ -297,6 +317,13 @@ module Requests
       nil
     end
 
+    # The minutes of the lessons asked for that the card pays, for the line about those packages.
+    def card_minutes
+      planned.sum { Lessons::Payment.new(_1, now: @now).card_minutes }
+    rescue Refused
+      0
+    end
+
     # The same for a weekly request, whose weeks use up all the credit there is: the price of the first package that
     # then renews.
     def weekly_renewal_cents
@@ -323,6 +350,16 @@ module Requests
       [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first, at_once: at_once) ]
     rescue Refused
       [ 0, renewals_for(0) ]
+    end
+
+    # The first lesson asked for that the coach couldn't accept as a weekly one, or nil. The week one of the coach's
+    # weekly lessons left free, cancelled, moved or skipped, is offered like any other start, and can only be booked
+    # once (AcceptSeries: held_by_series, held_by_class). nil while the request would be refused, which has its own words.
+    def weekly_taken
+      lessons = self.class.once_a_week(planned.map { [ _1.starts_at, _1 ] }).map(&:last)
+      (lessons - first_weeks(lessons).map(&:first)).first
+    rescue Refused
+      nil
     end
 
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
@@ -426,6 +463,19 @@ module Requests
 
     def no_card? = Payments.on? && @user.usable_card(Credits.today(@now)).nil?
 
+    # The lesson keeps the coach's rules as they are in @coach, so those are the ones compared with what the page said.
+    def check_rules!(price_changed)
+      if @place_shown == "dropped" && @pick&.quote&.charged? && @coach.surcharge_when_no_trip
+        raise Refused.new("book_charge_changed", Copy.book_charge_no_trip(@coach))
+      end
+      return unless @shown_rules
+
+      now = self.class.shown(@coach)
+      cancelling, weather = @shown_rules.split("-").zip(now.split("-")).map { |said, is| said != is }
+      Shown.check!(@shown_rules, now, Copy.shown_changed([ ("the price" if price_changed), ("how long you can cancel for free" if cancelling),
+                                                           ("what counts when weather stops a lesson" if weather) ], "booked"))
+    end
+
     # A lesson takes its credit by the time it is saved (Lesson#settle_credit), and the credit's last day can end after
     # the request began: then a card is needed after all, and what is said from here on goes by the new day.
     def check_credit_taken!(lessons)
@@ -508,8 +558,12 @@ module Requests
       raise Refused.new("promo_code", e.message)
     end
 
+    # Credit pays before the card, so a week it pays for in full isn't at the code's price.
     def weekly_promo(code, coach_sport, runs)
-      Copy.promo_weekly(code, self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round))
+      line = Copy.promo_weekly(code, self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round))
+      return line unless Payments.on? && planned.sum(&:reserved_credit_minutes).positive?
+
+      "#{line} Your credit pays first, and #{code.code} only comes off what your card pays."
     end
 
     # Counts the use and puts the code on the record that takes it.

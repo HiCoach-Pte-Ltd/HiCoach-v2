@@ -14,11 +14,12 @@ module Admin
       @approver = StaffMember.approves_payouts?(current_staff)
     end
 
-    # POST /payouts/approve {count, total_cents}: what the page showed, so a list that has changed
+    # POST /payouts/approve {count, total_cents, listed}: what the page showed, so a list that has changed
     # since isn't sent unseen.
     def approve
       act do
-        sent = Payouts::Approve.new(staff: current_staff, now: Time.current).call(count: params[:count], total_cents: params[:total_cents])
+        sent = Payouts::Approve.new(staff: current_staff, now: Time.current).call(count: params[:count], total_cents: params[:total_cents],
+                                                                                             listed: text_param(:listed))
         left = params[:count].to_i - sent.size
         [ "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
           "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each.",

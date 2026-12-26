@@ -20,11 +20,13 @@
     "api_path": "/api/v1/student/package_links/K7QM4-XP2RD/buy",
     "blocked": null,
     "shown_cents": 95500,
+    "shown": "52+0",
     "latest_purchase": "none",
     "auto_renew": {
       "label": "Renew automatically",
       "hint": "When your last hour is booked, we buy this package again, if Daniel's price is the same or lower. If it has gone up, or the credit then lasts shorter, we ask you first. We tell you when you have 1 hour left. You can turn this off in Your packages.",
-      "checked": true
+      "checked": true,
+      "offered": true
     },
     "promo": {
       "row": "Promo code",
@@ -38,6 +40,7 @@
     },
     "payment_line": "S$955 is taken from your card now for 10 hours of tennis with Daniel.",
     "paying_with": "Paying with Visa ending 4242",
+    "shown_card": "Visa ending 4242",
     "card_url": "https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD",
     "button": "Pay S$955"
   },

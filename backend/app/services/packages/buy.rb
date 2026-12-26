@@ -40,7 +40,9 @@ module Packages
   #   can't say or won't cancel, the new press is refused and nothing is charged.
   # - Money is only ever taken for a try that is "starting", under the coach's lock, with the try read again.
   # - The page and the app send back the price their button was written with (shown_cents). A try whose price
-  #   is no longer that is refused before anything is recorded or asked of the card.
+  #   is no longer that is refused before anything is recorded or asked of the card. So is one whose credit would last
+  #   longer or shorter than they said (shown). Only a press is compared, never a payment that finishes later: a
+  #   purchase keeps the weeks it was made with.
   # - All of this counts for a login and a package, not for a link: the coach can have sent the package twice. An earlier
   #   payment they were never told went through is the answer to the next press (untold), and nothing is charged.
   #
@@ -68,22 +70,33 @@ module Packages
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
 
-    # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
+    # auto_renew: the student left "Renew automatically" checked (Renew); never kept while staff have it off, as no page
+    # shows the box then. promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
+    # shown: how long the page they pressed on said the credit lasts, and what renewing takes besides the price (Buy.shown);
+    # nil from an app build that doesn't send it.
+    # shown_card: the card it named, the same (Shown.check_card!). Not for the bank's form or PayNow, where they pay with what they pick there.
     # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
     # (ask_first); nil from any other press. latest_purchase: which was their newest purchase of the package as
     # the page they pressed on was drawn, or as they were asked (Buy.latest_purchase).
-    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, have_minutes: nil, latest_purchase: nil)
+    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, shown: nil, shown_card: nil, have_minutes: nil, latest_purchase: nil)
       @link = link
       @user = user
       @now = now
-      @auto_renew = auto_renew
+      @auto_renew = auto_renew && RenewalSwitch.on?
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
+      @shown_weeks, @shown_again = shown.presence&.split("+", 2)
+      @shown_card = shown_card
       @have = have_minutes.to_s[/\A\d+\z/]&.to_i
       @latest = latest_purchase.to_s.presence
     end
+
+    # What the page says of the package beside its price, to compare and never to show, "52+15000". The weeks, not "Use
+    # it by": that day moves on by itself each night, and a page left open overnight then only gives a day more. Then what
+    # it takes from the card besides, once it renews (RenewsAgain::Said#shown).
+    def self.shown(package, again) = "#{package.expiry_weeks}+#{again.shown}"
 
     # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
     # page which says so differs from a press that says nothing.
@@ -120,7 +133,7 @@ module Packages
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
     # package_owed, package_renewing(_late), package_renewed, package_stopped, package_have_some, package_card_needed, package_card_declined, package_card_changed, package_needs_approval,
-    # card_hold_unavailable, package_price_changed, package_still_checked, or promo_code with why the code can't be used).
+    # card_hold_unavailable, package_price_changed, shown_changed, package_still_checked, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
         give_up_earlier unless bought
@@ -131,6 +144,7 @@ module Packages
         check!
         card = @user.usable_card(Credits.today(@now))
         refuse("package_card_needed") unless card && @user.airwallex_customer_id
+        Shown.check_card!(@shown_card, card)
         purchase = open_purchase
         # The code took the whole price: the credit is given, and nothing goes through Airwallex.
         next told(purchase) if purchase.paid?
@@ -389,6 +403,21 @@ module Packages
                          "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the #{purchase.paynow? ? "bank account" : "card"}.")
       purchase.card_refunds.create!(amount_cents: purchase.due_cents)
       CardRefundsJob.perform_later
+      tell_sent_back(purchase)
+    end
+
+    # They can have closed the page long ago: a PayNow code is still paid after its try was given up. A notice that can't
+    # be written is reported, and never undoes the refund: nothing looks at a failed try again.
+    def self.tell_sent_back(purchase)
+      return if Identity::Access.refused_now?(purchase.payer)
+
+      PackagePurchase.transaction(requires_new: true) do
+        Notify.record(user: purchase.payer, kind: "package_money_back",
+                      data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
+                              sport_name: purchase.sport.name, amount_cents: purchase.due_cents, paynow: purchase.paynow? || nil }.compact)
+      end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { money_back_not_told: "PackagePurchase #{purchase.id}" })
     end
 
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
@@ -402,6 +431,8 @@ module Packages
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
       refusal ||= paid_the_other_way?(purchase)
+      # Staff turned renewals off since its price was held. Renew.cut_short then tells the student.
+      refusal ||= Renew::NOT_FINISHED if purchase.renewed_from_id && !RenewalSwitch.uncached { RenewalSwitch.on? }
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
       # Switched off since they approved it: no card of a switched-off account is charged. The payer
       # is as the database has them now: settle has just read the purchase again.
@@ -596,17 +627,20 @@ module Packages
     # One that turned out paid is the answer: the link is bought, and nothing more is asked of the card. It
     # renews as this press says, the last thing the student chose; that is written first, because a small
     # package can be used up, and renew, the moment it is paid. A hold is only taken when it is for what this
-    # press showed: the same amount, for credit that lasts as long. A press that sends no amount (an older app)
-    # lets it go and pays today's price. When Airwallex can't say, Payments::Unavailable is raised and nothing
-    # is charged. A PayNow code Airwallex won't cancel can still be paid until it runs out, so they are told that.
+    # press showed: the same amount, for credit that lasts as long, there and in the package as it is now, and with
+    # nothing more to renew for at once.
+    # A press that sends no amount (an older app) lets it go and pays today's price. When Airwallex can't say,
+    # Payments::Unavailable is raised and nothing is charged. A PayNow code Airwallex won't cancel can still be paid until it runs out, so they are told that.
     # A link they can't buy through ends no payment begun through another. Once one turned out paid, any other still open
     # (from before a press settled those through every link) is let go, never taken as well.
     def give_up_earlier
       tries = theirs_to_buy? ? earlier_tries : earlier_tries.where(package_link: @link)
       paid = false
       tries.each do |purchase|
-        purchase.update!(auto_renew: @auto_renew)
-        pressed = @shown if !paid && purchase.expiry_weeks == @link.package.expiry_weeks
+        # Off when renewing would now take something else than their page said: this one may turn out paid already.
+        purchase.update!(auto_renew: @auto_renew && !renews_otherwise?)
+        weeks = @link.package.expiry_weeks.to_s
+        pressed = @shown if !paid && !renews_otherwise? && [ weeks, @shown_weeks || weeks ].all?(purchase.expiry_weeks.to_s)
         # Through another link, the use of its promo code comes back at once, for this link (PromoCodes::Uses::WAITS).
         Buy.give_up(purchase, purchase.package_link_id == @link.id ? "replaced" : OTHER_LINK, now: @now, pressed_cents: pressed || "none")
         paid ||= purchase.reload.paid?
@@ -623,12 +657,18 @@ module Packages
       @link.reload
     end
 
+    # With "Renew automatically" on: lessons booked or cancelled since the page was drawn change what the card pays besides
+    # the price, in the same minute (RenewsAgain).
+    def renews_otherwise?
+      @auto_renew && @shown_again && @shown_again != RenewsAgain.call(@link.package, @user, now: @now).shown
+    end
+
     # A fresh purchase of the package as it is now, less what the promo code typed takes off.
     #
     # The purchase is made under the coach's lock, where the link and the code are read again and the code's
     # use is counted, so two people can never both take a code's last use. What the card pays is compared there
-    # with what the button said (shown_cents): when the price or the code has changed since the page was drawn,
-    # the try is refused and nothing is charged. A use the earlier try held moves to this one when the same
+    # with what the button said (shown_cents), and how long the credit lasts and what renewing takes with what the page said
+    # (shown): when the price, the code, the weeks or that have changed since the page was drawn, the try is refused and nothing is charged. A use the earlier try held moves to this one when the same
     # code is sent, and is given back when it isn't (PromoCodes::Uses.count_on_purchase!).
     # With nothing to pay (payments are off, or the code took the whole price) the credit is given there.
     def open_purchase
@@ -642,7 +682,11 @@ module Packages
         raise Payments::Unavailable, "an earlier try is still open" if earlier_tries.exists?
 
         quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now, link: @link)
-        refuse("package_price_changed") if @shown && @shown != quote.due_cents.to_s
+        price_changed = @shown && @shown != quote.due_cents.to_s
+        weeks_changed = @shown_weeks && @shown_weeks != @link.package.expiry_weeks.to_s
+        others = [ ("how long the credit lasts" if weeks_changed), ("what renewing takes from your card" if renews_otherwise?) ].compact
+        raise ::Requests::Refused.new(Shown::CODE, Copy.shown_changed([ ("the price" if price_changed), *others ], "bought")) if others.any?
+        refuse("package_price_changed") if price_changed
         purchase = PackagePurchase.create!(snapshot(quote))
         PromoCodes::Uses.count_on_purchase!(quote.code, payer: @user, purchase: purchase, waiting: PromoCodes::Uses.waiting(@link, @user, now: @now),
                                             now: @now)

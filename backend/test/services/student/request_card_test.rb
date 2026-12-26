@@ -49,6 +49,11 @@ module Student
       assert_equal LATE.sub("you pay", "Lisa pays"), late_line("2026-12-12 18:00", user: users(:marcus))
     end
 
+    test "a new time exactly 24 hours away can still be cancelled free, so nothing is said about paying" do
+      assert_equal "Moving a lesson is free.", late_line("2026-12-13 08:45")
+      assert_equal LATE, late_line("2026-12-13 08:44")
+    end
+
     test "nothing about paying for a lesson that costs nothing, or one that can't be cancelled free already" do
       lessons(:chloe_dec_19).update!(rate_cents: 0)
       assert_equal "Moving a lesson is free.", late_line("2026-12-12 18:00")
@@ -70,7 +75,7 @@ module Student
       assert_equal [ "From Sun 13 Dec until Sun 3 Jan, every Sun at 9:00 am. After that, back to Saturdays at 11:00 am.",
                      "No lesson in the week of Sat 19 Dec: Daniel isn't free at the new time.",
                      "The lesson of the week of Sat 2 Jan is at Mon 4 Jan, 6:00 pm instead.",
-                     "If you don't answer by Sat 12 Dec, 11:00 am, the lesson stays at Sat 12 Dec, 11:00 am.",
+                     "If you don't answer by Sat 12 Dec, 11:00 am, the lesson stays on Sat 12 Dec, 11:00 am.",
                      "Moving a lesson is free." ], card.lines
       assert_equal [ [ "Sun 13 Dec, 9:00 am", "2026-12-13T09:00:00+08:00", true ] ], card.choices.map { [ _1.label, _1.starts_at, _1.free ] }
       assert_equal "Accept", card.accept_label(card.choices.first)

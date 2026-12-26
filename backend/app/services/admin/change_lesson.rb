@@ -259,6 +259,7 @@ module Admin
         ends_at = lesson.starts_at + minutes.minutes
         free!(lesson.starts_at, ends_at, except_lesson: lesson, except_series: series, on: lesson.starts_at)
         lesson.update!(ends_at: ends_at)
+        ::Requests::DeclineCompeting.close_classes(coach, starts_at: lesson.starts_at, ends_at: ends_at, now: @now)
         SeriesWeek.where(lesson: lesson, status: "moved").update_all(ends_at: ends_at, updated_at: @now)
       end
       series.update!(duration_minutes: minutes)

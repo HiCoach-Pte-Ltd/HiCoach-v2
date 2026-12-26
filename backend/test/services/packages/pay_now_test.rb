@@ -137,6 +137,20 @@ module Packages
       end
     end
 
+    test "her account was switched off while the code was open: all of it goes back, and she isn't told in an app she can't open" do
+      with_paynow do |fake|
+        purchase = open_code
+        sarah.update_columns(switched_off_at: Time.current)
+        travel 2.days + 1.hour
+        Buy.sweep(now: Time.current)
+        pay_paynow(fake, purchase.intent_id)
+        Buy.settle(PackagePurchase.find(purchase.id), now: Time.current)
+        perform_enqueued_jobs(only: CardRefundsJob)
+        assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
+        assert_empty Notification.where(user: sarah, kind: "package_money_back")
+      end
+    end
+
     test "paid after it was given up: no credit, and all of it goes back once" do
       with_paynow do |fake|
         purchase = open_code
@@ -146,6 +160,10 @@ module Packages
 
         pay_paynow(fake, purchase.intent_id)
         2.times { Buy.settle(PackagePurchase.find(purchase.id), now: Time.current) }
+        notice = Notification.where(kind: "package_money_back").sole
+        assert_equal [ sarah, "Your S$955 is going back", "The S$955 you paid by PayNow for 10 hours of tennis with Daniel gave you no credit. " \
+                                                          "All of it is going back to the bank account you paid from. It can take a few days to show.", "/my/packages" ],
+                     [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
         perform_enqueued_jobs(only: CardRefundsJob)
         assert_empty credit
         assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
@@ -159,6 +177,22 @@ module Packages
       end
     end
 
+    test "money that came too late goes back even when the notice about it can't be written" do
+      with_paynow do |fake|
+        purchase = open_code
+        travel 2.days + 1.hour
+        Buy.sweep(now: Time.current)
+        pay_paynow(fake, purchase.intent_id)
+        # As the database fails: whatever else was done in the same step is lost with it.
+        failing = ->(**) { ActiveRecord::Base.connection.execute("SELECT 1/0") }
+        assert_error_reported(ActiveRecord::StatementInvalid) do
+          Notify.stub(:record, failing) { Buy.settle(PackagePurchase.find(purchase.id), now: Time.current) }
+        end
+        perform_enqueued_jobs(only: CardRefundsJob)
+        assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
+      end
+    end
+
     test "PayNow money that can't go back: the student is told once, and the link's page says so" do
       with_paynow do |fake|
         purchase = open_code
@@ -169,7 +203,7 @@ module Packages
         fake.refuse_refund = true
         perform_enqueued_jobs(only: CardRefundsJob)
         notice = Notification.where(kind: "refund_failed").sole
-        assert_equal [ sarah, "The S$955 you paid for 10 hours of tennis with Daniel, which gave you no credit, couldn't be sent back to the bank account you paid from.",
+        assert_equal [ sarah, "The S$955 you paid for 10 hours of tennis with Daniel, which gave you no credit, couldn't be sent back to the bank account you paid from. HiCoach sorts that out.",
                        "/my/packages" ], [ notice.user, notice.body, Push::Words.for(notice).address ]
         line = -> { PackageLinks::Page.new(@link.reload, sarah, now: Time.current).sent_back_line }
         assert_equal "The S$955 you paid by PayNow couldn't be sent back to the bank account you paid from.", line.call

@@ -3,7 +3,7 @@
 For whoever answers WhatsApp on 9737 5966. Keep this page open. It has three parts: [the morning](#1-the-morning),
 [what people ask](#2-what-people-ask) and [what you never do](#3-what-you-never-do).
 
-Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 35 questions.
+Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 42 questions.
 [The staff handbook](staff-handbook.md) has every job in the panel, step by step. When a page in the panel says something else than
 this one, the panel is right: tell Joshua.
 
@@ -18,7 +18,7 @@ button is missing, the page in the panel says whom to ask.
 Sign in to the admin panel with your @hicoach.app Google account. The links at the top carry a number when something waits, for example
 "Disputes (1)". On a phone they are behind "Menu", which carries all of them added up. Take them in this order.
 
-**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else. You can't fix it.
+**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else, with the words of the line. You can't fix it.
 
 **A line at the top about lessons cancelled "because Airwallex couldn't be reached"?** Press **See which**. Those students and coaches have been told, and nothing was charged. Help anyone who writes to book again.
 
@@ -30,11 +30,11 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 | **Disputes** | A student's bank took a payment back and wants our answer, or a refund still has to be recorded | Read "Answer by". Press "Evidence", then "Print or save as PDF", and give the PDF to Joshua, who sends it in Airwallex. After that day the bank decides without us. Does it say "Record the refund"? Tell an approver. |
 | **Payouts** | Payouts to send now, and those sent more than once | Open it **every day, also without a number**. Tell an approver what is under "To send now", "Sent more than once", "Waiting too long" and "Closed and removed accounts that need you". |
 | **Disagreements** | A refund didn't go through, a student and a coach disagree, or a coach never said whether the weather stopped a class | Read both sides, or ask the coach. Tell an approver which lesson it is. |
-| **Unpaid** | A lesson wasn't paid for | Write to the student: the reply is [below](#my-card-was-declined). Is it under "To give back by hand" or "Money taken that paid for nothing"? Tell Joshua. |
+| **Unpaid** | A lesson wasn't paid for | Write to the student: the reply is [below](#my-card-was-declined). Is it under "Ask the coach: was this class held?" Ask the coach in WhatsApp, then tell an approver what they said. Is it under "To give back by hand" or "Money taken that paid for nothing"? Tell Joshua. |
 | **Timed work** | Something HiCoach does by itself has failed for 3 hours or more | Nothing to press. Send Joshua its name and the times the same day. |
 
 - **A child, or somebody who may be in danger:** stop everything and call Joshua. Don't only mark it as dealt with.
-- **Lessons under "To give back by hand"** stay in the number until an approver has refunded them in Stripe and pressed "Given back".
+- **Lessons under "To give back by hand"** stay in the number until Joshua has refunded them in Stripe and "Given back" is pressed.
 - **Then read the mail** at hello@hicoach.app, and WhatsApp.
 - **A message from Amazon that an email couldn't be delivered?** That person may not know that a lesson is cancelled or that a payment
   needs approving. Find them on **Students** or **Coaches** by the email address in the message, look at their next lessons, and write to them on WhatsApp.
@@ -51,6 +51,8 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 2. Is it really them? The number that writes to you is the WhatsApp number on their page. No number there yet, as for most people from the
    old app? Ask them to write to hello@hicoach.app from the email they use for HiCoach, and compare it with their page. Until then send only
    the first reply, which says nothing about anybody. In doubt, ask Joshua.
+   Another number than the one on their page? The same: an email first, from the email on their page. Don't tell them that the numbers differ.
+   Then see [My number is wrong](#my-number-is-wrong).
    Somebody who can't sign in and asks about a child's lesson has [a rule of its own](staff-rules.md#5-someone-who-cant-sign-in-asks-where-a-childs-lesson-is).
 3. Read what the panel shows, then paste the reply beside it. Fill in what stands in [brackets].
 
@@ -85,6 +87,7 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [I'm ill and can't teach (a coach)](#im-ill-and-cant-teach) | You |
 | [My student didn't come (a coach)](#my-student-didnt-come) | You |
 | [I get no notifications](#i-get-no-notifications) | You |
+| [My number is wrong, or I have a new one](#my-number-is-wrong) | You |
 | [Delete my account](#delete-my-account) | You |
 | [Somebody behaved badly](#somebody-behaved-badly) | You, or Joshua at once |
 | [My bank account in the app is wrong (a coach)](support/answers.md#31-my-bank-account-in-the-app-is-wrong) | You, Joshua if money went to it |
@@ -92,6 +95,13 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [My lesson is at the wrong time](support/answers.md#33-my-lesson-is-at-the-wrong-time) | You, Joshua if the old app had another time |
 | [I get no emails](support/answers.md#34-i-get-no-emails-from-hicoach) | You, Joshua if several people say so |
 | [I asked my bank for my money back](support/answers.md#35-i-asked-my-bank-for-my-money-back) | You, and Joshua the same day |
+| [My bank wants me to approve the payment](support/answers.md#36-my-bank-wants-me-to-approve-the-payment) | You |
+| [My coach sent me a link](support/answers.md#37-my-coach-sent-me-a-link-what-do-i-do) | You |
+| [I bought 4 hours and see 3](support/answers.md#38-i-bought-4-hours-and-i-see-only-3) | You, Joshua if it doesn't add up |
+| [Can both my children use the credit?](support/answers.md#39-can-both-my-children-use-the-same-credit) | You |
+| [Where is my money from the old app? (a coach)](support/answers.md#40-im-a-coach-where-is-my-money-from-the-old-app) | You, then Joshua |
+| [How do I send a first lesson? (a coach)](support/answers.md#41-im-a-coach-how-do-i-send-a-student-their-first-lesson) | You |
+| [Can I get a receipt?](support/answers.md#42-can-i-get-a-receipt-or-a-list-of-what-i-paid) | You, Joshua for a tax invoice |
 
 ### I didn't get my code
 
@@ -121,6 +131,7 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
+| Anything, and they opened a link in Instagram, Facebook, TikTok or another app, and see no Google or Apple button | "Google and Apple don't work inside that app. Please tap 'Copy link' on the page, open Safari or Chrome, and paste it there." |
 | Signs in with password | "Please tap 'Forgot password?'. We email you a code, and you choose a new password." |
 | Their page, found by name or number, with another email than they typed | "Please try the other email addresses you use. You may have signed up with one of those." Don't write which email it is. |
 | Nobody, by email, name or number | "Please try the other email addresses you use, and 'Continue with Google' and 'Continue with Apple' too. If none works, tell us the emails you may have used in the old app." Don't say that an email isn't known. |
@@ -208,7 +219,7 @@ it can't be extended any more. Don't promise it.
 
 | The panel shows | Paste |
 |---|---|
-| A red line at the top, "HiCoach has been closed since" | "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card. Please try again later." |
+| A red line at the top, "HiCoach has been closed since" | "HiCoach is closed for a short while. You can see what is booked, but not book or buy. Please try again later." Do they have something booked, and no card for it? They can still add one: Account, 'Your card'. |
 | **Owed**, with an amount | "There is still a lesson to pay for. Please open Home and tap 'See what's owed'. Once it is paid you can book again." |
 | "Booking stopped" | Read who stopped it and why. Ask that person before you write. |
 | None of these | "What does the screen say when you try? A screenshot helps. Please cover your card number." |
@@ -381,6 +392,8 @@ page, and HiCoach pays it. **To Joshua:** the last row, and anybody who doesn't 
 **Look:** **Payments** on their page: "renewed by itself" stands beside the package. **Credit and cards** shows the new hours.
 **First reply:** [answer 22](support/answers.md#22-my-package-renewed-and-i-didnt-want-it).
 
+No "renewed by itself" there? Then it didn't renew. Until somebody turns **Renewals** on, no package does: look what the payment was for.
+
 **To Joshua:** they want the money for it back. Send him the day it renewed and how many of the hours are used.
 
 ### My credit is about to end
@@ -405,6 +418,7 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
 | "On its way to your [bank] account ending [digits]" | "This one was sent before you changed your bank account, so it goes to the old one. The next one goes to the new account." |
+| "Couldn't be paid. It isn't sent again: the S$76.12 covers [what it says there]" | "This withdrawal couldn't be paid, and it isn't sent again, because the money covers [what it says there]. Please check that your bank account in Settings is right before your next one." |
 | "Couldn't be paid: check your bank account" | "Your bank didn't take the withdrawal. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
 | "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." With a day behind it: "... to the new one, on Sunday, [day]." |
 | "Waiting for HiCoach's approval", or "On hold while HiCoach checks it" | "Thank you. I'm asking about it and will write to you again." |
@@ -420,6 +434,7 @@ A coach. **Look:** one of the lessons they mean, on **Lessons**, **Money**.
 |---|---|
 | "Paid with credit: 1 h, from the old app" | "This lesson was paid with credit from the old app. That credit adds nothing to the new wallet." |
 | "Paid in the old app" | "This lesson was paid in the old app, so it adds nothing to the new wallet." |
+| "Given back in the old app, or still to be: look there for its payment" | "Thank you. I'm asking about it and will write to you again." Then to Joshua: he looks in Stripe. |
 | "Owed" | "The student's card didn't pay for this lesson yet. It is added to your wallet once they have paid." |
 | "Coach's earning" with an amount | "This lesson added [amount] to your wallet, after HiCoach's fee." |
 
@@ -474,12 +489,28 @@ Does **Reports** say that the student reported the coach? Then see [The coach di
 
 **To Joshua:** several people say the same on one day.
 
+### My number is wrong
+
+Somebody has a new WhatsApp number, or typed it wrong. Only they can change it, and coaches and students reach them at the one on their page.
+
+**Look:** the number at the top of their page. Be sure first that it is them: write to the email on their page, and wait for their reply to it. An email that only seems to come from there proves nothing.
+
+**Paste, to a student or parent:** "Please open Account, tap 'WhatsApp number', and type the new one. Your coaches then reach you there."
+**Paste, to a coach:** "Please open Settings, tap 'WhatsApp number', and type the new one. Your students then reach you there."
+
+HiCoach tells them in the app that it was changed. Can't they sign in? Then see [I can't sign in](#i-cant-sign-in) first.
+
+**You wrote to the number on a page, and somebody else answers?** Write nothing about the lesson or the person. Send the person an email instead, to the email on
+their page, and ask them to correct the number.
+
+**To Joshua:** they can't open that email any more, or they say that they didn't change the number themselves.
+
 ### Delete my account
 
 **First reply:** [answer 30](support/answers.md#30-please-delete-my-account). You can send it at once. Staff have no button for it, and it can't be undone.
 
-**Look:** what may be in the way: credit, upcoming lessons, or something owed. **To Joshua:** they can't sign in to do it, or they insist
-although credit is left. Do they want a copy of their data? That is [section 17](staff-handbook.md#17-someone-asks-for-a-copy-of-their-data).
+**Look:** what may be in the way: upcoming lessons, or something owed. Unused credit isn't: it ends when they close, and the screen says how much they lose.
+**To Joshua:** they can't sign in to do it, or they want money for the credit. Do they want a copy of their data? That is [section 17](staff-handbook.md#17-someone-asks-for-a-copy-of-their-data).
 
 ### Somebody behaved badly
 
@@ -516,6 +547,10 @@ To the person: "Thank you. I'm asking about this and will write to you again." G
 - **Never change Fee, App versions, Banners, Sports or Staff** unless Joshua asked for it.
 
 ## How this was checked
+
+Walked on 26 Dec 2026 as one week, Sunday to Sunday, in the admin panel on a computer with made-up people and a stand-in for Airwallex: somebody who isn't an approver beside
+one who is. Reports, a badge, a disagreement, a refund that failed twice, a payout that failed and went to a new account, a bank's dispute past its day, a class that
+nobody had marked, a lesson HiCoach paid for, and HiCoach closed. Added then: "My number is wrong". Its rows were seen in the app, but no number was changed.
 
 Read again on 25 Dec 2026 against the code, not on a screen. Corrected then: a group class nobody reported while it was on. Added: HiCoach closed for a
 short while, a parent who takes an account over, and no card saved.

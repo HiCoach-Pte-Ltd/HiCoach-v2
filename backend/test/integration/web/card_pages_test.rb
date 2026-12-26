@@ -29,7 +29,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     with_payments do
       get "/account/card"
       assert_response :ok
-      assert_includes response.body, "Sign in to add yours"
+      assert_includes response.body, "Sign in to add yours, or to pay for a lesson."
       assert_not_includes response.body, "card-start"
       assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
 

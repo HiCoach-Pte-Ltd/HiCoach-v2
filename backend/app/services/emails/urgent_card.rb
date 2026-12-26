@@ -26,9 +26,11 @@ module Emails
                   button: "Add a new card", url: WebAddress.url("account/card"))
     end
 
-    # The bookings that still have no money held or taken for them.
+    # The bookings that still have no money held or taken for them. By when is read as the email leaves: it can wait a day, and
+    # the lesson can have moved. Not one whose time has passed: what it says is lost then isn't, or is already.
     def needing(now)
       all.select do |booking|
+        next if booking.deadline <= now
         next Urgent.needs_money?(booking.lesson, now) if booking.lesson
 
         UrgentClass.needs_money?(booking.place, now)
@@ -37,30 +39,31 @@ module Emails
 
     private
 
-    Booking = Data.define(:lesson, :place, :short, :by, :lost)
+    Booking = Data.define(:lesson, :place, :short, :deadline, :lost) do
+      def by = Copy.day_time(deadline)
+    end
 
     # Those of the notice that are still on record.
     def all
       @all ||= @data.fetch("bookings").filter_map do |booking|
-        by = Copy.day_time(Time.zone.parse(booking.fetch("by")))
-        if (lesson = Lesson.find_by(id: booking["lesson_id"])) then lesson_booking(lesson, by)
-        elsif (place = GroupClassPlace.find_by(id: booking["place_id"])) then place_booking(place, by)
+        if (lesson = Lesson.find_by(id: booking["lesson_id"])) then lesson_booking(lesson, Payments::PlaceHold.deadline(lesson))
+        elsif (place = GroupClassPlace.find_by(id: booking["place_id"])) then place_booking(place, Payments::ClassHold.deadline(place.group_class))
         end
       end
     end
 
-    def lesson_booking(lesson, by)
+    def lesson_booking(lesson, deadline)
       whose = Emails.whose(lesson.learner, @notification.user)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      Booking.new(lesson: lesson, place: nil, by: by, short: "#{whose} lesson on #{Copy.day(lesson.starts_at)}",
+      Booking.new(lesson: lesson, place: nil, deadline: deadline, short: "#{whose} lesson on #{Copy.day(lesson.starts_at)}",
                   lost: "#{whose} lesson with #{coach} on #{Copy.day_time(lesson.starts_at)} is cancelled")
     end
 
-    def place_booking(place, by)
+    def place_booking(place, deadline)
       whose = Emails.whose(place.learner, @notification.user)
       group_class = place.group_class
       coach = Copy.first_name(group_class.coach_profile.user.name)
-      Booking.new(lesson: nil, place: place, by: by, short: "#{whose} place in the class on #{Copy.day(group_class.starts_at)}",
+      Booking.new(lesson: nil, place: place, deadline: deadline, short: "#{whose} place in the class on #{Copy.day(group_class.starts_at)}",
                   lost: "#{whose} place in #{group_class.shown_title} with #{coach} on #{Copy.day_time(group_class.starts_at)} is given up")
     end
 

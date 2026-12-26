@@ -10,6 +10,7 @@ module Admin
     # POST to the list's own address: {q, view, day}.
     def search
       keep_list
+      flash[:searched] = true # the layout's script goes to what was found
       redirect_to url_for(action: :index, as_left: 1)
     end
 

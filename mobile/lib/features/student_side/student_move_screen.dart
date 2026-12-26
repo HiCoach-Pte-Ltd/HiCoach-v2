@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -130,6 +131,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
             'times': times,
             'scope': ?sheet.scope,
             'until_on': ?sheet.untilOn,
+            'shown': ?sheet.shown,
             if (note.isNotEmpty) 'note': note,
           },
         ),
@@ -156,8 +158,10 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
-        // A time that went meanwhile: the times are read again.
-        if (e is ApiError && e.code == 'slot_not_offered') {
+        // A time that went meanwhile, or the lesson was moved: the sheet is
+        // read again.
+        if (e is ApiError &&
+            (e.code == 'slot_not_offered' || e.code == shownChanged)) {
           ref.invalidate(moveSheetProvider(_key));
         }
       });
@@ -307,11 +311,20 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     }
     return [
       for (final line in sheet.introLines)
-        Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(line),
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+        ),
       if (sheet.noneLine case final none?)
-        Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(none),
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
       if (sheet.busyLine case final line?)
-        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+        Text(
+          SgFormat.wholeTimes(line),
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
       if (sheet.suggested case final suggested?)
         MoveTimesDay(
           day: suggested,
@@ -373,7 +386,7 @@ class _Band extends StatelessWidget {
           if (title case final title?)
             HcPageName(
               child: HcWholeWords(
-                title,
+                SgFormat.wholeTimes(title),
                 style: HiCoachText.title2.copyWith(color: c.paper),
               ),
             ),
@@ -553,7 +566,7 @@ class MoveTimesDay extends StatelessWidget {
                   SizedBox(
                     width: width,
                     child: HcSlotChip(
-                      time: slot.label,
+                      time: SgFormat.wholeTimes(slot.label),
                       state: picked.contains(slot.value)
                           ? SlotChipState.chosen
                           : full
@@ -623,12 +636,15 @@ class MoveFooter extends StatelessWidget {
             Semantics(
               liveRegion: true,
               child: Text(
-                line,
+                SgFormat.wholeTimes(line),
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
             ),
           if (chosen case final chosen?)
-            Text(chosen, style: HiCoachText.labelStrong.copyWith(color: c.ink)),
+            Text(
+              SgFormat.wholeTimes(chosen),
+              style: HiCoachText.labelStrong.copyWith(color: c.ink),
+            ),
         ],
       ),
     );

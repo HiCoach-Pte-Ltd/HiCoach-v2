@@ -25,7 +25,7 @@ module Student
         return unless card
 
         { id: card.request.id, title: card.title, lines: card.lines, decline_label: card.decline_label,
-          choices: card.choices.map { { starts_at: _1.starts_at, free: _1.free, label: _1.free ? card.accept_label(_1) : card.gone_line(_1) } } }
+          choices: card.choices.map { { starts_at: _1.starts_at, shown: _1.shown, free: _1.free, label: _1.free ? card.accept_label(_1) : card.gone_line(_1) } } }
       end
 
       # The login's (or the other parent's) own request to move the lesson; or nil.
@@ -59,7 +59,7 @@ module Student
         picking = !page.ask_scope? && !page.ask_until?
         days = picking ? page.days : []
         { scope: page.scope, until_on: page.until_on&.iso8601, title: page.title, keep_label: page.keep_label,
-          coach_slug: page.lesson.coach_profile.slug,
+          coach_slug: page.lesson.coach_profile.slug, shown: page.shown,
           scope_choices: page.ask_scope? ? page.scope_choices.map { |scope, label, hint| { scope: scope, label: label, hint: hint } } : [],
           until_hint: (page.until_hint if page.ask_until?), until_label: (page.until_label if page.ask_until?),
           until_choices: page.ask_until? ? page.until_choices.map { |value, label| { value: value, label: label } } : [],

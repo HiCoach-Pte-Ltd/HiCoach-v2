@@ -166,7 +166,7 @@ module Payments
                   status: answer["status"].to_s, currency: answer["currency"].to_s,
                   amount_cents: cents(answer["amount"]),
                   reason: (reason["type"].presence || reason["description"]).to_s.first(200).presence,
-                  respond_by: time(answer["due_at"]))
+                  respond_by: time(answer["due_at"]), made_at: time(answer["created_at"]))
     end
 
     # shortcut: one page, of the most Airwallex gives. Read the next ones when 1,000 disputes can change in 90 days.

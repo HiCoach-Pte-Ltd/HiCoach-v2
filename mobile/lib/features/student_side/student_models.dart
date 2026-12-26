@@ -337,6 +337,7 @@ class StudentLesson {
         (n) => (label: jsonString(n, 'label'), text: jsonString(n, 'text')),
       ),
       buttons = LessonButtons.fromJson(jsonMap(j, 'buttons')),
+      takeBackShown = j['take_back_shown'] as String?,
       coachRequest = switch (jsonOptMap(j, 'coach_request')) {
         final r? => CoachRequest.fromJson(r),
         null => null,
@@ -440,6 +441,10 @@ class StudentLesson {
   final List<LessonFact> rows;
   final List<({String label, String text})> notes;
   final LessonButtons buttons;
+
+  /// Sent back with "Take back request" as it is ([shownChanged]). Null from an
+  /// older server.
+  final String? takeBackShown;
   final CoachRequest? coachRequest;
   final OwnRequest? ownRequest;
 
@@ -585,6 +590,16 @@ class WeatherScreen extends LessonReportScreen {
   final List<({String value, String label})> choices;
 }
 
+/// The sheet Decline opens. `shown` goes back with the press as it is
+/// ([shownChanged]); null from an older server.
+typedef DeclineQuestion = ({
+  String question,
+  String line,
+  String button,
+  String keep,
+  String? shown,
+});
+
 /// A lesson, or a weekly lesson, the coach sent
 /// (`GET /api/v1/student/lesson_links/:code`), in whatever state it is: open,
 /// booked, declined, closed or taken back. What it offers says which: only an
@@ -613,6 +628,7 @@ class LessonLinkPage {
           line: jsonString(d, 'line'),
           button: jsonString(d, 'button'),
           keep: jsonString(d, 'keep'),
+          shown: d['shown'] as String?,
         ),
         null => null,
       },
@@ -648,7 +664,7 @@ class LessonLinkPage {
   final String? messageLabel;
 
   /// What Decline asks first: "Decline this lesson?".
-  final ({String question, String line, String button, String keep})? decline;
+  final DeclineQuestion? decline;
 
   /// What Accept asks for first, or why it can't be accepted yet; null
   /// unless the link waits for this login.
@@ -677,6 +693,7 @@ class LinkAccept {
       shownCents = j.containsKey('shown_cents')
           ? jsonInt(j, 'shown_cents')
           : null,
+      shown = j['shown'] as String?,
       name = switch (jsonOptMap(j, 'name')) {
         final n? => (
           label: jsonString(n, 'label'),
@@ -711,6 +728,9 @@ class LinkAccept {
   /// What the page said the card pays, sent back with Accept: when it has
   /// changed since, the API holds nothing. Null from a server without it.
   final int? shownCents;
+
+  /// Where the lesson is and who books the court, sent back the same way.
+  final String? shown;
 
   /// A new student's own name, or a new child's, with the name to offer.
   final ({String label, String hint, String? value, int max})? name;
@@ -792,6 +812,7 @@ class GroupClassPage {
               way: jsonString(o, 'way'),
               button: jsonString(o, 'button'),
               apiPath: jsonString(o, 'api_path'),
+              shown: o['shown'] as String?,
             ),
             null => null,
           },
@@ -974,7 +995,12 @@ class ClassLearner {
       choices = jsonList(
         j,
         'choices',
-        (c) => (scope: jsonString(c, 'scope'), label: jsonString(c, 'label')),
+        (c) => (
+          scope: jsonString(c, 'scope'),
+          label: jsonString(c, 'label'),
+          // Not sent by a server from before 26 Dec 2026.
+          shownCost: c['shown_cost'] as String?,
+        ),
       ),
       keep = jsonString(j, 'keep'),
       line = jsonString(j, 'line');
@@ -993,8 +1019,9 @@ class ClassLearner {
   final String? cost;
 
   /// "Yes, cancel the place", or for a weekly class "Just this class" and
-  /// "The entire series"; [scope] goes back as it came.
-  final List<({String scope, String label})> choices;
+  /// "The entire series"; `scope` and `shownCost` go back as they came: when
+  /// what it costs has changed since, nothing is cancelled.
+  final List<({String scope, String label, String? shownCost})> choices;
 
   /// "Keep the place".
   final String keep;
@@ -1008,7 +1035,7 @@ typedef ClassWait = ({
   String learnerId,
   String line,
   String button,
-  ({String way, String button, String apiPath})? otherWay,
+  ({String way, String button, String apiPath, String? shown})? otherWay,
 });
 
 /// What joining a class, or its waiting list, asks first: who, the lines
@@ -1019,6 +1046,8 @@ class ClassJoinStep {
       lines = jsonStrings(j, 'lines'),
       oneWeek = j['one_week'] == null ? const [] : jsonStrings(j, 'one_week'),
       oneWeekClass = jsonOptString(j, 'one_week_class'),
+      shown = j['shown'] as String?,
+      shownCard = j['shown_card'] as String?,
       button = jsonString(j, 'button'),
       blocked = switch (jsonOptMap(j, 'blocked')) {
         final b? => (
@@ -1055,9 +1084,18 @@ class ClassJoinStep {
   /// as `one_week`, so joining never gives, or costs, more than was read.
   final List<String> oneWeek;
 
-  /// The class [lines] speak of, sent back with [oneWeek]: once it has started,
-  /// the join is refused rather than made for the week after.
+  /// The class [lines] speak of, sent back: once it has started, joining for
+  /// that week only, or its waiting list, is refused rather than made for the
+  /// week after.
   final String? oneWeekClass;
+
+  /// What the class cost, and when and where it was, as it was read. Sent back
+  /// as it is: when that has changed since, nobody joins ([shownChanged]).
+  /// Null from an older server.
+  final String? shown;
+
+  /// The same for the card [lines] name; null when none is saved.
+  final String? shownCard;
 
   /// "Add to the class", "Join the waiting list".
   final String button;
@@ -1197,6 +1235,7 @@ class CoachRequest {
         'choices',
         (c) => (
           startsAt: jsonString(c, 'starts_at'),
+          shown: c['shown'] as String?,
           free: jsonBool(c, 'free'),
           label: jsonString(c, 'label'),
         ),
@@ -1207,8 +1246,10 @@ class CoachRequest {
   final String title;
   final List<String> lines;
 
-  /// One button each while [free]; [startsAt] goes back as it came.
-  final List<({String startsAt, bool free, String label})> choices;
+  /// One button each while [free]; [startsAt] and [shown] go back as they came
+  /// (null from an older server).
+  final List<({String startsAt, String? shown, bool free, String label})>
+  choices;
   final String declineLabel;
 }
 
@@ -1288,6 +1329,7 @@ class MoveSheet {
       coachSlug = j.containsKey('coach_slug')
           ? jsonString(j, 'coach_slug')
           : null,
+      shown = j['shown'] as String?,
       scopeChoices = jsonList(
         j,
         'scope_choices',
@@ -1323,6 +1365,10 @@ class MoveSheet {
 
   /// `YYYY-MM-DD`, once picked.
   final String? untilOn;
+
+  /// When the lesson is, sent back as it came: when it was moved since, nothing
+  /// is asked ([shownChanged]). Null from an older server.
+  final String? shown;
 
   /// "Move Sat 19 Dec, 11:00 am", or the question being asked.
   final String title;

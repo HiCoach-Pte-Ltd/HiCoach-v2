@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -110,6 +111,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       if (p != null && place.detailText.isNotEmpty)
         'location_detail': place.detailText,
       'shown_cents': ?accept.shownCents,
+      'shown': ?accept.shown,
       if (p != null) 'shown_place': p.picked?.name ?? '',
     };
   }
@@ -125,7 +127,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
           message:
               'Pick the place from the suggestions, or clear what you typed to '
               'keep ${picked.name}.',
-          code: null,
+          code: 'place_pick',
           webUrl: null,
         ),
       );
@@ -174,6 +176,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       throw const ApiError('unexpected_response', unreadableAnswer, 0);
     }
     await ref.read(_provider.notifier).place(ticket, session);
+    // Put right: the line that asked for it goes.
+    if (mounted && _refusal?.code == 'place_pick') {
+      setState(() => _refusal = null);
+    }
     return ticket;
   }
 
@@ -263,7 +269,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                     container: true,
                     liveRegion: true,
                     child: Text(
-                      line,
+                      SgFormat.wholeTimes(line),
                       style: HiCoachText.bodyText.copyWith(color: c.ink),
                     ),
                   ),
@@ -273,7 +279,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                 ),
               // Above Accept in the box while it can be pressed.
               if (link.paymentLine case final line? when !_canAccept(link))
-                Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
               if (link.notes.isNotEmpty)
                 HcList(
                   children: [
@@ -388,7 +397,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
           Text(p.typeHint, style: hint),
         ],
         if (p.hint case final line? when p.picked == null)
-          Text(line, style: hint),
+          Text(SgFormat.wholeTimes(line), style: hint),
         HcTextField(
           label: p.detailLabel,
           controller: place.detail,
@@ -507,10 +516,16 @@ class _AskBox extends StatelessWidget {
               ),
             ),
             for (final line in lines)
-              Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+              Text(
+                SgFormat.wholeTimes(line),
+                style: HiCoachText.label.copyWith(color: c.amberDeep),
+              ),
             ...inputs,
             if (paymentLine case final line?)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              Text(
+                SgFormat.wholeTimes(line),
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             LayoutBuilder(
               builder: (context, box) {
                 final buttons = [
@@ -574,7 +589,7 @@ class _DeclineSheet extends ConsumerStatefulWidget {
   const _DeclineSheet({required this.code, required this.decline});
 
   final String code;
-  final ({String question, String line, String button, String keep}) decline;
+  final DeclineQuestion decline;
 
   @override
   ConsumerState<_DeclineSheet> createState() => _DeclineSheetState();
@@ -599,7 +614,11 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
     final page = router.state.uri.path;
     final link = ref.read(provider.notifier);
     try {
-      final notice = await keepUntilDone(context, provider, link.decline);
+      final notice = await keepUntilDone(
+        context,
+        provider,
+        () => link.decline(widget.decline.shown),
+      );
       if (mounted) closeLessonSheet<String>(context);
       sayNotice(messenger, notice);
       goBackFrom(router, page);
@@ -651,7 +670,7 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
               ),
             ),
             Text(
-              decline.line,
+              SgFormat.wholeTimes(decline.line),
               style: HiCoachText.bodyText.copyWith(color: c.ink),
             ),
             if (_refusal case final refusal?) StudentRefusal(refusal),

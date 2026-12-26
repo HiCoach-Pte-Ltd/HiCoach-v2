@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
@@ -163,9 +164,36 @@ void main() {
     final app = studentApp(now: _morning.add(const Duration(days: 1)));
     await keep(app);
     await app.pump(t);
-    expect(find.text('Last updated Sat 12 Dec, 8:10 am'), findsOneWidget);
+    final line = find.text('Last updated Sat 12 Dec, 8:10 am');
+    expect(line, findsOneWidget);
+    // Flutter underlines words in yellow that have no page around them.
+    expect(
+      t.renderObject<RenderParagraph>(line).text.style?.decoration,
+      isNot(TextDecoration.underline),
+    );
     expect(find.text('Today'), findsNothing);
     expect(find.text('Sat 12 Dec'), findsWidgets);
+  });
+
+  testPhone('an early lesson of yesterday says its day in Singapore', (
+    t,
+  ) async {
+    final app = studentApp(now: _morning.add(const Duration(days: 1)));
+    final next = _home['next_lesson'] as Map<String, dynamic>;
+    await keep(app);
+    await LastLoaded.keep(
+      app.lastStudentHome,
+      userId: 'u1',
+      // 7 am in Singapore is still Friday in UTC.
+      json: {
+        ..._home,
+        'next_lesson': {...next, 'starts_at': '2026-12-12T07:00:00+08:00'},
+      },
+      at: _earlier,
+    );
+    await app.pump(t);
+    expect(find.text('Sat 12 Dec'), findsWidgets);
+    expect(find.text('Fri 11 Dec'), findsNothing);
   });
 
   testPhone('a phone with no login kept is asked to try again', (t) async {

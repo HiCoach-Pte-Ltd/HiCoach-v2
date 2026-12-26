@@ -454,7 +454,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     final screens = UnderLine(
       line: old == null
           ? null
-          : ColoredBox(
+          : Material(
               color: context.colors.paper,
               child: SafeArea(
                 bottom: false,

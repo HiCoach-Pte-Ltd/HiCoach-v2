@@ -13,14 +13,16 @@ module LessonLinks
   # else the payer the coach picked, else, for a new student's unclaimed link, anyone signed in.
   # Declining claims nothing. No money moves here: a link has no hold until Confirm places one.
   class Decline
-    def initialize(link, user, now:)
+    # shown: what the page said, sent back (Page#decline_shown); nil from an older app, and then nothing is compared.
+    def initialize(link, user, now:, shown: nil)
       @link = link
       @user = user
       @now = now
+      @shown = shown
       @coach = link.coach_profile
     end
 
-    # Raises Requests::Refused (link_closed, link_own, link_other_account).
+    # Raises Requests::Refused (link_closed, link_own, link_other_account, shown_changed).
     def call
       CoachLock.with(@coach) do
         @link.reload
@@ -29,6 +31,7 @@ module LessonLinks
         refuse("link_own") if @user.id == @coach.user_id
         refuse("link_other_account") unless Page.for_user?(@link, lesson, @user)
 
+        Shown.check!(@shown, Page.new(@link, @user, now: @now).decline_shown, Copy.refusal("decline_money_changed"))
         Close.call(lesson, kind: "link_declined", now: @now, by: @user)
         tell_coach(lesson)
       end

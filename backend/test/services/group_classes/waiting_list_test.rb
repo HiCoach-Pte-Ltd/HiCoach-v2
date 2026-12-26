@@ -209,6 +209,24 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "in line and owing for a lesson: no change to joining automatically, and no place for who had picked that" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      %i[lisa nina].zip(%i[chloe_dec_19 marcus_today]).each do |user, lesson|
+        UnpaidCharge.create!(lesson: lessons(lesson), payer: users(user), amount_cents: 8000, reason: "issuer_declined")
+      end
+      assert_equal "payment_owed", refusal { change_way(group_class, :nina, "automatic", at: now + 3.minutes) }
+
+      held = fake.held.size
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_equal [ false, "missed", held ], [ in_class?(group_class, :lisa), wait_of(:lisa).status, fake.held.size ]
+      assert_equal "owed", told(:lisa, "class_place_missed").sole.data["reason"]
+    end
+  end
+
   test "automatic joining stops 3 hours before: after that everyone in line is told, nothing is held, and whoever joins first has it" do
     with_payments do |fake|
       group_class = full_class
@@ -237,6 +255,87 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "a weekly class with no place every week: in the last 3 hours, whoever is in line joins the free place for that week only" do
+    with_payments do |fake|
+      group_class = full_weekly
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      late = t("2026-12-16 05:01")
+      page = ->(user) { GroupClasses::Page.new(group_class.reload, users(user), now: late) }
+      send_form = lambda do |user, read|
+        travel_to(late) do
+          GroupClasses::Join.new(group_class, users(user), now: late, myself: true, one_week: read.one_week_ids, one_week_class: read.group_class.id).call
+        end
+      end
+      assert_not page.(:lisa).join_form?
+      leave(group_class, :marcus, at: late)
+      give(group_class, at: late)
+
+      assert_equal "Automatic joining has stopped. There's a place now. Join the class to take it.", wait_line(group_class, :lisa, at: late)
+      assert_equal "There's a place now. Join the class to take it.", wait_line(group_class, :nina, at: late)
+      read = page.(:lisa)
+      assert_equal [ true, "There's no place every week just now. Only you can be added, for Wed 16 Dec." ], [ read.join_form?, read.weekly_line ]
+      assert_match(/\AWe hold S\$60 on your card for each student now\. .* goes back to your card\.\z/, read.payment_line)
+      assert_includes read.cancel_line, "It's less than 24 hours before the class on Wed 16 Dec, so if you join and then cancel that one, you pay for it."
+      assert_not page.(:alex).join_form?, "nobody else is offered a week of a class that is full every week"
+
+      held = fake.held.size
+      assert_equal :joined, send_form.(:lisa, read).status
+      assert_equal [ held + 1, "given", 1 ], [ fake.held.size, wait_of(:lisa).status, own(:lisa).then { |lisa| GroupClassPlace.confirmed.where(learner: lisa).count } ]
+      assert_not group_class.group_class_series.members.confirmed.exists?(learner: own(:lisa)), "joined every week"
+      assert_equal 1, told(:marcus, "class_place_taken").count
+      assert_nil place_of(group_class, :marcus).late_charge_cents
+      assert_equal "class_full", refusal { send_form.(:nina, page.(:nina)) }
+    end
+  end
+
+  test "asked for one week in line, it stays one week when a place every week comes free before the form is sent" do
+    group_class = full_weekly
+    queue_up(group_class, :lisa, at: now + 1.minute)
+    late = t("2026-12-16 05:01")
+    leave(group_class, :marcus, at: late)
+    ids = GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).one_week_ids
+    leave(group_class, :priya, at: late, scope: "every_week")
+    # Pressed twice too: she is in line no longer the second time.
+    2.times do
+      travel_to(late) { GroupClasses::Join.new(group_class.reload, users(:lisa), now: late, myself: true, one_week: ids, one_week_class: group_class.id).call }
+      assert_equal [ group_class.id ], GroupClassPlace.confirmed.where(learner: own(:lisa)).pluck(:group_class_id)
+    end
+    assert_not group_class.group_class_series.members.confirmed.exists?(learner: own(:lisa))
+  end
+
+  test "asked for one week in line and off the list before the form is sent: still one week" do
+    group_class = full_weekly
+    queue_up(group_class, :lisa, at: now + 1.minute)
+    late = t("2026-12-16 05:01")
+    leave(group_class, :marcus, at: late)
+    ids = GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).one_week_ids
+    GroupClassWait.where(group_class: group_class).finish!("left", now: late)
+    leave(group_class, :priya, at: late, scope: "every_week")
+    travel_to(late) { GroupClasses::Join.new(group_class.reload, users(:lisa), now: late, myself: true, one_week: ids, one_week_class: group_class.id).call }
+    assert_equal [ group_class.id ], GroupClassPlace.confirmed.where(learner: own(:lisa)).pluck(:group_class_id)
+  end
+
+  test "the form sent twice while no place is free every week: the second says they have joined" do
+    group_class = full_weekly
+    queue_up(group_class, :lisa, at: now + 1.minute)
+    late = t("2026-12-16 05:01")
+    leave(group_class, :marcus, at: late)
+    ids = GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).one_week_ids
+    2.times do
+      result = travel_to(late) { GroupClasses::Join.new(group_class.reload, users(:lisa), now: late, myself: true, one_week: ids, one_week_class: group_class.id).call }
+      assert_equal :joined, result.status
+    end
+  end
+
+  test "once automatic joining has stopped, choosing it says so" do
+    group_class = full_class
+    queue_up(group_class, :nina, at: now, way: "tell")
+    late = t("2026-12-16 05:01")
+    assert_equal "Automatic joining has stopped. We'll tell you when there's a place.",
+                 GroupClasses::WaitingList.way_notice(group_class, "automatic", users(:nina), own(:nina).id, now: late)
+  end
+
   test "once the class has started there is no place to wait for: the page offers no waiting list" do
     group_class = full_class
     queue_up(group_class, :lisa, at: now)
@@ -256,7 +355,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     group_class = full_class
     queue_up(group_class, :nina, at: now)
     GuardianLink.create!(parent: users(:lisa), learner: learners(:chloe))
-    said = ->(way, user, learner) { GroupClasses::WaitingList.way_notice(group_class, way, users(user), learner.id) }
+    said = ->(way, user, learner) { GroupClasses::WaitingList.way_notice(group_class, way, users(user), learner.id, now: now) }
     assert_equal [ "You'll join automatically when a place opens and you're first in line.", "We'll tell you when there's a place. You won't join automatically." ],
                  %w[automatic tell].map { said.(_1, :nina, own(:nina)) }
     assert_equal [ "Chloe joins automatically when a place opens and it's their turn.", "We'll tell you when there's a place for Chloe. Chloe won't join automatically." ],
@@ -481,6 +580,10 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       message = Emails::Urgent.message(note)
       assert_equal "You didn't get the place in the class on Wed 16 Dec", message.subject
       assert_includes message.lines.first, "There's no card on your account that can be charged, so you didn't get it."
+      # The email can wait for the mail server until the class has begun, or whoever missed it has joined.
+      assert_equal [ false, true ], [ group_class.starts_at - 1.minute, group_class.starts_at ].map { |time| Emails::Urgent.settled?(note, time) }
+      group_class.places.create!(learner: wait_of(:lisa).learner, payer: users(:lisa), status: "confirmed")
+      assert Emails::Urgent.settled?(note, group_class.starts_at - 1.minute)
     end
   end
 

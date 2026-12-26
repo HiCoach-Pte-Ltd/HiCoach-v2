@@ -50,6 +50,62 @@ module Packages
       end
     end
 
+    # A page read with `before` hours booked, and pressed with `after`: what the first press says, and what her card pays at the next.
+    [ [ 1, 2, 2 ], [ 2, 4, 3 ], [ 4, 2, 2 ] ].each do |before, after, payments|
+      test "#{before} hours booked when the page was read and #{after} by the press: nothing is bought until what renewing takes is read" do
+        booked = lessons(before)
+        with_payments do |bank|
+          page = PackageLinks::Page.new(@link, lisa, now: Time.current)
+          press = ->(shown) { Buy.new(@link.reload, lisa, now: Time.current, auto_renew: true, shown_cents: "15000", shown: shown).call }
+          old = page.shown
+          after > before ? (before...after).each { lesson(t("2026-12-14 10:00") + _1.weeks, 60) } : booked.drop(after).each { |one| one.update!(status: "cancelled") }
+
+          refused = assert_raises(Requests::Refused) { press.call(old) }
+          assert_equal [ "shown_changed", "What renewing takes from your card has changed, so nothing is bought yet. Check it and press again." ], [ refused.code, refused.message ]
+          assert_empty bank.captured
+          assert_empty PackagePurchase.where(payer: lisa)
+
+          perform_enqueued_jobs(only: RenewPackageJob) { press.call(PackageLinks::Page.new(@link, lisa, now: Time.current).shown) }
+          assert_equal [ 15_000 ] * payments, bank.captured.map(&:last)
+        end
+      end
+    end
+
+    test "with the box off, on an app that sends nothing and on a page from before: only the price and the weeks are compared" do
+      lessons(1)
+      [ [ false, "52+0", 1 ], [ true, nil, 2 ], [ true, "52", 2 ] ].each do |renews, shown, payments|
+        PackagePurchase.where(payer: lisa).destroy_all
+        CreditBatch.where(payer: lisa).destroy_all
+        Lesson.where(payer: lisa).update_all(status: "cancelled", reserved_credit_minutes: 0)
+        lessons(2)
+        link = PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa)
+        with_payments do |bank|
+          perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(link, lisa, now: Time.current, auto_renew: renews, shown_cents: "15000", shown: shown).call }
+          assert_equal [ 15_000 ] * payments, bank.captured.map(&:last), [ renews, shown ].inspect
+        end
+      end
+    end
+
+    test "turning it on from a page read before more lessons were booked: nothing is turned on until what follows is read" do
+      lessons(2)
+      with_payments do |bank|
+        purchase = buy(renews: false)
+        line = -> { Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole }
+        on = ->(shown) { AutoRenew.on(purchase.reload, lisa, now: Time.current, shown_cents: "15000", shown: shown) }
+        old = line.call
+        assert_equal [ "0", 15_000 ], [ old.shown, old.now_cents ]
+        [ 2, 3 ].each { lesson(t("2026-12-14 10:00") + _1.weeks, 60) }
+
+        refused = assert_raises(Requests::Refused) { on.call(old.shown) }
+        assert_equal [ "renew_price_not_shown", "Nothing is bought yet. Turning this on now buys the next package for S$150. Then it renews at once: " \
+                       "another S$150 is taken from your card, as your coming lessons use all of its credit." ], [ refused.code, refused.message ]
+        assert_equal [ false, 1 ], [ purchase.reload.auto_renew, bank.captured.size ]
+
+        perform_enqueued_jobs(only: RenewPackageJob) { on.call(line.call.shown) }
+        assert_equal [ 15_000 ] * 3, bank.captured.map(&:last)
+      end
+    end
+
     test "with the box off only the package itself is paid, and turning it on later says what follows, as it is then paid" do
       lessons(4)
       with_payments do |bank|

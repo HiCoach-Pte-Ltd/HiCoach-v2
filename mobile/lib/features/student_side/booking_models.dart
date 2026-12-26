@@ -114,6 +114,7 @@ class BookingScreen {
           ? null
           : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
+      weatherLine = j['weather_line'] as String?,
       cardLine = j['card_line'] as String?,
       button = jsonString(j, 'button'),
       sendingLabel = j.containsKey('sending_label')
@@ -308,6 +309,9 @@ class BookingScreen {
 
   /// The general one, before a start is picked.
   final String moneyLine;
+
+  /// The coach's weather rule, under it; null from an older server.
+  final String? weatherLine;
 
   /// "You add a card next. Nothing is taken when you add your card."; null
   /// with a card, or while payments are off.
@@ -574,6 +578,7 @@ extension CustomTimeQuery on CustomTime {
 class BookingDetails {
   BookingDetails.fromJson(Map<String, dynamic> j)
     : moneyLine = jsonString(j, 'money_line'),
+      weatherLine = j['weather_line'] as String?,
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       promoRefusal = j['promo_refusal'] as String?,
       title = jsonOptString(j, 'title'),
@@ -581,6 +586,7 @@ class BookingDetails {
       cardLine = j['card_line'] as String?,
       steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : null,
       shownCents = jsonShownCents(j),
+      shown = j['shown'] as String?,
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
           question: jsonString(w, 'question'),
@@ -599,6 +605,9 @@ class BookingDetails {
   /// "S$80 is held on your card, not taken. Free to cancel until 24 hours
   /// before."
   final String moneyLine;
+
+  /// The coach's weather rule; null from an older server.
+  final String? weatherLine;
 
   /// What the code typed takes off ("This lesson is S$40 (S$40 off with
   /// SUMMER10)."), or why it can't be used; null with no code typed.
@@ -622,6 +631,10 @@ class BookingDetails {
   /// What the card pays as these words say it, sent back with the booking as
   /// it came; null while the request would be refused.
   final int? shownCents;
+
+  /// The same for the coach's rules these words and [weekly] say: free
+  /// cancelling, and what counts when weather stops a lesson.
+  final String? shown;
 
   /// Asked before sending while "Repeat every week" is off. The first time
   /// with this coach, "Just this lesson" is the green button (an older server
@@ -649,7 +662,8 @@ class PickedPlace {
   }) : name = jsonString(j, 'name'),
        address = jsonOptString(j, 'address'),
        chargeCents = jsonInt(j, 'charge_cents'),
-       chargeLine = jsonOptString(j, 'charge_line');
+       chargeLine = jsonOptString(j, 'charge_line'),
+       shown = j['shown'] as String?;
 
   final String ticket;
 
@@ -661,6 +675,10 @@ class PickedPlace {
   /// Sent back as `place_charge_cents`; never shown or added up here.
   final int chargeCents;
   final String? chargeLine;
+
+  /// Sent back as `place_shown`: what [chargeLine] says of a lesson that no
+  /// trip is made for.
+  final String? shown;
 }
 
 /// What sending answers.

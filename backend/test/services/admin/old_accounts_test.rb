@@ -197,6 +197,10 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     Admin::OldAccounts.stop!(join, by: @sam, now: Time.current)
     refused { move(join) }
 
+    perform_enqueued_jobs { join = start }
+    Admin::OldAccounts.stop!(join, by: @sam, now: Time.current)
+    assert_not Identity::OldAccountCode.finish(join, mailed_code), "a right code, typed once it was stopped"
+
     late = ready
     travel 8.days
     refused { move(late) }

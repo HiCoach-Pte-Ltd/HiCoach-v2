@@ -196,7 +196,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       bought.credit_batch.update!(minutes: 60)
       renews = "This uses the last of your package's credit, so it renews once Daniel accepts: S$160 is then taken from your card."
       assert_equal "Paid with your credit. #{FREE} #{renews}", line(times: [ SUNDAY ])
-      assert_equal "#{with_credit(60)} #{held(4000)} #{renews}", line(times: [ WEDNESDAY ], length: "90"), "credit covers a part"
+      assert_equal "#{with_credit(60)} #{held(4000)} #{renews} The new credit then pays for the other 30 min, in place of your card.",
+                   line(times: [ WEDNESDAY ], length: "90"), "credit covers a part"
       weekly = "Your package renews each time its credit is used up. Booking the first 3 weekly lessons renews it twice: 2 x S$160 is then taken from your card." # Daniel is away on Sun 27 Dec
       assert_equal "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE} #{weekly}", line(times: [ SUNDAY ], repeat: "1")
       bought.credit_batch.update!(minutes: 120)
@@ -225,6 +226,57 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel) }
       end
       assert_equal [ 16_000 ], airwallex.captured.map(&:last)
+    end
+  end
+
+  test "the credit of a package that renews pays the part of the lesson that the card was to pay, as the page said" do
+    with_payments do |airwallex|
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: Time.current, auto_renew: true).call
+        package.package_purchases.sole.credit_batch.update!(minutes: 60)
+      end
+      assert_includes line(times: [ WEDNESDAY ], length: "90"), "The new credit then pays for the other 30 min, in place of your card."
+      at_sample_time do
+        airwallex.captured.clear
+        perform_enqueued_jobs(only: RenewPackageJob) do
+          post "#{PAGE}/book", params: { times: [ WEDNESDAY ], length: "90" }
+          post "/api/v1/coach/bookings/#{Lesson.find_by!(payer: lisa, status: "waiting_for_coach").id}/accept", headers: auth(:daniel)
+        end
+        CardHoldsJob.perform_now
+        lesson = Lesson.where(payer: lisa, status: "confirmed").find_by!(starts_at: WEDNESDAY)
+        assert_equal [ 90, 0 ], [ lesson.reserved_credit_minutes, Lessons::Payment.new(lesson, now: Time.current).card_cents ]
+        assert_equal [ 16_000 ], airwallex.captured.map(&:last), "only the package"
+        assert_equal 90, package.package_purchases.where.not(renewed_from_id: nil).sole.credit_batch.left_minutes
+      end
+    end
+  end
+
+  test "a promo code that takes off all that credit leaves: the renewed package pays nothing of the lesson, and none is promised" do
+    with_payments do
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: Time.current, auto_renew: true).call
+        package.package_purchases.sole.credit_batch.update!(minutes: 60)
+      end
+      PromoCode.create!(code: "FREEONE", coach_profile: coach, percent_off: 100)
+      PromoCode.create!(code: "HALFOFF", coach_profile: coach, percent_off: 50)
+      asked = { times: [ WEDNESDAY ], length: "90" }
+      assert_match(/S\$160 is then taken from your card\.\z/, line(**asked, promo_code: "FREEONE"))
+      assert_includes line(**asked, promo_code: "HALFOFF"), "The new credit then pays for the other 30 min, in place of your card."
+
+      at_sample_time do
+        perform_enqueued_jobs(only: RenewPackageJob) do
+          post "#{PAGE}/book", params: { **asked, promo_code: "FREEONE" }
+          post "/api/v1/coach/bookings/#{Lesson.find_by!(payer: lisa, status: "waiting_for_coach").id}/accept", headers: auth(:daniel)
+        end
+      end
+      assert_equal 60, Lesson.where(payer: lisa, status: "confirmed").find_by!(starts_at: WEDNESDAY).reserved_credit_minutes
+      assert_equal 120, package.package_purchases.where.not(renewed_from_id: nil).sole.credit_batch.left_minutes
     end
   end
 

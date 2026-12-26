@@ -153,6 +153,16 @@ void main() {
     expect(find.text('Code from the email'), findsNothing);
   });
 
+  testWidgets('any other refusal says why', (t) async {
+    final app = _app(parent: (_) => errorReply(422, 'refused'));
+    await _open(t, app);
+    await _askForCode(t);
+    await _fillIn(t);
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for refused'), findsOneWidget);
+  });
+
   testWidgets('a wrong code says so; a new one or another email can be had', (
     t,
   ) async {

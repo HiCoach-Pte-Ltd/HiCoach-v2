@@ -42,6 +42,22 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil note.call, "it went back to the student"
   end
 
+  test "a lesson paid for in the old app says that it adds nothing to the wallet, unless it was taught there" do
+    lesson = lessons(:marcus_today)
+    lesson.update!(paid_in_old_app: true)
+    money = -> { details(lesson.reload)[:payment].values_at(:line, :note) }
+    moved = V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: lesson.starts_at - 1.day)
+    2.times do
+      assert_equal [ "Paid in the old app", "A lesson paid for in the old app adds nothing to your wallet." ], money.call
+      lesson.update_columns(status: "completed")
+    end
+
+    moved.update!(created_at: lesson.ends_at + 1.day)
+    assert_equal [ "Paid in the old app", nil ], money.call
+    lesson.update_columns(paid_in_old_app: nil)
+    assert_equal [ "Handled in the old app", nil ], money.call, "given back there, or still to be"
+  end
+
   test "a lesson cancelled in the old app says nothing of a charge, which v2 doesn't know" do
     lesson = lessons(:marcus_today)
     Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false, cancelled_at: now - 1.day, cancelled_by: coach.user, detail: "unwell")
@@ -154,6 +170,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
                  waiver[:options][6])
     assert_equal [ "James gets this lesson back as 1 h of credit with you.",
                    "Your earnings for this lesson don't change." ], waiver[:options].last[:lines]
+  end
+
+  test "before giving credit back to somebody whose account is shut, the coach reads that it can't be booked with" do
+    lines = -> { details(:james_wong_cancelled).dig(:cancellation, :waiver, :options).map { _1[:lines].last }.uniq }
+    james = lessons(:james_wong_cancelled).payer
+    james.update!(closed_at: now)
+    assert_equal [ "James's account is closed, so credit you give back here can't be booked with." ], lines.call
+    james.update!(closed_at: nil, switched_off_at: now)
+    assert_equal [ "James's account is switched off, so credit you give back here can't be booked with until the account is on again." ], lines.call
   end
 
   test "James Wong's cancellation: who, when, the window and the payment" do
@@ -509,10 +534,11 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     choices = details(:chloe_today).dig(:series, :skip_choices)
     assert_equal 12, choices.size
     assert_equal({ date: "2026-12-12", label: "Sat 12 Dec",
-                   penalty_line: "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away." }, choices.first)
+                   penalty_line: "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away.",
+                   shown: "#{t("2026-12-12 11:00").to_i}-1" }, choices.first)
     # Sat 26 Dec is already skipped (a holiday week), so it is not offered.
     assert_not_includes choices.map { _1[:date] }, "2026-12-26"
-    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar", penalty_line: nil }, choices.last)
+    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar", penalty_line: nil, shown: "#{t("2027-03-06 11:00").to_i}-0" }, choices.last)
     assert_equal 1, choices.count { _1[:penalty_line] }
   end
 

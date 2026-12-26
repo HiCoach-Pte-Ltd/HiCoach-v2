@@ -44,6 +44,12 @@ module Cancellations
       assert_not Cancellations::Rules.decide(lesson: l, kind: "coach_student_asked", now: closes).inside_window
     end
 
+    test "the night before an early lesson is the evening before it in Singapore, where the day starts 8 hours sooner than in UTC" do
+      early = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:00"), cancellation_night_before_minute: 20 * 60)
+      assert_not Cancellations::Rules.decide(lesson: early, kind: "coach_student_asked", now: t("2026-12-13 20:00")).charged
+      assert Cancellations::Rules.decide(lesson: early, kind: "coach_student_asked", now: t("2026-12-13 20:01")).charged
+    end
+
     test "weather gives the lesson's length back: 90 minutes is 1 h 30 min of credit" do
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 07:00"), ends_at: t("2026-12-14 08:30"))
       d = Cancellations::Rules.decide(lesson: l, kind: "coach_weather", now: now)
@@ -121,6 +127,14 @@ module Cancellations
         d = decide(:priya_request, kind)
         assert_equal [ kind, false, true, 0, nil ], [ d.reason, d.charged, d.reserved_credits_returned, d.credit_back_minutes, d.penalty_reason ], kind
       end
+    end
+
+    test "an hour before the lesson, only the coach's own reason and their holiday give a point" do
+      lesson = lessons(:priya_next_sunday)
+      with_point = Cancellations::Rules::KINDS.keys.select do |kind|
+        Cancellations::Rules.decide(lesson: lesson, kind: kind, now: lesson.starts_at - 1.hour).penalty_reason
+      end
+      assert_equal %w[coach_holiday coach_other], with_point.sort
     end
 
     test "an unknown kind is refused" do

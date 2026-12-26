@@ -15,6 +15,8 @@ WORLDS = {
   "holidays" => { LATE_HOLIDAYS: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "landing" => { LANDING: 1, LATE_HOLIDAYS: 1, CARDS_STOPPED: 1, STOP_HOURS: 36, REFUND_FAILS: 0.4, DAYS: 21, START: "2027-01-18 00:00", COACHES: 4, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "landing_classes" => { LANDING: 1, CLASSES: 1, EARLY: 1, CARDS_STOPPED: 1, STOP_HOURS: 36, REFUND_FAILS: 0.6, DAYS: 21, START: "2027-01-18 00:00", COACHES: 4, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "rare_money" => { RARE_MONEY: 1, DAYS: 40, START: "2027-01-18 00:00", COACHES: 5, STUDENTS: 45, BACK: 1, EDGE: 1, FR: 0.01 },
+  "old_screens" => { OLD_SCREENS: 1, CLASSES: 1, DAYS: 28, START: "2027-01-18 00:00", COACHES: 5, STUDENTS: 45, FR: 0.01 },
   "failing_database" => { DBF: 300, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01 }
 }.freeze
 settings = WORLDS[ARGV[0]] or abort "Which world? #{WORLDS.keys.join(', ')}. Then a seed number."
@@ -45,6 +47,7 @@ class Sim
     @log = File.open("#{out}/seed-#{SEED}#{ENV['TAG']}.log", "w")
     travel_to @start
     fresh_database
+    RenewalSwitch.create!(reason: "As on a server where staff turned it on", started_at: Time.utc(2026)) # packages renew by themselves
     build_world(coaches: coaches, students: students)
     @by_id = (@coaches.map(&:user) + @students + [ @staff ]).index_by(&:id)
     @coach_by_id = @coaches.index_by(&:id)
@@ -172,6 +175,8 @@ require_relative "holidays" if ENV["LATE_HOLIDAYS"]
 require_relative "landing" if ENV["LANDING"]
 require_relative "asks"
 require_relative "whole_year" if ENV["WHOLE_YEAR"]
+require_relative "rare_money" if ENV["RARE_MONEY"]
+require_relative "old_screens" if ENV["OLD_SCREENS"]
 
 module AdminSignIn
   def self.call(s, staff)

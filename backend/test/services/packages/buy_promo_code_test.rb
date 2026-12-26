@@ -144,6 +144,10 @@ module Packages
         assert_empty credit
         assert_equal 0, uses(ninety)
 
+        # A cent under the lowest price is refused too: 90% off S$57 leaves S$5.70.
+        package.update!(price_cents: 5700)
+        assert_match "under S$5.71", refusal("NINETY", fake, link: link_for(package))
+
         # Exactly the lowest price is allowed: 90% off S$57.10 leaves S$5.71, which is all fee.
         package.update!(price_cents: 5710)
         purchase = buy("NINETY", link: link_for(package)).call
@@ -243,7 +247,7 @@ module Packages
         @code.update!(stopped_at: Time.current)
         page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
         assert_equal [ "SUMMER", nil ], [ page.promo_code, page.promo_refusal ]
-        assert_includes page.approve_line, "S$915 is taken from your card once you have."
+        assert_includes page.approve_line, "S$915 (S$40 off with SUMMER) is taken from your card once you have."
 
         setup = buy("SUMMER").start
         assert_equal [ 91_500, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses ]

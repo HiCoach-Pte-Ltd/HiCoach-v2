@@ -92,8 +92,7 @@ the approver asks Joshua first.
 cancelled late, and not charged", and the button reads "HiCoach pays Daniel". Don't wait the 7 days, because no card can be charged while the
 account is off. The other points and the limit stay the same.
 
-**Afterwards.** Pressed on **Unpaid**, HiCoach tells the coach that they are paid now. Pressed on the student's page it tells nobody, so write to the coach: "HiCoach has
-paid you for the lesson on [day]." The student isn't told either way. Keep asking the student. After
+**Afterwards.** HiCoach tells the coach that they are paid now. The student isn't told. Keep asking the student. After
 30 days, give it to Joshua. Never switch an account off only because money is owed: it can't book already.
 
 ## 3. What gets an account switched off
@@ -149,7 +148,7 @@ already, so the coach doesn't pay again. Before he sends it, he looks in Airwall
 3. Check whose account it is (below).
 4. When Joshua is ready to send it, an approver opens "Settled another way?", writes "S$40 by PayNow from Joshua" with the day, checks
    that the amount in the box is what Joshua sends, and presses "Yes, HiCoach paid it". This comes before the money, because nobody can press "Send it again" after it, and HiCoach asks Airwallex once more when it isn't sure that the refund failed. If the page
-   says "Airwallex may still have made this refund", wait until the time it names. If it says that Airwallex made it after all, send nothing. The mark can't be undone.
+   says "Don't pay Lisa another way before 9:50 am" or "Airwallex may still have made this refund", wait until the time it names. If it says that Airwallex made it after all, send nothing. The mark can't be undone.
 5. Joshua sends the exact amount straight away and keeps the bank's receipt. The refund is off the list now, so don't leave this for tomorrow.
 6. Write to the student: "We sent you S$40 by PayNow today, because your card didn't take it." Paid by PayNow? Then: "because
    the bank no longer sends it back by itself."

@@ -15,6 +15,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/disagreement_files_test.dart'
     show FakePicker, FakeSharing, OverTheApp, pdf;
+import '../../support/find_words.dart';
 
 // Report (a disagreement) with photos and PDFs (piece A10, 3): the lesson's
 // "Report", "Send your side" and "Add photos or PDFs" open the Report screen,
@@ -423,7 +424,7 @@ void main() {
         'Send',
         'Back to the lesson',
       ]) {
-        expect(find.text(words), findsOneWidget, reason: words);
+        expect(find.words(words), findsOneWidget, reason: words);
       }
       await _tap(t, find.text('Back to the lesson'));
       expect(a.route, Routes.studentLesson(_id));

@@ -4,6 +4,7 @@
   "title": "Move Sat 19 Dec, 11:00 am",
   "keep_label": "Keep the lesson as it is",
   "coach_slug": "daniel-reyes",
+  "shown": "1797649200",
   "scope_choices": [],
   "until_hint": null,
   "until_label": null,
@@ -11,7 +12,7 @@
   "continue_label": null,
   "intro_lines": [
     "Pick one or more times that suit you. Daniel accepts one of them, or declines.",
-    "Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am. Moving a lesson is free."
+    "Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am. Moving a lesson is free."
   ],
   "one_time": false,
   "busy_line": null,

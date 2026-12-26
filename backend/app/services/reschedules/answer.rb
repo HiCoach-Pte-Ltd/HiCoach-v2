@@ -20,8 +20,21 @@ module Reschedules
     # The learners whose waiting requests an accept declined (DeclineCompeting); [] until then.
     attr_reader :declined_names
 
-    # starts_at: the time picked, for a request that offers several; optional for one that offers one.
-    def initialize(request, by:, accept:, now:, starts_at: nil)
+    # What accepting this time would do now, to compare and never to show (Shown): whether the card says that cancelling
+    # there is paid for, whether it says the login's card must be put right first, and the weeks a change to the weekly
+    # lesson leaves out or moves.
+    def self.shown(request, starts_at, user, now:)
+      ApplySeriesChange.look_again(request, now: now) unless request.scope == "this_lesson"
+      weeks = request.reschedule_request_weeks.sort_by(&:usual_starts_at).map { "#{_1.usual_starts_at.to_i}#{_1.choice}" }
+      late = Student::LateNewTime.late?(request.lesson, starts_at, now: now) ? "late" : "free"
+      card = "card" if Student::CardFirst.line(request.lesson, user, request.times.select { _1.starts_at == starts_at }, accepts: "", now: now)
+      [ "#{late}#{card}", *weeks ].join("-")
+    end
+
+    # starts_at: the time picked, for a request that offers several; optional for one that offers one. shown: the
+    # student's card's own for that time (shown), sent back.
+    def initialize(request, by:, accept:, now:, starts_at: nil, shown: nil)
+      @shown = shown
       @declined_names = []
       @request = request
       @by = by
@@ -76,6 +89,7 @@ module Reschedules
           NoticeList.answered(lesson.coach_profile, "reschedule_requested", lesson, since: @request.created_at, now: @now)
         end
         pick_time!(lesson) if @accept
+        check_shown if @accept && @shown
 
         was = lesson.starts_at
         data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
@@ -111,6 +125,14 @@ module Reschedules
       refuse("time_not_free") unless self.class.free?(@request, picked, lesson, now: @now)
 
       @request.assign_attributes(new_starts_at: picked.starts_at, new_ends_at: picked.ends_at)
+    end
+
+    def check_shown
+      now = self.class.shown(@request, @request.new_starts_at, @by, now: @now)
+      said, says = [ @shown, now ].map { _1.split("-").first.to_s.end_with?("card") }
+      Shown.check!(@shown, now, Copy.refusal("new_time_card")) if says && !said
+      Shown.check!(@shown, now, Copy.refusal("new_time_late")) if now.start_with?("late") && !@shown.start_with?("late")
+      Shown.check!(@shown.split("-").drop(1), now.split("-").drop(1), Copy.other_weeks("lesson"))
     end
 
     # Whether one offered time can still be picked: its own deadline hasn't passed and the coach can

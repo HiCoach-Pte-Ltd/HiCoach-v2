@@ -61,9 +61,23 @@ module Student
     # What this page says it costs, in all: sent back on cancelling (Lessons::CancelByStudent).
     def shown_cost = Lessons::CancelByStudent.cost(lessons, now: @now)
 
-    # The same, said to the one who pays once someone else has cancelled this lesson late (Lessons::CancelByStudent).
+    # The same, said to the one who pays once someone else has cancelled this lesson (Lessons::CancelByStudent).
     # Asked before it is cancelled.
-    def told_line = "It was #{late_words(@lesson)}, so #{pay_clause(@lesson)}."
+    def told_line
+      return "It was #{late_words(@lesson)}, so #{pay_clause(@lesson)}." if charged?(@lesson)
+
+      free_line(@lesson, Credits.freed_by_cancelling(@lesson, now: @now))
+    end
+
+    # The same for several lessons that are all free: "Nothing is charged. Your 3 h of credit comes back." nil when one of
+    # them has more to say: money taken before, or credit past its last day. Each lesson's own page says that.
+    def told_free_line
+      freed = lessons.map { Credits.freed_by_cancelling(_1, now: @now) }
+      return if freed.any? { _1.expired_minutes.positive? } || lessons.any? { _1.paid_in_old_app || Payments::TakenEarly.back_clause(_1, now: @now) }
+
+      minutes = freed.sum { _1.back.minutes }
+      [ "Nothing is charged.", ("Your #{Copy.credits(minutes)} comes back." if minutes.positive?) ].compact.join(" ")
+    end
 
     def note_label = "Tell #{coach_first_name} why (optional)"
     def note_max = Lessons::CancelByStudent::NOTE_MAX_LENGTH

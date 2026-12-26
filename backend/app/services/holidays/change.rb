@@ -26,13 +26,15 @@ module Holidays
     Back = Struct.new(:week, :lesson, :series, :starts_at, :ends_at, keyword_init: true)
 
     # seen: [first day, last day] as the review showed them ("2026-12-24"): changed on another phone since, nothing is
-    # done (holiday_changed). Without it (an older app) nothing is compared.
-    def initialize(holiday, now:, starts_on: nil, ends_on: nil, seen: nil)
+    # done (holiday_changed). shown: the review's, compared the same way (shown_changed). Without them (an older app)
+    # nothing is compared.
+    def initialize(holiday, now:, starts_on: nil, ends_on: nil, seen: nil, shown: nil)
       @holiday = holiday
       @coach = holiday.coach_profile
       @now = now
       @new_dates = starts_on.nil? && ends_on.nil? ? nil : [ starts_on, ends_on ]
       @seen = Array(seen).map(&:to_s).compact_blank
+      @shown = shown
     end
 
     # The review, changing nothing.
@@ -48,6 +50,8 @@ module Holidays
         validate!
         refuse_other_dates
         result = review
+        # The same dates again (a second press after a lost answer) do nothing.
+        Shown.check!(@shown, result[:shown], Copy.refusal("holiday_does_other")) unless after == [ @holiday.starts_on, @holiday.ends_on ]
         apply!
         result.merge(done: done)
       end
@@ -231,8 +235,16 @@ module Holidays
           requests: { count: declined.size, line: added.filter_map { _1.dig(:requests, :line) }.join(" ").presence },
           students: told_rows.map { { name: _1[:name], line: Coach::HolidayLines.changed(back: _1[:back], cancelled: _1[:cancelled]) } },
           what_happens: what_happens,
+          shown: shown,
           done: nil }
       end
+    end
+
+    # What it does, to compare and never to show (Shown): what comes back, what stays cancelled, and what the days added
+    # cancel, with the penalty points.
+    def shown
+      Digest::SHA256.hexdigest([ @back.map { [ _1.week.id, _1.starts_at.to_i ] }, @staying.map { [ _1.id, _1.starts_at.to_i ] },
+                                 staying_classes.map { |title, starts_at| [ title, starts_at.to_i ] }, added_previews.map(&:facts) ].to_json)
     end
 
     # The group classes to come that a holiday cancelled in the freed days: none comes back. One made again and cancelled by
@@ -320,6 +332,7 @@ module Holidays
       lesson.cancellation.destroy!
       lesson.move_to!(item.starts_at, item.ends_at) unless lesson.starts_at == item.starts_at
       lesson.update!(status: "confirmed")
+      ::Requests::DeclineCompeting.close_classes(lesson.coach_profile, starts_at: lesson.starts_at, ends_at: lesson.ends_at, now: @now)
       if lesson.starts_at == Series::Occurrences.new(item.series).pattern_start(week.usual_starts_at)
         week.destroy!
       else

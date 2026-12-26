@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/pressable.dart';
 import 'find_coach_models.dart';
@@ -47,7 +48,7 @@ class ClassRowView extends ConsumerWidget {
                 // The time leads, in Sora, as on hicoach.app and on every
                 // lesson card.
                 Text(
-                  row.whenLine,
+                  SgFormat.wholeTimes(row.whenLine),
                   style: HiCoachText.startTime.copyWith(color: c.ink),
                 ),
                 line(row.title, color: c.ink),

@@ -104,7 +104,7 @@ module Payments
       assert_equal [ lisa, true, 8000 ], [ asked.user, asked.data["pay_now"], asked.data["amount_cents"] ]
       message = Emails::Urgent.message(asked)
       assert_equal "Add your card to pay for Chloe's lesson on Wed 16 Dec", message.subject
-      assert_equal [ "Since HiCoach changed Chloe's lesson with Daniel on Wed 16 Dec, 8:00 am, S$80 of it isn't paid for yet, and you have no card saved.",
+      assert_equal [ "Since HiCoach changed Chloe's lesson with Daniel on Wed 16 Dec, 8:00 am, S$80 of it isn't paid yet, and you have no card saved.",
                      "The lesson goes ahead. Add your card now, and S$80 is taken when it ends." ], message.lines
       card = Coach::LessonCardMoney.new(lesson, Lessons::Payment.new(lesson, now: Time.current), now: t("2026-12-16 07:52")).call
       assert_equal :goes_ahead_no_card, card.note
@@ -134,7 +134,7 @@ module Payments
       assert_equal [ t("2026-12-15 08:00").iso8601 ], asked.call.map { _1.data["add_by"] }
       message = Emails::Urgent.message(asked.call.sole)
       assert_equal "Add your card to keep Chloe's lesson on Wed 16 Dec", message.subject
-      assert_equal [ "Since HiCoach changed Chloe's lesson with Daniel on Wed 16 Dec, 8:00 am, S$80 of it isn't paid for yet, and you have no card saved.",
+      assert_equal [ "Since HiCoach changed Chloe's lesson with Daniel on Wed 16 Dec, 8:00 am, S$80 of it isn't paid yet, and you have no card saved.",
                      "Add your card by Tue 15 Dec, 8:00 am, or the lesson is cancelled." ], message.lines
       run_checks("2026-12-13 10:00")
       assert_equal 2, asked.call.count

@@ -48,6 +48,7 @@
   ],
   "hours_choices": [5, 10, 20],
   "expiry_weeks": 52,
+  "renewals_on": true,
   "upfront_allowed": false,
   "upfront_line": "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package.",
   "get_checked": {

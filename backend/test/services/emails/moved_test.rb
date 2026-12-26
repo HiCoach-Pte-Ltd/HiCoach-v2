@@ -40,7 +40,7 @@ class EmailsMovedTest < ActiveSupport::TestCase
     ravi.update!(reminder_emails_stopped_at: Time.current)
     mail = emails { place("Kallang Tennis Centre", location_detail: "Court 3") }.sole
 
-    assert_equal [ [ ravi.email ], "Lesson place changed" ], [ mail.to, mail.subject ]
+    assert_equal [ [ ravi.email ], "Place changed for Mon 14 Dec" ], [ mail.to, mail.subject ]
     assert_match(/Hi Ravi, Daniel (set|changed) the place of your lesson on Mon 14 Dec, 7:00 pm: it is now at Kallang Tennis Centre · Court 3\./, words(mail))
     assert_includes words(mail), button
     assert_no_match(/reminders/, words(mail))
@@ -64,7 +64,7 @@ class EmailsMovedTest < ActiveSupport::TestCase
   test "HiCoach's staff move a lesson: the student is emailed, the coach isn't" do
     single = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
     mail = emails { Admin::ChangeLesson.call(single, by: users(:nina), now: Time.current, reason: "Both agreed", starts_at: t("2026-12-17 10:00")) }.sole
-    assert_equal [ [ ravi.email ], "Lesson changed by HiCoach" ], [ mail.to, mail.subject ]
+    assert_equal [ [ ravi.email ], "Lesson on Wed 16 Dec changed" ], [ mail.to, mail.subject ]
     assert_includes words(mail), "HiCoach changed your lesson on Wed 16 Dec, 10:00 am: it is now on Thu 17 Dec, 10:00 am."
     assert_includes words(mail), button(single)
   end
@@ -73,8 +73,8 @@ class EmailsMovedTest < ActiveSupport::TestCase
     mail = emails { ask }.sole
     assert_equal "Daniel asked to move a lesson", mail.subject
     stays = Student::RequestCard.for(lesson, ravi, now: Time.current).stays_line
-    assert_match(/\AIf you don't answer by Mon 14 Dec, 7:00 pm, the lesson stays at Mon 14 Dec, 7:00 pm\.\z/, stays)
-    assert_includes words(mail), "Daniel asked to move your lesson on Mon 14 Dec, 7:00 pm to Wed 16 Dec, 7:00 am. #{stays} #{button}"
+    assert_match(/\AIf you don't answer by Mon 14 Dec, 7:00 pm, the lesson stays on Mon 14 Dec, 7:00 pm\.\z/, stays)
+    assert_includes words(mail), "Daniel asked to move your lesson on Mon 14 Dec, 7:00 pm to Wed 16 Dec, 7:00 am. #{stays} #{button.sub("See the lesson", "Answer Daniel")}"
   end
 
   # Does the block for someone whose phone takes no notice, and gives the emails that go 5 minutes later.
@@ -85,6 +85,22 @@ class EmailsMovedTest < ActiveSupport::TestCase
       yield
       return emails { after_the_pushes }.map { words(_1) }
     end
+  end
+
+  # What the block queues while the mail server is down, then what goes once it is back.
+  def a_day_later(at, meanwhile = nil)
+    yield
+    meanwhile&.call
+    travel_to t(at)
+    emails { perform_enqueued_jobs(only: SendEmailJob) }
+  end
+
+  test "email back a day later: nothing about a lesson that is over or off, or a request that was answered" do
+    assert_equal 1, a_day_later("2026-12-13 09:45") { place("Kallang") }.size
+    assert_empty a_day_later("2026-12-14 20:30") { place("Bishan") }
+    travel_to t("2026-12-12 08:45")
+    assert_empty a_day_later("2026-12-13 09:45", -> { lesson.reschedule_requests.sole.update!(status: "withdrawn") }) { ask }
+    assert_empty a_day_later("2026-12-13 09:45", -> { lesson.reload.update_columns(status: "cancelled") }) { place("Kallang") }
   end
 
   def one_by_one(*steps) = steps.each { |step| step.call && travel(1.minute) }
@@ -149,7 +165,7 @@ class EmailsMovedTest < ActiveSupport::TestCase
 
       fake.answer(*Array.new(4) { Push::Result.failed("400 INVALID_ARGUMENT") })
       place("Bishan")
-      assert_equal [ "Lesson place changed" ], emails { after_the_pushes }.map(&:subject)
+      assert_equal [ "Place changed for Mon 14 Dec" ], emails { after_the_pushes }.map(&:subject)
 
       # Taken back, and the lesson cancelled, before the email is due: only the cancellation is news.
       ask.update!(status: "withdrawn")

@@ -35,8 +35,15 @@ module Series
         @series.flat_map { |s, occurrences| [ occurrences.settled_on, s.lessons_created_until ] }.compact.max
       end
 
-      def holder(starts_at, ends_at)
-        @series.find { |s, occurrences| Holds.held_weeks(s, occurrences, starts_at, ends_at).any? { !made.include?([ s.id, _1.usual_starts_at ]) } }&.first
+      def holder(starts_at, ends_at) = held(starts_at, ends_at)&.first
+
+      # The first [series, its week] that holds any minute of the time, or nil.
+      def held(starts_at, ends_at)
+        @series.each do |s, occurrences|
+          week = Holds.held_weeks(s, occurrences, starts_at, ends_at).find { !made.include?([ s.id, _1.usual_starts_at ]) }
+          return [ s, week ] if week
+        end
+        nil
       end
 
       # [series, starts_at, ends_at] of every week held that shares a minute with the time, the oldest series first.
