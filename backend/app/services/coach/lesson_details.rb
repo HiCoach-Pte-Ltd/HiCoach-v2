@@ -97,14 +97,14 @@ module Coach
         earlier = Payments::TakenEarly.earlier_credit(@lesson)
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
-          line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
+          line: (Copy.old_app_paid(@lesson) || (Copy::OLD_APP_HANDLED if @lesson.money_unclear_in_old_app?) if @payment.credit_minutes.zero?) ||
                 (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes, bank_minutes: bank_minutes,
                                                     given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: left_then,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
                                  (LessonDetailLines.payment_note(:taken_over, payer: @payment.payer_first_name, cents: money.over_cents) if money&.over_cents),
-                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note, paid_there_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
     end
@@ -125,6 +125,11 @@ module Coach
       return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
 
       Wallet::MOVED_CREDIT
+    end
+
+    # The same for one paid for there on a card. Credit has its own words.
+    def paid_there_note
+      Wallet::PAID_THERE if @payment.credit_minutes.zero? && Lesson.paid_there_taught_here.exists?(@lesson.id)
     end
 
     def left_said?(state) = left_then && !%i[waiting open to_pay held taken taken_waiting].include?(state) && back_minutes != 0

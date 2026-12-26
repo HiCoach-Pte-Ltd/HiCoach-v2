@@ -721,6 +721,8 @@ module Copy
   def self.old_app_paid(lesson)
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
   end
+  # On the page of a finished lesson where the import had nothing to say (Lesson#money_unclear_in_old_app?).
+  OLD_APP_HANDLED = "Handled in the old app".freeze
 
   # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
   # HiCoach gives that money back (Lesson.old_app_money_back).
