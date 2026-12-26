@@ -831,6 +831,68 @@ void main() {
       expect(app.container.read(unreadNoticesProvider), 2);
     });
 
+    testPhone('a next page asked for before a row was read does not put its '
+        'number back', (t) async {
+      final app = _app(
+        list: (page) => page == '2'
+            ? _older()
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final reply = app.adapter.reply;
+      final late = Completer<void>();
+      app.adapter.reply = (o) async {
+        if (o.queryParameters['page'] == '2') await late.future;
+        return reply(o);
+      };
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+      late.complete();
+      await t.pumpAndSettle();
+      expect(app.container.read(unreadNoticesProvider), 2);
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+    });
+
+    testPhone('a list asked for while a row is being marked read does not show '
+        'it unread again', (t) async {
+      final app = _app();
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final reply = app.adapter.reply;
+      final marked = Completer<void>();
+      final listed = Completer<void>();
+      var asked = 0;
+      app.adapter.reply = (o) async {
+        if (o.path == '$_list/$id/read') await marked.future;
+        if (o.method != 'GET' || o.path != _list) return reply(o);
+        if (asked++ == 0) {
+          await listed.future;
+          return jsonReply(200, _notices());
+        }
+        final now = _notices();
+        (now['notifications'] as List)[1]['read'] = true;
+        return jsonReply(200, {...now, 'unread': 2});
+      };
+      await t.tap(_row(id));
+      await t.pump();
+      app.container.invalidate(noticesProvider);
+      await t.pump();
+      marked.complete();
+      await t.pumpAndSettle();
+      listed.complete();
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.descendant(of: _row(id), matching: _dots), findsNothing);
+      expect(app.container.read(unreadNoticesProvider), 2);
+    });
+
     testPhone(
       'a list asked for before a row was read does not show it unread again',
       (t) async {

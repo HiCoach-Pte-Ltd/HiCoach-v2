@@ -759,6 +759,28 @@ void main() {
       );
     });
 
+    testPhone("an answer that can't be read says so, and what it may have "
+        'changed is read again', (t) async {
+      final app = await open(
+        t,
+        skipReply: (_) => jsonReply(201, <String, dynamic>{}),
+      );
+      final readAgain = await holdPages(t, app);
+      final lesson = app
+          .requestsTo('GET', '/api/v1/coach/lessons/$lessonId')
+          .length;
+      await t.tap(find.text('Sat 19 Dec'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip Sat 19 Dec'));
+      await t.pumpAndSettle();
+      expect(find.text(unreadableAnswer), findsOneWidget);
+      expect(readAgain(), containsAll(['requests', 'home', 'schedule']));
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(lesson + 1),
+      );
+    });
+
     testPhone('a week changed since: nothing is skipped, and the sheet shows '
         'the weeks as they are now, still ticked', (t) async {
       var changed = false;

@@ -869,6 +869,39 @@ void main() {
       expect(_at(app), Routes.studentHome);
     });
 
+    for (final (what, unfinished) in [
+      ('WhatsApp number', userJson(whatsappNumber: null)),
+      ('name', userJson(nameNeeded: true)),
+    ]) {
+      for (final closed in [false, true]) {
+        testPhone('a login moved from the old app without a $what drops it, '
+            '${closed ? 'from closed' : 'the app open'}, and the bell still '
+            'counts it', (t) async {
+          final notice = _notice('/lessons/$_coachLesson', id: 'n1');
+          final phone = FakePushPhone(
+            asked: true,
+            openedBy: closed ? notice : null,
+          );
+          final app = _app(phone);
+          final reply = app.adapter.reply;
+          app.adapter.reply = (o) => o.path == '/api/v1/me'
+              ? jsonReply(200, {'user': unfinished})
+              : reply(o);
+          await app.pump(t);
+          final gate = _at(app);
+          expect(gate, isNot(Routes.home));
+          if (!closed) phone.tap(notice);
+          await t.pumpAndSettle();
+          expect(phone.openingReads, 1);
+          expect(_at(app), gate);
+          expect(
+            app.requestsTo('POST', '/api/v1/notifications/n1/read'),
+            isEmpty,
+          );
+        });
+      }
+    }
+
     testPhone('another site, a name before the host, or plain http opens '
         'Home and nothing else', (t) async {
       final sharing = FakeSharing();

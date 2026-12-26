@@ -423,11 +423,8 @@ void main() {
           await t.tap(find.text('Teach it'));
           await t.pumpAndSettle();
           expect(find.text(said), findsOneWidget);
-          expect(readAgain(), contains('requests'));
-          if (page != Routes.scheduleRequests || said != unreadableAnswer) {
-            expect(readAgain(), containsAll(['home', 'schedule']));
-            expect(lessonReads(), 1);
-          }
+          expect(readAgain(), containsAll(['requests', 'home', 'schedule']));
+          expect(lessonReads(), 1);
           await t.tap(find.text('Teach it'));
           await t.pumpAndSettle();
           expect(
