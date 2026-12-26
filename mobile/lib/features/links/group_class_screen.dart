@@ -17,6 +17,7 @@ import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/singapore_time_line.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/student_report.dart' show StudentReportBox;
@@ -183,7 +184,6 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(groupClassProvider(widget.id));
     final details = state.value;
     if (widget.openShare && !_shareOpened && details != null && details.open) {
@@ -210,7 +210,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                 wayOn: Routes.schedule,
               ),
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       spacing: HiCoachShape.space16,
       children: [
         if (details != null) ?singaporeTimeLine(ref),

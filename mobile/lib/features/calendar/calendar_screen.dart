@@ -15,6 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'calendar_controller.dart';
@@ -304,11 +305,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ],
           )
         else if (page == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space24),
-            child: Center(
-              child: CircularProgressIndicator(color: c.emerald700),
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: HiCoachShape.space24),
+            child: Center(child: HcWaiting()),
           )
         else ...[
           if (!iphone || page.shown) ...[
