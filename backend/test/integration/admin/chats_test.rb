@@ -182,8 +182,12 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
     report = ChatReport.create!(conversation: chat, reporter: users(:lisa), reported_by: "student", reason: "Rude replies")
 
-    at_sample_time { post "/admin/chat_reports/#{report.id}/dealt_with" }
+    # Pressed on the chat's own page, staff stay there; with no page to go back to they get the Reported list.
+    at_sample_time { post "/admin/chat_reports/#{report.id}/dealt_with", headers: { "Referer" => "http://www.example.com/admin/chats/#{chat.id}" } }
+    assert_redirected_to "/admin/chats/#{chat.id}"
     assert_equal "Marked as dealt with.", flash[:notice]
+    at_sample_time { post "/admin/chat_reports/#{report.id}/dealt_with" }
+    assert_redirected_to "/admin/chats?view=reported"
     report.reload
     assert_equal [ t(NOW), @sam ], [ report.dealt_with_at, report.dealt_with_by ]
 

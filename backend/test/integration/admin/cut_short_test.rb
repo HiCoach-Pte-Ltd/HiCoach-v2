@@ -55,7 +55,7 @@ class AdminCutShortTest < ActionDispatch::IntegrationTest
       get "/admin/payouts"
       assert_select "[aria-label='Payouts lately'] tbody tr", 2
       assert_includes hints, "The last 2 of 3 are shown. Show 300. Every withdrawal of one coach is on the coach's page, under Earnings."
-      get "/admin/payouts?lately=most"
+      get css_select(".admin-hint a").find { _1.text == "Show 300." }["href"]
       assert_select "[aria-label='Payouts lately'] tbody tr", 3
     end
   end

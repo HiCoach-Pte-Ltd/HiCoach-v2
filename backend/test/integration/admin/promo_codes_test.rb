@@ -19,6 +19,7 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     code = PromoCode.sole
     assert_equal sam, code.created_by
     code.uses.create!(user: users(:lisa))
+    code.uses.create!(user: users(:marcus), given_back_at: Time.current) # the coach said no, so his doesn't count
     lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"), promo_code: code)
     CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: "promo_code", amount_cents: 3856, earned_at: Time.current)
 
@@ -30,6 +31,8 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     assert_select "details .admin-hint", text: /A code takes at most S\$80 off a lesson, and each lesson of a weekly one counts by itself/
     assert_select "tr", text: /SUMMER10.*50% off, at most S\$80.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*S\$38\.56.*Sun 31 Jan 2027.*Can be used/m
     assert_select "tr button", "Stop"
+    assert_equal "Stop SUMMER10? It stays on lessons already booked with it, and it can't be started again.",
+                 css_select("form[action='/admin/promo_codes/#{code.id}']").sole["data-ask"]
     # A renewed package's credit paid half of the lesson after all, and half of HiCoach's part came off again.
     CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: "promo_code_returned", amount_cents: -1928, earned_at: Time.current)
     get "/admin/promo_codes"
@@ -63,8 +66,12 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     end
     add.call("SUMMER10")
     one = queries.call
-    %w[SUMMER20 SUMMER30].each(&add)
+    %w[SUMMER20 SUMMER30].each do |name|
+      travel 1.minute
+      add.call(name)
+    end
     assert_equal one, queries.call
+    assert_equal %w[SUMMER30 SUMMER20 SUMMER10], css_select("tbody td:first-child").map(&:text), "the newest first"
     assert_select "td", text: /Coaches: daniel-reyes.*Sports: Tennis/m, count: 3
   end
 
