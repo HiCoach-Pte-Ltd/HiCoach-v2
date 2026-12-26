@@ -81,6 +81,7 @@
     <p>Airwallex has <strong><%= Copy.money(@list.balance_cents) %></strong> available.
       <% if @list.due.empty? %>Nothing to send.
       <% elsif @list.due.all? { _1.withdrawal.held? } %>Every payout below is held back, so there is nothing to send until one is released.
+      <% elsif ready.empty? %>None of the payouts below can be sent yet: each row says why.
       <% else %>This list comes to <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.<% end %>
       <% if @approver && ready.any? && !@list.short? %><%= link_to "Go to Approve", "#send" %><% end %></p>
     <% if @list.short? %>
