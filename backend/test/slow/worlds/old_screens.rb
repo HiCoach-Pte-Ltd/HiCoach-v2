@@ -81,7 +81,7 @@ module OldScreens
     was, is = plain(s.said), plain(now_says.to_a)
     is = [ "refused: #{fresh.code}" ] unless now_says
     if did.empty?
-      return "nothing done#{" (#{answer.code})" unless answer.ok?}" unless was == is && answer.code == "shown_changed"
+      return "nothing done#{" (#{answer.code})" unless answer.ok?}" unless s.said == now_says && answer.code == "shown_changed"
 
       told_once(s, "same", "is still right (#{was.first(3)}), and the press was refused")
       return "refused, and nothing had changed"
@@ -114,10 +114,10 @@ module OldScreens
   def less?(s, was, is)
     return true if %i[holiday coach_holiday coach_student_holiday].include?(s.kind) && (is - was).all?(/\ANothing is booked|\ANo lessons|start(s)? again/)
     return true if s.kind == :cancel_all && (is - was).empty?
-    # A weekly lesson that began since: broken_promise looks whether it kept its price.
-    return true if s.kind == :price_sheet && (was - is).empty?
-    # A lesson of their own at the same time is gone.
-    return true if s.kind == :class_join && is == was.map { _1.sub(/ This class overlaps with .*/, "") }
+    # A weekly lesson that began since (broken_promise looks whether it kept its price), or that ended.
+    return true if s.kind == :price_sheet && [ was - is, is - was ].map { |lines| lines.map { _1[/.+? S\$/] } }.reduce(:&).empty?
+    # A lesson of their own at the same time is gone, or the class on a day they are away.
+    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/ This class overlaps with .*| You're away on .*/, "") } }.uniq.one?
 
     more = [ was - is, is - was ]
     s.kind == :package && more.all? { |x| x.size == 1 && x.first.start_with?("Use it by") } && more.map { Date.parse(_1.first[/: (.+)/, 1]) }.then { |old, new| new >= old }
