@@ -898,6 +898,24 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with no card yet, the card page sends a weekly booking with the price it names, and a weekly class with the page's own" do
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        sent = -> { css_select("form#card-ask input[name=shown_cents]").sole["value"] }
+        weekly = { times: [ "2026-12-13T09:00:00+08:00" ], repeat: "1", shown_cents: "7000" }
+        post "#{PAGE}/book", params: weekly
+        assert_select ".web-book-money", "S$80 a lesson. Daniel has to accept first. Free to cancel until 24 hours before."
+        assert_equal "8000", sent.call
+
+        CoachSport.where(coach_profile: coach).update_all(class_rates: { "2" => 6000, "3" => 5000 })
+        post "#{PAGE}/book", params: { **weekly, class_size: "3", location_name: "Kallang Tennis Centre" }
+        assert_select ".web-book-money", "Daniel has to accept first. Free to cancel until 24 hours before."
+        assert_equal "7000", sent.call
+      end
+    end
+  end
+
   # M159: Lisa has 1 h of credit with Daniel and no card.
   test "with credit and no card, the page asks for a card only once what is picked costs more than the credit" do
     CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "moved", minutes: 60,
