@@ -70,6 +70,33 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  # Each screen was read before the bank took the money, and said that nothing is charged.
+  test "a cancel or a day off pressed on a screen from before the money was taken does nothing until the screen says so" do
+    day = { starts_on: lesson.starts_at.to_date, ends_on: lesson.starts_at.to_date, now: Time.current }
+    cancel = { scope: "this_lesson", now: Time.current }
+    own = { learners: [ learners(:sarah_koh) ], **day }
+    screens = {
+      student: [ -> { Student::CancelPage.new(Lesson.find(lesson.id), **cancel).shown_cost },
+                 ->(sent) { Lessons::CancelByStudent.new(sarah, Lesson.find(lesson.id), **cancel, shown_cost: sent).call } ],
+      coach: [ -> { Coach::CancellationPreview.new(daniel, Lesson.find(lesson.id), reason: "other", **cancel).call[:shown] },
+               ->(sent) { Lessons::CancelByCoach.new(daniel, Lesson.find(lesson.id), reason: "other", **cancel, shown: sent).call } ],
+      coach_away: [ -> { Coach::HolidayPreview.new(daniel, **day).call[:shown] }, ->(sent) { Holidays::Set.new(daniel, **day, shown: sent).call } ],
+      student_away: [ -> { StudentHolidays::Plan.new(sarah, **own).shown }, ->(sent) { StudentHolidays::Set.new(sarah, **own, shown: sent).call } ]
+    }
+    old = screens.transform_values { |read, _| read.call }
+    taken
+
+    screens.each do |screen, (read, press)|
+      assert_raises(Requests::Refused, screen.to_s) { press.(old[screen]) }
+      assert_equal [ "confirmed", [] ], [ lesson.reload.status, batches ], screen
+      ActiveRecord::Base.transaction do
+        press.(read.call)
+        assert_equal "cancelled", lesson.reload.status, screen
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
     payment = taken
     left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)

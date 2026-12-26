@@ -101,7 +101,8 @@ module Lessons
       freed = free.map { |one, _| Credits.freed_by_cancelling(one, now: now) }
       credit_minutes = payments.sum(&:credit_minutes) + freed.sum(&:expired_minutes)
       [ lesson.starts_at.to_i, lessons.size, charged.size, credit_minutes, payments.sum(&:no_trip_card_cents),
-        decisions.sum(&:credit_back_minutes), decisions.count(&:penalty_reason), freed.sum { _1.back.minutes },
+        decisions.sum(&:credit_back_minutes), decisions.count(&:penalty_reason),
+        "#{freed.sum { _1.back.minutes }}#{Payments::TakenEarly.mark(free.map(&:first))}",
         payments.count { _1.no_trip_card_cents.positive? && _1.no_card? } ].join("-")
     end
 
