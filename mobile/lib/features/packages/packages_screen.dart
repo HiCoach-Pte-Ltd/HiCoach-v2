@@ -71,6 +71,8 @@ class PackagesScreen extends ConsumerWidget {
       await ref.read(packagesProvider.notifier).cancelLink(link.id);
     } on ApiError catch (e) {
       messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+      // Bought through, or cancelled on another phone.
+      if (context.mounted && refused(e)) ref.invalidate(packagesProvider);
     } on FormatException {
       messenger?.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     }

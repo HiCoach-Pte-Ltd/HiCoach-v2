@@ -240,6 +240,8 @@ class _PlannedRises extends ConsumerWidget {
       );
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      // Started, or called off on another phone.
+      if (context.mounted && refused(e)) ref.invalidate(plannedRisesProvider);
     } on FormatException {
       messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     }

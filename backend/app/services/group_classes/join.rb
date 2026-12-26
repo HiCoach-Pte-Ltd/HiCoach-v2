@@ -8,7 +8,7 @@ module GroupClasses
   # - The first student to join takes the coach's time for the class: every request waiting for that
   #   time is declined and a lesson link there closes (Requests::DeclineCompeting), as when a lesson
   #   is confirmed. If the time has been taken meanwhile (a confirmed lesson, a series' held week, a
-  #   holiday or another class), the class closes as taken instead and the coach is told (class_taken).
+  #   holiday or another class), the class closes as taken instead and the coach is told (TimeTaken).
   # - Each learner joins the coach's students, and the coach is told (class_joined).
   # - Someone who cancelled late pays nothing once their place is taken (LateCancel.free_taken).
   # - A place that opens in a full class goes to its waiting list first: while someone in line is to
@@ -274,8 +274,7 @@ module GroupClasses
     end
 
     def taken
-      @class.update!(status: "taken")
-      Notify.record(user: @coach.user, kind: "class_taken", data: class_data)
+      TimeTaken.call(@class)
       Result.new(status: :taken)
     end
 

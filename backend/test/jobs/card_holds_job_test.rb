@@ -450,6 +450,47 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  { "before the coach was asked" => 5.minutes, "after the coach was asked" => 0.minutes }.each do |when_, early|
+    test "Airwallex answers #{when_} and the bank wants an approval: a week the coach calls off isn't one of the 3 that end the weekly lesson" do
+      unreached(at: day_before + 12.hours - early) do |booked, fake|
+        weekly = failed_twice(booked)
+        fake.down = false
+        fake.needs_action = true
+        travel_to(day_before + 12.hours + 5.minutes) { CardHoldsJob.perform_now }
+        assert_equal [ "needs_action", nil ], [ booked.reload.card_payments.sole.status, booked.cancellation ]
+        call_off(booked)
+        assert_equal [ "cancelled", "active" ], [ booked.reload.status, weekly.reload.status ]
+      end
+    end
+  end
+
+  test "Airwallex answers late and the card is refused: a week the coach calls off is one of the 3" do
+    unreached(at: day_before + 12.hours) do |booked, fake|
+      weekly = failed_twice(booked)
+      fake.down = false
+      fake.decline_with = "issuer_declined"
+      travel_to(day_before + 12.hours + 5.minutes) { CardHoldsJob.perform_now }
+      call_off(booked)
+      assert_equal [ "cancelled", "cancelled" ], [ booked.reload.status, weekly.reload.status ]
+    end
+  end
+
+  def call_off(booked)
+    travel_to(day_before + 13.hours) { Payments::AnswerLostHold.new(booked.reload, teach: false, by: booked.coach_profile.user, now: Time.current).call }
+  end
+
+  # The weekly lesson it is a week of, whose card failed twice before.
+  def failed_twice(booked)
+    weekly = recurring_series(:ravi_mondays)
+    2.times do |i|
+      starts_at = t("2027-02-01 19:00") + (i * 7).days
+      week = create_confirmed(learner: :ravi_nair, starts_at: starts_at, ends_at: starts_at + 1.hour, recurring_series: weekly, series_usual_starts_at: starts_at)
+      Payments::HoldFailed.new(week, now: day_before).call
+    end
+    booked.update!(recurring_series: weekly, series_usual_starts_at: booked.starts_at)
+    weekly
+  end
+
   test "the card is declined once the coach was asked: it isn't tried every run, and the student can fix it" do
     unreached(at: day_before + 12.hours) do |booked, fake|
       fake.down = false

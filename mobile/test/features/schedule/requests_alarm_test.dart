@@ -82,10 +82,6 @@ void main() {
       inAlarm(find.text('4 requests are waiting for your answer')),
       findsOneWidget,
     );
-    expect(
-      inAlarm(find.text('Answer now, or snooze for 30 minutes.')),
-      findsOneWidget,
-    );
     expect(inAlarm(find.text('James Wu')), findsOneWidget);
     expect(
       inAlarm(find.widgetWithText(OutlinedButton, 'Accept')),

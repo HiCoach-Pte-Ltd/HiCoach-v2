@@ -1005,7 +1005,10 @@ void main() {
     });
 
     for (final (blocked, words) in [
-      (false, "Apple's sign-in is still loading. Try again in a moment."),
+      (
+        false,
+        "Apple's sign-in is still loading. Try again in a moment. If it stays like this, turn off your ad blocker for this page.",
+      ),
       (true, SignInNotLoaded.sentence('Apple')),
     ]) {
       testWidgets("Apple's script isn't there, blocked: $blocked", (t) async {

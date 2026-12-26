@@ -249,6 +249,14 @@ class Fees::ChangeTest < ActiveSupport::TestCase
     assert_operator notices("fee_change_cancelled").count, :>, 0
   end
 
+  test "called off while the emails wait for the mail server: only that it is off is emailed" do
+    fee = enter
+    perform_enqueued_jobs(only: FeeNoticeJob)
+    Fees::Change.cancel!(fee, staff: sam)
+    3.times { perform_enqueued_jobs }
+    assert_equal [ Fees::Told.title("fee_change_cancelled", notices("fee_change_cancelled").first.data) ], emails.map(&:subject).uniq
+  end
+
   test "a change called off while coaches are being told stops there, and only the coaches told hear that it is off" do
     fee = enter
     record = Notify.method(:record)
@@ -264,7 +272,7 @@ class Fees::ChangeTest < ActiveSupport::TestCase
     2.times { perform_enqueued_jobs }
     assert_equal 1, notices("fee_change").count
     assert_equal notices("fee_change").pluck(:user_id), notices("fee_change_cancelled").pluck(:user_id)
-    assert_equal [ "HiCoach's fee changes on Tue 5 Jan 2027", "HiCoach's fee isn't changing on Tue 5 Jan 2027" ], emails.map(&:subject)
+    assert_equal [ "HiCoach's fee isn't changing on Tue 5 Jan 2027" ], emails.map(&:subject)
   end
 
   test "an email that couldn't be queued isn't marked as sent, and the next run sends it" do

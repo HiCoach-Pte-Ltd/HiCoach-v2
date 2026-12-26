@@ -68,6 +68,7 @@
         <% card.choices.select(&:free).each do |choice| %>
           <%= form_with url: card.accept_path, method: :post do %>
             <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
+            <%= hidden_field_tag :shown, choice.shown, id: nil %>
             <button type="submit" class="web-button" data-busy="Accepting…"><%= card.accept_label(choice) %></button>
           <% end %>
         <% end %>

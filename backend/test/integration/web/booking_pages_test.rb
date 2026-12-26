@@ -739,7 +739,6 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_empty css_select("header.web-head")
     welcome = css_select(".web-book-welcome").sole
     assert_equal "Book Daniel Reyes", welcome.css("h1").sole.text.strip
-    assert_includes welcome.text, "Anyone can see Daniel's free times. Sign in to ask for one, and you come back to this page."
     assert_equal "Sign in to book", welcome.css("a[href='#sign-in']").sole.text.strip
     assert_equal 1, css_select("#sign-in").size
   end
@@ -1315,7 +1314,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   # Links that open the app (spec, "Deep links"): the page offers the app at its foot, and Google Play's link
   # names the coach, so a fresh install on Android opens Daniel's page once Lisa signs in.
   test "the page offers the app: the App Store, and Google Play naming the coach" do
-    at_sample_time { get PAGE }
+    at_sample_time { get PAGE, headers: { "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile" } }
     assert_select "section.web-app-offer" do
       assert_select "h2", text: "The HiCoach app"
       assert_select "a[href=?]", "https://apps.apple.com/sg/app/hicoach/id6743620828", text: "App Store"
@@ -1329,6 +1328,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     sign_in_as_lisa
     at_sample_time { get PAGE }
     assert_select "section.web-app-offer a[href$=?]", "referrer=coach%3Ddaniel-reyes"
+    assert_select "section.web-app-offer p", { text: /iPhone/, count: 0 }, "nor is a computer"
+
+    at_sample_time do
+      give_phone(lisa)
+      get PAGE
+    end
+    assert_select "h1", "Book Daniel Reyes"
+    assert_select "section.web-app-offer", { count: 0 }, "Lisa has the app"
   end
 
   test "Daniel's own page doesn't offer him the app" do

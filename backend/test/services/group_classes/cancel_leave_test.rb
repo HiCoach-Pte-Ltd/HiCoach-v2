@@ -51,6 +51,15 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
   def page(group_class, user) = GroupClasses::Page.new(group_class.reload, user && users(user), now: now)
 
+  test "a class somebody joined since the coach asked to cancel it empty: nothing is cancelled, and the coach reads why" do
+    group_class = make_class
+    join(group_class, :marcus)
+    r = assert_raises(Requests::Refused) { cancel(group_class, reason: nil, detail: nil) }
+    assert_equal [ "invalid_reason", "Somebody has joined by now, so nothing is cancelled. To cancel, choose Cancel class again and say why." ],
+                 [ r.code, r.message ]
+    assert_equal "open", group_class.reload.status
+  end
+
   test "a student leaves a class before it starts: the place goes, Daniel is told, and they can join again" do
     group_class = make_class
     join(group_class, :marcus)

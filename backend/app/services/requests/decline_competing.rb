@@ -14,11 +14,11 @@ module Requests
   # declined only when none of its times can still be picked (Reschedules::Answer.free?); otherwise
   # the time taken shows as "No longer free" and the others stay on offer. A booking offering several
   # times (another time for a skipped week) is treated the same way (AcceptBooking.free?).
-  # A one-off class that everybody has left doesn't hold its time, and whoever left it late pays
-  # nothing once the time is taken (GroupClasses::LateCancel.free).
+  # A one-off class nobody is in doesn't hold its time: it closes, and the coach is told (GroupClasses::TimeTaken). Whoever
+  # left it late pays nothing then (GroupClasses::LateCancel.free).
   # Competing means sharing at least a minute (Overlap). Call it inside CoachLock.with.
   module DeclineCompeting
-    # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), or a list
+    # except: the request being accepted (a Lesson, RecurringSeries or RescheduleRequest), the class made from it, or a list
     # of records to leave alone (an accepted reschedule request and the lesson it moves).
     # Returns the names of the people told their request was declined (the payers: for a child's
     # lesson, the parent), each once.
@@ -113,6 +113,7 @@ module Requests
                series(coach_profile, wanted, except, now) +
                reschedules(coach_profile, wanted, except, now) +
                lesson_links(coach_profile, wanted, except, now)
+        (wanted.lessons(GroupClasses::TimeTaken.empty(coach_profile, now: now)) - except).each { GroupClasses::TimeTaken.call(_1) }
         told.uniq
       end
     end

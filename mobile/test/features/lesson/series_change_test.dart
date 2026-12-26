@@ -546,13 +546,21 @@ void main() {
     testPhone("a refusal shows the API's message and keeps the sheet", (
       t,
     ) async {
-      await open(t, skipReply: (_) => errorReply(409, 'not_skippable'));
+      final app = await open(
+        t,
+        skipReply: (_) => errorReply(409, 'not_skippable'),
+      );
       await t.tap(find.text('Sat 19 Dec'));
       await t.pumpAndSettle();
       await t.tap(find.text('Skip Sat 19 Dec'));
       await t.pumpAndSettle();
       expect(find.text('test message for not_skippable'), findsOneWidget);
       expect(find.text('Skip Sat 19 Dec'), findsOneWidget);
+      // The lesson under it is read again.
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
     });
 
     testPhone('a week changed since: nothing is skipped, and the sheet shows '

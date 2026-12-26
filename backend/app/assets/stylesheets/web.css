@@ -1022,7 +1022,6 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-head .web-book-message:focus-visible, .web-head .web-book-packages:focus-visible { outline-color: var(--emerald-400); }
 .web-book-welcome { margin-bottom: var(--space-6); }
 .web-book-welcome .web-button { margin-top: 0; }
-.web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
   .web-book-ways { flex-direction: row; }
   .web-book-message, .web-book-packages, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }

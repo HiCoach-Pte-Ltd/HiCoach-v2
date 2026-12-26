@@ -29,7 +29,7 @@ module Reschedules
       series = lesson.recurring_series
       CoachLock.with(lesson.coach_profile) do
         usual = lesson.series_usual_starts_at.in_time_zone
-        offset = ((request.new_starts_at - usual) / 60).round
+        offset = offset_of(request)
         taken = Series::TakenWeeks.new(series, from_lesson: lesson, until_on: request.until_on, now: now)
         holder = taken.held_by(offset)
         raise ::Requests::Refused.new("held_by_series", Copy.held_by_series(holder)) if holder
@@ -38,6 +38,7 @@ module Reschedules
         raise ::Requests::Refused.new("held_by_class", Copy.held_by_class(class_series)) if class_series
 
         choices = choices_now(request, taken, offset)
+        choices.each_value(&:save!)
 
         SeriesWeek.where(recurring_series: series, usual_starts_at: usual, status: "moved").destroy_all
         series.series_periods.create!(from_on: usual.to_date, until_on: request.until_on, offset_minutes: offset, reschedule_request: request)
@@ -51,19 +52,30 @@ module Reschedules
       end
     end
 
-    # The request's choices for the weeks still covered, with every week taken now skipped (recorded
-    # on the request when it wasn't there): {usual_starts_at => RescheduleRequestWeek}.
+    # The weeks the change would skip or move on their own if it were accepted now, on the request and not saved: so its
+    # card and the press on it say the same (Student::RequestCard, Answer.shown).
+    def self.look_again(request, now:)
+      series = request.lesson.recurring_series
+      return unless series.status == "active"
+
+      choices_now(request, Series::TakenWeeks.new(series, from_lesson: request.lesson, until_on: request.until_on, now: now), offset_of(request))
+    end
+
+    def self.offset_of(request) = ((request.new_starts_at - request.lesson.series_usual_starts_at) / 60).round
+
+    # The request's choices for the weeks still covered, with every week taken now skipped (put on
+    # the request when it wasn't there), not saved: {usual_starts_at => RescheduleRequestWeek}.
     def self.choices_now(request, taken, offset)
       covered = taken.weeks.map(&:usual_starts_at).to_set
       choices = request.reschedule_request_weeks.select { covered.include?(_1.usual_starts_at) }.index_by(&:usual_starts_at)
       choices.each_value do |choice|
         next unless choice.choice == "move" && taken.taken_at?(choice.new_starts_at, choice.new_ends_at)
 
-        choice.update!(choice: "skip", new_starts_at: nil, new_ends_at: nil)
+        choice.assign_attributes(choice: "skip", new_starts_at: nil, new_ends_at: nil)
       end
       taken.for_offset(offset).each do |date|
         week = taken.weeks.find { _1.usual_starts_at.to_date == date }
-        choices[week.usual_starts_at] ||= request.reschedule_request_weeks.create!(usual_starts_at: week.usual_starts_at, choice: "skip")
+        choices[week.usual_starts_at] ||= request.reschedule_request_weeks.build(usual_starts_at: week.usual_starts_at, choice: "skip")
       end
       choices
     end
@@ -100,6 +112,6 @@ module Reschedules
       lesson.move_to!(starts_at, ends_at, by: by)
     end
 
-    private_class_method :choices_now, :apply_weeks, :move
+    private_class_method :offset_of, :choices_now, :apply_weeks, :move
   end
 end
