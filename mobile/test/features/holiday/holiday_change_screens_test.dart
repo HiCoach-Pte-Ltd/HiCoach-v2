@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -245,6 +247,13 @@ Finder removeButton() => find.widgetWithText(OutlinedButton, 'Remove holiday');
 /// "Remove" on the Christmas holiday's card in "Your holidays".
 Finder removeOnList([String id = christmasId]) =>
     find.byKey(ValueKey('holiday-remove-$id'));
+
+/// Time for a page to come or go; one that waits for an answer never settles.
+Future<void> _aWhile(WidgetTester t) async {
+  for (var i = 0; i < 8; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
 
 void main() {
   test('the change preview example parses; a week not made yet has no id', () {
@@ -727,6 +736,93 @@ void main() {
       expect(find.text(words), findsOneWidget, reason: words);
     }
     expect(app.requestsTo('PATCH', christmasPath), isEmpty);
+  });
+
+  group('a second holiday while the first is on its way', () {
+    final february = listed(
+      'h-feb',
+      '2027-02-01',
+      '2027-02-05',
+      'Mon 1 – Fri 5 Feb',
+    );
+    const februaryPath = '/api/v1/coach/holidays/h-feb';
+    TestApp twoHolidays() => changeApp(
+      list: [...christmasList(), february],
+      other: (o) => switch ((o.method, o.path)) {
+        ('GET', '$februaryPath/change_preview') => jsonReply(
+          200,
+          removePreview()
+            ..['holiday'] = {
+              ...christmas,
+              'id': 'h-feb',
+              'starts_on': '2027-02-01',
+              'ends_on': '2027-02-05',
+            },
+        ),
+        ('DELETE', februaryPath) => jsonReply(
+          200,
+          removedBody()
+            ..['done'] = {
+              'title': 'February removed',
+              'lines': <String>[],
+              'told': null,
+            },
+        ),
+        _ => null,
+      },
+    );
+
+    Future<void> press(WidgetTester t, Finder button) async {
+      await t.ensureVisible(button);
+      await t.pump();
+      await t.tap(button);
+      await _aWhile(t);
+    }
+
+    testPhone("the first one's review isn't shown for the second", (t) async {
+      final app = twoHolidays();
+      await openHoliday(t, app);
+      final first = Completer<void>(), second = Completer<void>();
+      app.adapter.hold = first.future;
+      await press(t, removeOnList());
+      await t.binding.handlePopRoute();
+      await _aWhile(t);
+      app.adapter.hold = second.future;
+      await press(t, removeOnList('h-feb'));
+      first.complete();
+      await _aWhile(t);
+      expect(find.text('Thu 24 – Sun 27 Dec'), findsNothing);
+      second.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Mon 1 – Fri 5 Feb'), findsOneWidget);
+    });
+
+    testPhone('each is removed, and each has its own answer', (t) async {
+      final app = twoHolidays();
+      await openHoliday(t, app);
+      await t.tap(removeOnList());
+      await t.pumpAndSettle();
+      final first = Completer<void>(), second = Completer<void>();
+      app.adapter.hold = first.future;
+      await press(t, removeButton());
+      app.adapter.hold = null;
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await press(t, removeOnList('h-feb'));
+      await t.pumpAndSettle();
+      app.adapter.hold = second.future;
+      await press(t, removeButton());
+      expect(app.requestsTo('DELETE', februaryPath), hasLength(1));
+      app.adapter.hold = null;
+      first.complete();
+      await _aWhile(t);
+      // Told over the second one's page, which waits for its own answer.
+      expect(find.text('Holiday removed'), findsOneWidget);
+      expect(find.text('Remove this holiday?'), findsOneWidget);
+      second.complete();
+      await t.pumpAndSettle();
+      expect(find.text('February removed'), findsOneWidget);
+    });
   });
 
   testPhone("the browser's Back from new dates that are saved goes to "

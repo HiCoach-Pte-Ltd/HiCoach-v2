@@ -42,6 +42,9 @@ class HolidayChangeDraft {
   /// The answer once it is done.
   final HolidayChange? done;
 
+  /// What this is about: which holiday, and what is done to it.
+  Object get asks => (removing, holiday?.id, from, to);
+
   /// New dates picked that differ from the holiday's.
   bool get changed =>
       from != null &&
@@ -72,7 +75,7 @@ final holidayChangeControllerProvider =
     );
 
 class HolidayChangeController extends Notifier<HolidayChangeDraft> {
-  Future<HolidayChange>? _sending;
+  final _sending = <Object, Future<HolidayChange>>{};
 
   @override
   HolidayChangeDraft build() {
@@ -153,35 +156,31 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
             query: asked.removing ? null : _dates(),
           );
       final preview = _parse(json);
-      if (ref.mounted && _same(asked)) {
+      if (ref.mounted && state.asks == asked.asks) {
         state = state.copy(preview: AsyncData(preview));
       }
       return preview;
     } on ApiError catch (e, s) {
-      if (ref.mounted && _same(asked)) {
+      if (ref.mounted && state.asks == asked.asks) {
         state = state.copy(preview: AsyncError(e, s));
       }
       rethrow;
     }
   }
 
-  bool _same(HolidayChangeDraft asked) =>
-      state.removing == asked.removing &&
-      state.from == asked.from &&
-      state.to == asked.to;
-
   /// Removes the holiday or saves its new dates. A second call while the first
-  /// is on its way is the same call.
+  /// is on its way is the same call; another holiday's is its own.
   Future<HolidayChange> send() {
-    final running = _sending;
-    if (running != null) return running;
-    final call = _send().whenComplete(() => _sending = null);
-    return _sending = call;
+    final asks = state.asks;
+    return _sending[asks] ??= _send().whenComplete(() {
+      _sending.remove(asks);
+    });
   }
 
   Future<HolidayChange> _send() async {
     final api = ref.read(apiClientProvider);
-    final removing = state.removing;
+    final asked = state;
+    final removing = asked.removing;
     final shown = state.preview?.value;
     // The dates the review was worked out from: changed on another phone
     // since, the API does nothing and says the dates now. Nor does it when
@@ -205,14 +204,16 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
           ref.mounted) {
         ref.invalidate(coachHolidaysProvider);
         // What the change does by now, for the next press.
-        await preview().then<void>((_) {}, onError: (Object _) {});
+        if (state.asks == asked.asks) {
+          await preview().then<void>((_) {}, onError: (Object _) {});
+        }
       }
       if (!removing || e.code != 'not_found') rethrow;
-      done = HolidayChange.removed(state.holiday!);
+      done = HolidayChange.removed(asked.holiday!);
     }
     if (done.done == null) throw unexpectedAnswer;
     if (ref.mounted) {
-      state = state.copy(done: done);
+      if (state.asks == asked.asks) state = state.copy(done: done);
       // Lessons come back to, or leave, Schedule and Home.
       ref
         ..invalidate(scheduleProvider)

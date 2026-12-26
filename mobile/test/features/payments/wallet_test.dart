@@ -350,6 +350,44 @@ void main() {
     expect(app.requestsTo('POST', _withdrawals), hasLength(1));
   });
 
+  testPhone('Wallet left and opened again before the withdrawal is answered '
+      'shows what is left', (t) async {
+    var withdrawn = false;
+    final app = walletApp(
+      replies: {
+        ('GET', '/api/v1/coach/wallet'): (_) =>
+            jsonReply(200, withdrawn ? _withdrawn() : _example('coach_wallet')),
+        ('POST', _withdrawals): (_) {
+          withdrawn = true;
+          return jsonReply(201, _withdrawn());
+        },
+      },
+    );
+    await openWallet(t, app);
+    final button = find.byKey(const ValueKey('wallet-withdraw'));
+    await t.tap(button);
+    await t.pumpAndSettle();
+    final gate = Completer<void>();
+    app.adapter.hold = gate.future;
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    app.adapter.hold = null;
+    await goTo(t, app, Routes.home);
+    await goTo(t, app, Routes.wallet);
+    await t.pumpAndSettle();
+    final old = find.widgetWithText(FilledButton, r'Withdraw S$1,399.56');
+    expect(old, findsOneWidget);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(old, findsNothing);
+    expect(
+      find.text(r'S$1,399.56 is to be paid on Sun 13 Dec.'),
+      findsOneWidget,
+    );
+    expect(app.requestsTo('POST', _withdrawals), hasLength(1));
+  });
+
   testPhone('Home is read again when a withdrawal is answered there', (
     t,
   ) async {
