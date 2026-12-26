@@ -16,7 +16,7 @@ lists what has never been seen with the real one, the worst first. **It gives no
 
 | | What we count on | If it isn't so | Your time | Where the steps are |
 |---|---|---|---|---|
-| 1 | **Airwallex** charges, refunds and pays out once, and says so | A card is charged twice, or a coach is paid twice or not at all | 50 minutes, and 30 on another day. Then a real card and a real payout | Row 10: [airwallex-tries.md](airwallex-tries.md). Row 18 |
+| 1 | **Airwallex** charges, refunds and pays out once, and says so | A card is charged twice, or a coach is paid twice or not at all | 35 minutes, and 30 on another day. Then a real card and a real payout | Row 10: [airwallex-tries.md](airwallex-tries.md). Row 18 |
 | 2 | **Amazon** sends HiCoach's emails to everybody, and **Apple** passes them on to hidden addresses | On the night, moved people who sign in with Google or Apple get no code, so they can't get in. This is a no-go | 25 minutes, and up to 4 days of waiting | Row 3 |
 | 3 | **The old app** can be stopped at Amazon, and opened again | A no-go at 4 am leaves everybody without an app, nobody knows how long | A message now, an evening later | Row 6, then [S](joshua-steps.md#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), try 1 |
 | 4 | **Google Cloud** makes the live server, takes a release, and runs the jobs. The scripts have only met a stand-in | No opening until it is mended. Nobody's data is at risk: nobody uses it yet | 2 hours, over rows 15 and 17 | [live.md](live.md), steps 1 to 7 |
@@ -40,6 +40,9 @@ lists what has never been seen with the real one, the worst first. **It gives no
 **Seen already, so not in the list:** Codemagic builds both apps and hands them to Apple and Google (24 Dec). The test site takes a new version with each merge.
 A photo is stored and shown there (16 Dec). A card is saved and held there. NEA answers there on a dry day (12 Dec). Build 28 is for the test site: a build for the
 live one comes in row 17.
+
+**Set up on the test site, as its release of 26 Dec shows:** Airwallex with its messages, Apple Pay, Google Pay and PayNow, email, notices, photos, Google Maps, and sign-in with Google and Apple.
+**Not set up there yet:** Google Calendar (row 11), Sentry (row 13) and Apple's key for closed accounts (row 14).
 
 ## What Claude can do by itself
 
