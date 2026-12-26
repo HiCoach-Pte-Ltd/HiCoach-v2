@@ -151,6 +151,19 @@ class AdminPageScriptsTest < BrowserTest
     assert_equal [ "", "Court order shown" ], ids.map { |id| find("form:has(input[value='#{id}']) [name=reason]").value }
   end
 
+  test "why a parent wasn't removed is said at that parent's own box" do
+    others = [ %w[tom Tom\ Lee], %w[ann Ann\ Lee] ].map { |login, name| User.create!(email: "#{login}@example.sg", name: name, roles: []) }
+    [ users(:lisa), *others ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }
+    approver_signed_in
+    open_page("/admin/students/#{users(:lisa).id}")
+    last = all("#people input[name=parent_id]", visible: :all).last.value
+    find("form:has(input[value='#{last}']) [name=reason]").set("  ")
+    find("form:has(input[value='#{last}']) button").click
+    next_page { find(".admin-ask .admin-button:not(.admin-button-secondary)").click }
+    assert_selector "form:has(input[value='#{last}']) #refused", text: "Write why you're removing this parent."
+    assert_equal last, evaluate_script("document.activeElement.form && document.activeElement.form.elements.parent_id.value")
+  end
+
   test "the refund that is ticked is the one that is recorded, also after a page that was out of date" do
     bank = Payments.gateway = Payments::Fake.new
     sarah = users(:sarah_koh)
