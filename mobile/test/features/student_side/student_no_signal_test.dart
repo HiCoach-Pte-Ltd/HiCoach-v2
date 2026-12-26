@@ -175,6 +175,27 @@ void main() {
     expect(find.text('Sat 12 Dec'), findsWidgets);
   });
 
+  testPhone('an early lesson of yesterday says its day in Singapore', (
+    t,
+  ) async {
+    final app = studentApp(now: _morning.add(const Duration(days: 1)));
+    final next = _home['next_lesson'] as Map<String, dynamic>;
+    await keep(app);
+    await LastLoaded.keep(
+      app.lastStudentHome,
+      userId: 'u1',
+      // 7 am in Singapore is still Friday in UTC.
+      json: {
+        ..._home,
+        'next_lesson': {...next, 'starts_at': '2026-12-12T07:00:00+08:00'},
+      },
+      at: _earlier,
+    );
+    await app.pump(t);
+    expect(find.text('Sat 12 Dec'), findsWidgets);
+    expect(find.text('Fri 11 Dec'), findsNothing);
+  });
+
   testPhone('a phone with no login kept is asked to try again', (t) async {
     final app = studentApp();
     await keep(app, login: false);

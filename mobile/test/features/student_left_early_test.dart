@@ -419,6 +419,27 @@ void main() {
     });
   });
 
+  _testPhone('booked after leaving, with a payment to approve, says so', (
+    t,
+  ) async {
+    const line = 'Your bank wants you to approve the S\$80 hold.';
+    final app = _app({
+      _booking: {
+        ..._example('booking_sent'),
+        'approve': {
+          'lesson_id': _id,
+          'line': line,
+          'web_url': 'https://hicoach.app/account/pay/$_id',
+        },
+      },
+    });
+    await _open(t, app, [Routes.studentBook('daniel-reyes')]);
+    await _tap(t, find.words('7:00 am').first);
+    await _tap(t, _button('Next'));
+    await answeredAfter(t, app, _button('Book now'), () => away(t, app));
+    expect(find.textContaining(line), findsOneWidget);
+  });
+
   group('a chat', () {
     _testPhone('a message refused after leaving is told', (t) async {
       final app = _app();

@@ -377,6 +377,42 @@ void main() {
     expect(find.text('Tap a day'), findsNWidgets(2));
   });
 
+  testPhone('a review closed by a tap above it sets nothing', (t) async {
+    final app = await _onHolidays(t, _app(screen: () => _none));
+    await _pickDays(t, 'Sat 19 Dec', 'Sat 26 Dec');
+    await _tap(t, _see);
+    expect(_sheet, findsOneWidget);
+    await t.tapAt(const Offset(195, 20));
+    await t.pumpAndSettle();
+    expect(_sheet, findsNothing);
+    expect(app.requestsTo('POST', _path), isEmpty);
+  });
+
+  testPhone('dates the other parent changed meanwhile are refused, and the '
+      'list shows the new ones', (t) async {
+    const changed = 'This holiday has other dates by now.';
+    var other = false;
+    await _onHolidays(
+      t,
+      _app(
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          other = true;
+          return _refused(409, 'holiday_changed', changed);
+        },
+        screen: () => other
+            ? _screenWith([
+                {..._holiday, 'dates': 'Sat 19 – Sat 26 Dec'},
+              ])
+            : _screen,
+      ),
+    );
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    await _tap(t, _inSheet(find.text('Remove holiday')));
+    expect(find.text(changed), findsOneWidget);
+    expect(_inCard(find.textContaining('Sat 19 – Sat 26 Dec')), findsOneWidget);
+  });
+
   testPhone('set again after a lost answer: sent as confirmed, without a new '
       'review, and other days are refused', (t) async {
     const said = 'Chloe already has a holiday in those dates.';
