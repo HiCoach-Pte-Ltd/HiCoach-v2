@@ -2316,6 +2316,60 @@ void main() {
       expect(find.text(late), findsOneWidget);
     });
 
+    testPhone('a double tap reports once', (t) async {
+      final phone = await _open(t, app());
+      await _tap(t, find.text(tile));
+      final gate = Completer<void>();
+      phone.adapter.hold = gate.future;
+      final report = find.widgetWithText(FilledButton, 'Yes, report it');
+      await t.tap(report);
+      await t.pump();
+      await t.tap(report, warnIfMissed: false);
+      await t.pump();
+      phone.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(phone.requestsTo('POST', noShow), hasLength(1));
+      expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('a second report, after one whose answer was lost, shows how the '
+        'class stands', (t) async {
+      var sent = false;
+      await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path == noShow && o.method == 'GET') {
+              return jsonReply(200, _example('class_no_show'));
+            }
+            if (o.path == noShow) {
+              sent = true;
+              return errorReply(409, 'not_reportable');
+            }
+            return o.path == _path
+                ? jsonReply(200, sent ? reported : open)
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.text(tile));
+      await _tap(t, find.text('Yes, report it'));
+      expect(find.text(waiting), findsOneWidget);
+      expect(find.text(tile), findsNothing);
+    });
+
+    testPhone('a class that is gone says so and goes to Lessons', (t) async {
+      final phone = await _open(
+        t,
+        app(send: () => errorReply(404, 'not_found')),
+      );
+      await _tap(t, find.text(tile));
+      await _tap(t, find.text('Yes, report it'));
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(_at(phone), Routes.studentLessons);
+    });
+
     testPhone('a server from before the report offers nothing', (t) async {
       await _open(
         t,
@@ -2396,6 +2450,9 @@ void main() {
       await _tap(t, find.text('Report weather'));
       expect(find.text('test message for invalid_time'), findsOneWidget);
       expect(phone.requestsTo('GET', weather), hasLength(2));
+      // The refused time is not sent again: one has to be picked first.
+      await _tap(t, find.text('Report weather'));
+      expect(phone.requestsTo('POST', weather), hasLength(1));
     });
 
     testPhone('before the class it asks the coach to cancel, with no time', (

@@ -370,6 +370,29 @@ void main() {
     );
   });
 
+  testPhone("a link for a child waits for the parent, who accepts it", (
+    t,
+  ) async {
+    await openCancelSheet(
+      t,
+      change: (j) {
+        (j['lesson'] as Map<String, dynamic>)
+          ..['learner_name'] = 'Chloe'
+          ..['payer_name'] = 'Lisa Moh';
+        j['cancel'] = {
+          'withdraw': true,
+          'reasons': {'this_lesson': <String>[]},
+        };
+      },
+    );
+    expect(
+      find.text(
+        "Lisa hasn't accepted this lesson yet, so you can take it back.",
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a link for a new student says "The student", not "New"', (
     t,
   ) async {

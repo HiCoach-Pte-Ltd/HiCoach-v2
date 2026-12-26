@@ -10,6 +10,7 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/slow_answer.dart';
 import 'lesson_support.dart';
 
 // Daniel adds photos and PDFs to show what happened in Chloe's lesson: with
@@ -75,10 +76,13 @@ class BrokenPicker extends FakePicker {
 class FakeSharing implements Sharing {
   final opened = <String>[];
 
+  /// False: the phone has nothing that opens it.
+  bool opens = true;
+
   @override
   Future<bool> open(Uri uri) async {
     opened.add('$uri');
-    return true;
+    return opens;
   }
 
   @override
@@ -162,6 +166,7 @@ class FilesApp {
     int left = 5,
     int bucketStatus = 200,
     bool noSignal = false,
+    ResponseBody? Function(RequestOptions)? reply,
   }) {
     var now = lesson(sent: sent, left: left);
     app = TestApp(
@@ -172,6 +177,7 @@ class FilesApp {
         sharingProvider.overrideWithValue(sharing),
       ],
       reply: (o) {
+        if (reply?.call(o) case final first?) return first;
         if (o.method == 'PUT' && o.path.startsWith(bucket)) {
           return jsonReply(bucketStatus, null);
         }
@@ -228,6 +234,25 @@ Future<void> tapText(WidgetTester t, String text) async {
   await t.pumpAndSettle();
 }
 
+final sendButton = find.widgetWithText(FilledButton, 'Send');
+
+/// Adds a photo and waits for [shows]. The photo is made again on another
+/// thread, which needs real time. Wait for its row, not for the upload
+/// request: the row appears only after the upload has finished, and a busy
+/// machine can take a while.
+Future<void> addPhoto(WidgetTester t, {required String shows}) async {
+  await t.ensureVisible(find.text('Add a photo'));
+  await t.runAsync(() async {
+    await t.tap(find.text('Add a photo'));
+    for (var i = 0; i < 400 && find.text(shows).evaluate().isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await t.pump();
+    }
+  });
+  await t.pumpAndSettle();
+  expect(find.text(shows), findsOneWidget);
+}
+
 void main() {
   testPhone('a PDF goes with his words, straight to the bucket', (t) async {
     final a = FilesApp(picker: FakePicker(pdf: pdf()));
@@ -277,19 +302,7 @@ void main() {
     await tapText(t, 'Report');
     await t.enterText(find.byType(TextField), 'We finished at 12.');
     await tapText(t, 'Add a PDF');
-    await t.ensureVisible(find.text('Add a photo'));
-    // The photo is made again on another thread, which needs real time.
-    // Wait for its row, not for the upload request: the row appears only
-    // after the upload has finished, and a busy machine can take a while.
-    await t.runAsync(() async {
-      await t.tap(find.text('Add a photo'));
-      for (var i = 0; i < 400 && find.text('Photo 1').evaluate().isEmpty; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await t.pump();
-      }
-    });
-    await t.pumpAndSettle();
-    expect(find.text('Photo 1'), findsOneWidget);
+    await addPhoto(t, shows: 'Photo 1');
     expect(
       a.app.requestsTo('POST', '$path/files').last.data,
       containsPair('content_type', 'image/jpeg'),
@@ -304,6 +317,105 @@ void main() {
       a.app.requestsTo('POST', path).single.data,
       containsPair('file_ids', ['upload-2']),
     );
+  });
+
+  testPhone('a second photo has its own number, so each can be told apart', (
+    t,
+  ) async {
+    final png = img.encodePng(img.Image(width: 30, height: 20));
+    final a = FilesApp(picker: FakePicker(photo: PickedPhoto(png)));
+    await a.open(t);
+    await tapText(t, 'Report');
+    await addPhoto(t, shows: 'Photo 1');
+    await addPhoto(t, shows: 'Photo 2');
+    expect(find.text('Photo 1'), findsOneWidget);
+  });
+
+  testPhone("a photo that can't be read says so and is not sent", (t) async {
+    final a = FilesApp(
+      picker: FakePicker(photo: PickedPhoto(Uint8List.fromList([1, 2, 3]))),
+    );
+    await a.open(t);
+    await tapText(t, 'Report');
+    await addPhoto(t, shows: "This photo can't be read. Pick a JPG or PNG.");
+    expect(find.text('Remove'), findsNothing);
+    expect(a.uploads, 0);
+  });
+
+  for (final sent in [false, true]) {
+    testPhone('nothing is sent and no other file is picked while one uploads'
+        '${sent ? ', adding to words already sent' : ''}', (t) async {
+      final a = FilesApp(
+        picker: FakePicker(pdf: pdf()),
+        sent: sent ? [] : null,
+      );
+      await a.open(t);
+      await tapText(t, sent ? 'Add photos or PDFs' : 'Report');
+      if (!sent) {
+        await t.enterText(find.byType(TextField), 'We finished at 12.');
+      }
+      // One is there already, so only the upload can keep Send off.
+      await tapText(t, 'Add a PDF');
+      final answer = slow(a.app);
+      await t.tap(find.text('Add a PDF'));
+      await t.pump();
+      await t.pump();
+      expect(find.text('court-booking.pdf, uploading'), findsOneWidget);
+      expect(t.widget<FilledButton>(sendButton).onPressed, isNull);
+      await t.tap(find.text('Add a PDF'));
+      await t.pump();
+      answer();
+      await t.pumpAndSettle();
+      expect(a.uploads, 2);
+      await tapText(t, 'Send');
+      final [request] = [
+        ...a.app.requestsTo('POST', path),
+        ...a.app.requestsTo('PUT', '$path/files'),
+      ];
+      expect(request.data, containsPair('file_ids', ['upload-1', 'upload-2']));
+    });
+  }
+
+  testPhone('files refused are said on the sheet, still there to send again', (
+    t,
+  ) async {
+    var refuse = true;
+    final a = FilesApp(
+      picker: FakePicker(pdf: pdf()),
+      sent: [],
+      reply: (o) => refuse && o.method == 'PUT' && o.path == '$path/files'
+          ? errorReply(409, 'media_missing')
+          : null,
+    );
+    await a.open(t);
+    await tapText(t, 'Add photos or PDFs');
+    await tapText(t, 'Add a PDF');
+    await tapText(t, 'Send');
+    expect(find.text('test message for media_missing'), findsOneWidget);
+    expect(find.text('court-booking.pdf'), findsOneWidget);
+    refuse = false;
+    await tapText(t, 'Send');
+    expect(find.text('Your files'), findsNothing);
+    expect(find.text('Added. HiCoach sees them too.'), findsOneWidget);
+  });
+
+  testPhone('a double tap adds the files once', (t) async {
+    final a = FilesApp(
+      picker: FakePicker(pdf: pdf()),
+      sent: [],
+    );
+    await a.open(t);
+    await tapText(t, 'Add photos or PDFs');
+    await tapText(t, 'Add a PDF');
+    final place = t.getCenter(sendButton);
+    final answer = slow(a.app);
+    await t.tapAt(place);
+    await t.pump();
+    await t.tapAt(place);
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(a.app.requestsTo('PUT', '$path/files'), hasLength(1));
   });
 
   testPhone('a file the phone can\'t hand over says so', (t) async {
@@ -382,8 +494,7 @@ void main() {
     );
     await a.open(t);
     await tapText(t, 'Add photos or PDFs');
-    final send = find.widgetWithText(FilledButton, 'Send');
-    expect(t.widget<FilledButton>(send).onPressed, isNull);
+    expect(t.widget<FilledButton>(sendButton).onPressed, isNull);
     await tapText(t, 'Add a PDF');
     expect(find.text('Add a PDF'), findsNothing);
     await tapText(t, 'Send');
@@ -400,6 +511,40 @@ void main() {
     expect(find.text('Add photos or PDFs'), findsNothing);
     await tapText(t, 'Photo 1');
     expect(a.sharing.opened, ['${bucket}signed']);
+  });
+
+  testPhone('a double tap on a file opens it once', (t) async {
+    final a = FilesApp(sent: ['Photo 1'], left: 0);
+    await a.open(t);
+    await t.ensureVisible(find.text('Photo 1'));
+    final answer = slow(a.app);
+    await t.tap(find.text('Photo 1'));
+    await t.pump();
+    await t.tap(find.text('Photo 1'));
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(a.sharing.opened, hasLength(1));
+  });
+
+  testPhone('a file that does not open says why', (t) async {
+    var gone = true;
+    final a = FilesApp(
+      sent: ['Photo 1'],
+      left: 0,
+      reply: (o) => gone && o.path == '$path/files/file-0'
+          ? errorReply(404, 'not_found')
+          : null,
+    );
+    await a.open(t);
+    await tapText(t, 'Photo 1');
+    expect(find.text('test message for not_found'), findsOneWidget);
+    expect(a.sharing.opened, isEmpty);
+
+    gone = false;
+    a.sharing.opens = false;
+    await tapText(t, 'Photo 1');
+    expect(find.text("That file couldn't be opened."), findsOneWidget);
   });
 
   test('a photo loses what the phone saved inside it, such as the place', () {

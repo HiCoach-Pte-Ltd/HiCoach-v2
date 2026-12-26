@@ -346,7 +346,7 @@ void main() {
     'way back',
     (t) async {
       var refused = false;
-      final app = await _open(
+      final app = await _onLesson(
         t,
         _app(
           reply: (o) {
@@ -361,6 +361,9 @@ void main() {
           },
         ),
       );
+      int homeReads() => app.requestsTo('GET', '/api/v1/student/home').length;
+      final before = homeReads();
+      await _tap(t, find.text(_tile));
       expect(find.text(_notReportable), findsOneWidget);
       expect(find.text('Try again'), findsNothing);
       expect(_report, findsNothing);
@@ -368,6 +371,9 @@ void main() {
       expect(_path(app), Routes.studentLesson(_id));
       expect(find.text(_waitingLine), findsOneWidget);
       expect(find.text(_tile), findsNothing);
+      // Home, under it, no longer has the lesson as it was either.
+      await _tap(t, find.byTooltip('Back'));
+      expect(homeReads(), greaterThan(before));
     },
   );
 

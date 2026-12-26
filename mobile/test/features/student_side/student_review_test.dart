@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 
 // Rating a coach in the app (slice 11, piece 6a), on the API's example answers
@@ -686,6 +687,30 @@ void main() {
       expect(find.text('Thanks. HiCoach will look at this profile.'), findsOne);
       expect(find.text(coachLine), findsOneWidget);
       expect(button('Report this coach'), findsNothing);
+    });
+
+    testPhone('a double tap sends a report once', (t) async {
+      final app = _app(
+        reply: (o) => o.path == reportCoach
+            ? jsonReply(200, {
+                'line': 'Thanks. HiCoach will look at this profile.',
+                'reported_line': coachLine,
+              })
+            : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentBook('daniel-reyes'));
+      await _tap(t, button('Report this coach'));
+      await t.enterText(find.byType(TextField), 'Not their photo.');
+      final answer = slow(app);
+      await t.tap(find.text('Send report'));
+      await t.pump();
+      await t.tap(find.text('Send report'));
+      await t.pump();
+      answer();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', reportCoach), hasLength(1));
+      expect(find.text(coachLine), findsOneWidget);
     });
 
     testPhone("no Report on one's own review or profile, nor from an older "
