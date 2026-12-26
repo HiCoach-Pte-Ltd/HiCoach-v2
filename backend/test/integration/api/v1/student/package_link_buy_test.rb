@@ -336,7 +336,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
     with_payments do |fake|
       step = refused_by_the_bank(fake, { promo_code: "summer", shown_cents: 91_500 })
-      assert_match(/S\$915 is taken from your card once you have/, step["line"])
+      assert_match(/S\$915 \(S\$40 off with SUMMER\) is taken from your card once you have/, step["line"])
       send_setup({ promo_code: "summer", shown_cents: 91_500 })
       session = body["session"]
       assert_equal 91_500, session["amount_cents"]

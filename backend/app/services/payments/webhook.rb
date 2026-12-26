@@ -81,9 +81,10 @@ module Payments
       GroupClasses::PayMonth.settle(month, now: @now) if month
     end
 
-    # A transfer's message carries the transfer itself as its data. One HiCoach didn't make is left
-    # alone.
-    def payout_changed(transfer)
+    # Airwallex's page puts what every message is about under data.object ("Listen for webhook events", read 26 Dec 2026).
+    # One with the transfer as the data itself is read too: no real one has been seen. One HiCoach didn't make is left alone.
+    def payout_changed(data)
+      transfer = data["object"].is_a?(Hash) ? data["object"] : data
       id = transfer["id"].to_s
       request_id = transfer["request_id"].to_s
       payout = Payout.find_by(airwallex_id: id) if id.present?

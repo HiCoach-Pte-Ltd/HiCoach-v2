@@ -338,6 +338,19 @@ module Requests
                    request(t("2026-12-16 07:00"), repeat: true).promo_line
     end
 
+    # Until 26 Dec 2026 it named only the code's price, though an hour of credit pays for the first lesson.
+    test "weekly, with credit to use first: the line says so, and that the code only comes off what the card pays" do
+      wednesday = t("2026-12-16 07:00")
+      with_payments do
+        give_credit(marcus, 60)
+        line = "The first lesson is S$40 (S$40 off with SUMMER10). After that, S$80 a lesson. Your credit pays first, and SUMMER10 only comes off what your card pays."
+        assert_equal line, request(wednesday, repeat: true).promo_line
+        assert_equal line, request(wednesday).promo_line_if_weekly, "the question asked before sending"
+        CreditBatch.where(payer: marcus).delete_all
+        assert_not_includes request(wednesday, repeat: true).promo_line, "credit"
+      end
+    end
+
     test "what is held at booking is the price after the code" do
       with_payments do
         assert_equal 4000, request(sunday).held_cents

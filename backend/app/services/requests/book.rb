@@ -558,8 +558,12 @@ module Requests
       raise Refused.new("promo_code", e.message)
     end
 
+    # Credit pays before the card, so a week it pays for in full isn't at the code's price.
     def weekly_promo(code, coach_sport, runs)
-      Copy.promo_weekly(code, self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round))
+      line = Copy.promo_weekly(code, self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round))
+      return line unless Payments.on? && planned.sum(&:reserved_credit_minutes).positive?
+
+      "#{line} Your credit pays first, and #{code.code} only comes off what your card pays."
     end
 
     # Counts the use and puts the code on the record that takes it.

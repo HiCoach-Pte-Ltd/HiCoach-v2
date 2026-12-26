@@ -638,7 +638,11 @@ void main() {
       );
       await _tapText(t, 'Accept');
       final sent = app.requestsTo('POST', '$_link/accept').single.data as Map;
-      expect(sent, {'learner_name': 'Chloe', 'shown_cents': 9000});
+      expect(sent, {
+        'learner_name': 'Chloe',
+        'shown_cents': 9000,
+        'shown': (_example('lesson_link')['accept'] as Map)['shown'],
+      });
     });
 
     _testPhone('Your children: names being typed stay when the other parent '
