@@ -122,7 +122,9 @@ class _Server {
   /// writes it.
   Map<String, dynamic> account() {
     final json = _example('account');
-    final label = google
+    final label = google && lost
+        ? null
+        : google
         ? 'Google Calendar connected'
         : _on
         ? 'Apple Calendar connected'
@@ -133,8 +135,14 @@ class _Server {
           ? null
           : {
               ...json['google_calendar'] as Map<String, dynamic>,
-              'state': google || _on ? 'connected' : 'not_connected',
-              'line': google
+              'state': lost
+                  ? 'access_lost'
+                  : google || _on
+                  ? 'connected'
+                  : 'not_connected',
+              'line': lost
+                  ? 'Access lost. Connect again'
+                  : google
                   ? 'Connected to lisa.moh@gmail.example'
                   : _on
                   ? 'Apple Calendar connected'
@@ -597,6 +605,20 @@ void main() {
         {'phone_id': _phoneId, 'replace': true},
       ]);
       expect(_key('apple-turn-off'), findsOneWidget);
+    });
+
+    testPhone('Account\'s row says so when Google Calendar lost its access', (
+      t,
+    ) async {
+      final app = _app(_Server(google: true)..lost = true, phone: _Phone());
+      await _onAccount(t, app);
+      expect(
+        find.descendant(
+          of: _key('account-calendar'),
+          matching: _text('Access lost. Connect again'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testPhone('turned on, Account\'s row says so on the way back', (t) async {

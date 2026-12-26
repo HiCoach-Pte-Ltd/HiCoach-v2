@@ -894,6 +894,62 @@ void main() {
       expect(_path(app), Routes.studentCard);
     });
 
+    testPhone('someone with no coach any more is still told what they owe, '
+        'above Find a coach', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(200, {
+                ...someoneNew(
+                  find: {
+                    'title': 'No lessons yet',
+                    'line': "Find a coach, or open your coach's link.",
+                    'button': 'Find a coach',
+                  },
+                ),
+                'to_pay': {
+                  'title': r'S$80 to pay',
+                  'line': "You can't book another lesson until this is paid.",
+                  'button': "See what's owed",
+                },
+              })
+            : null,
+      );
+      await app.pump(t);
+      expect(find.text(r'S$80 to pay'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text(r'S$80 to pay')).dy,
+        lessThan(t.getTopLeft(find.text('No lessons yet')).dy),
+      );
+      await _tap(t, find.text("See what's owed"));
+      expect(_path(app), Routes.studentCard);
+    });
+
+    testPhone('a payment to approve at an address the app does not know has '
+        'its line and no button', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(200, {
+                ..._example('home'),
+                'to_approve': {
+                  'title': '1 payment to approve',
+                  'payments': [
+                    {
+                      'line': 'For your month of lessons.',
+                      'approve': {
+                        'label': 'Approve the payment',
+                        'api_path': '/api/v1/student/payments/months/7',
+                      },
+                    },
+                  ],
+                },
+              })
+            : null,
+      );
+      await app.pump(t);
+      expect(find.text('For your month of lessons.'), findsOneWidget);
+      expect(find.text('Approve the payment'), findsNothing);
+    });
+
     testPhone('says which payments the bank wants to approve, and that the '
         'card has expired', (t) async {
       final app = _app(

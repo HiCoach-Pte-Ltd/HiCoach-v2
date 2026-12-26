@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
@@ -31,6 +32,8 @@ void main() {
       'Total S\$785',
       'S\$80 by card, S\$705 by PayNow',
       "What you paid in the old app isn't here.",
+      _payments()['hint'] as String,
+      _payments()['print_line'] as String,
     ]) {
       expect(find.text(words), findsOneWidget, reason: words);
     }
@@ -77,6 +80,62 @@ void main() {
     await t.scrollUntilVisible(find.text('Payments in 2026'), 200);
   });
 
+  testWidgets('a year that would not load is tried again, and a pull reads '
+      'that year', (t) async {
+    int? asked(RequestOptions o) => o.queryParameters['year'] as int?;
+    var fail = true;
+    var total = r'Total S$70';
+    final app = studentAppWith((o) {
+      if (o.path != _path || asked(o) != 2025) return null;
+      if (fail) return errorReply(500, 'server_error');
+      return jsonReply(
+        200,
+        _payments({
+          'year': 2025,
+          'other_years': [2026],
+          'months': [
+            {
+              'name': 'March 2025',
+              'total_line': total,
+              'ways_line': null,
+              'payments': <Object>[],
+            },
+          ],
+        }),
+      );
+    });
+    await openStudent(t, app, Routes.studentPayments);
+    await t.scrollUntilVisible(find.text('Payments in 2025'), 200);
+    await t.ensureVisible(find.text('Payments in 2025'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Payments in 2025'));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your payments."), findsOneWidget);
+    expect(app.requestsTo('GET', _path).map(asked), [null, 2025]);
+
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text(r'Total S$70'), findsOneWidget);
+
+    total = r'Total S$30';
+    await t.fling(find.text('March 2025'), const Offset(0, 400), 1500);
+    await t.pumpAndSettle();
+    expect(find.text(r'Total S$30'), findsOneWidget);
+    expect(app.requestsTo('GET', _path).map(asked), [null, 2025, 2025, 2025]);
+  });
+
+  testWidgets('opened by its address, Back leads to Account', (t) async {
+    final app = studentApp();
+    await openStudent(t, app, Routes.studentPayments);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(
+      app.container.read(routerProvider).state.uri.path,
+      Routes.studentAccount,
+    );
+  });
+
   testWidgets('with nothing paid it says so, and nothing about printing', (
     t,
   ) async {
@@ -102,6 +161,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('print'), findsNothing);
+    expect(find.text(_payments()['hint'] as String), findsNothing);
   });
 
   testWidgets('no row while payments are off, or from an older server', (
