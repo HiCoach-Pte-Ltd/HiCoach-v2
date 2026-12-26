@@ -133,6 +133,7 @@ module Series
       if occurrence.status == "moved"
         SeriesWeek.find_by!(recurring_series: @series, usual_starts_at: occurrence.usual_starts_at).update!(lesson: lesson)
       end
+      Requests::DeclineCompeting.close_classes(@series.coach_profile, starts_at: lesson.starts_at, ends_at: lesson.ends_at, now: @now)
       lesson
     end
   end

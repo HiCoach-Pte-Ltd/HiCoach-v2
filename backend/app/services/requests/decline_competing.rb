@@ -36,6 +36,13 @@ module Requests
       decline(coach_profile, SeriesWanted.new(occurrences, now), Array(except), now)
     end
 
+    # Only the classes nobody is in at a time that is taken, for what takes a time without declining the requests for it:
+    # a week the daily jobs make (Series::Extend, GroupClasses::ExtendWeekly), a lesson that is back on after a holiday,
+    # and a weekly lesson staff make longer.
+    def self.close_classes(coach_profile, starts_at:, ends_at:, now:)
+      CoachLock.with(coach_profile) { empty_classes(coach_profile, TimeWanted.new(starts_at, ends_at), [], now) }
+    end
+
     # The names of the people whose request call would decline, changing nothing, for a form to say
     # first. A lesson link that would close isn't named: the coach is told of it on its own (link_taken).
     # shortcut: a request offering several times is left out, since it is only declined when none of
@@ -108,14 +115,19 @@ module Requests
 
     def self.decline(coach_profile, wanted, except, now)
       CoachLock.with(coach_profile) do
-        left_classes(coach_profile, wanted)
         told = bookings(coach_profile, wanted, except, now) +
                series(coach_profile, wanted, except, now) +
                reschedules(coach_profile, wanted, except, now) +
                lesson_links(coach_profile, wanted, except, now)
-        (wanted.lessons(GroupClasses::TimeTaken.empty(coach_profile, now: now)) - except).each { GroupClasses::TimeTaken.call(_1) }
+        empty_classes(coach_profile, wanted, except, now)
         told.uniq
       end
+    end
+
+    # Whoever left one late is freed first, while it is still open.
+    def self.empty_classes(coach_profile, wanted, except, now)
+      left_classes(coach_profile, wanted)
+      (wanted.lessons(GroupClasses::TimeTaken.empty(coach_profile, now: now)) - except).each { GroupClasses::TimeTaken.call(_1) }
     end
 
     def self.bookings(coach_profile, wanted, except, now)
@@ -205,6 +217,6 @@ module Requests
                     data: { starts_at: starts_at.in_time_zone.iso8601, ends_at: ends_at.in_time_zone.iso8601 })
     end
 
-    private_class_method :names, :decline, :bookings, :series, :reschedules, :lesson_links, :left_classes, :overlapping, :close, :tell
+    private_class_method :names, :decline, :bookings, :series, :reschedules, :lesson_links, :empty_classes, :left_classes, :overlapping, :close, :tell
   end
 end
