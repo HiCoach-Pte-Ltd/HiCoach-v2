@@ -349,6 +349,8 @@ void main() {
     expect(find.text('Rises start'), findsOneWidget);
     expect(find.text('Sun 27 Dec'), findsOneWidget);
     expect(find.text('Keeps S\$80 an hour.'), findsOneWidget); // Ravi
+    // Chloe is ticked, so this takes the place of the rise planned before.
+    expect(find.textContaining('Replaces: A rise to S\$85'), findsOneWidget);
     expect(saveEnabled(t), isTrue);
 
     await t.tap(find.text('Save new rate'));
@@ -406,7 +408,14 @@ void main() {
     await t.tap(find.byKey(const ValueKey('applies-new_bookings')));
     await t.pumpAndSettle();
     expect(find.text('Rises start'), findsNothing);
-    expect(find.text('Keeps S\$80 an hour.'), findsNWidgets(2));
+    expect(find.text('Keeps S\$80 an hour.'), findsOneWidget); // Ravi
+    // Chloe's rise was planned before, and still goes ahead.
+    expect(find.text('Now S\$80 an hour.'), findsOneWidget);
+    expect(
+      find.textContaining('Still planned: A rise to S\$85'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Replaces:'), findsNothing);
     await t.tap(find.text('Save new rate'));
     await t.pumpAndSettle();
     expect(

@@ -392,21 +392,25 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   };
 
   /// A class's rate now, what the new rate does to it, and the rise it
-  /// replaces.
+  /// replaces. A class it doesn't reach keeps its planned rise too.
   Widget _seriesLines(PriceSeries s) {
     final c = context.colors;
     final style = HiCoachText.label.copyWith(color: c.grey);
+    final reaches = _reaches(s) ?? true;
+    final planned = s.plannedLine;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _reaches(s) ?? true
-              ? 'Now ${s.rateLabel}. ${s.line}'
-              : 'Keeps ${s.rateLabel}.',
-          style: style,
-        ),
-        if (s.plannedLine != null)
-          Text('Replaces: ${s.plannedLine}', style: style),
+        Text(switch (reaches) {
+          true => 'Now ${s.rateLabel}. ${s.line}',
+          false when planned != null => 'Now ${s.rateLabel}.',
+          false => 'Keeps ${s.rateLabel}.',
+        }, style: style),
+        if (planned != null)
+          Text(
+            '${reaches ? 'Replaces' : 'Still planned'}: $planned',
+            style: style,
+          ),
       ],
     );
   }
