@@ -105,6 +105,8 @@ module Asks
     cancelled = Lesson.where(status: "cancelled", created_at: ..day_ago, id: Cancellation.where(reason: "failed_hold", cancelled_at: @told_until..).select(:lesson_id))
     # Staff can move a lesson to a time by when it is too late to ask.
     moved = LessonChange.where(created_at: day_ago..).pluck(:lesson_id)
+    # So can the two of them: the request's card says "too soon to add a card afterwards" (Student::CardFirst).
+    moved += RescheduleRequest.where(status: "accepted", updated_at: day_ago..).select { Payments::PlaceHold.deadline(_1.lesson) <= _1.updated_at }.map(&:lesson_id)
     (waiting.to_a + cancelled.to_a).select do |l|
       next if moved.include?(l.id) || l.payer_id.nil? || @gone[l.payer_id] || with_card.include?(l.payer_id) || l.promo_code_id || l.paid_in_old_app || asked[l.payer_id]&.include?(l.id)
 

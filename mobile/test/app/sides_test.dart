@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
@@ -352,6 +354,23 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.byKey(const ValueKey('settings-student-side')), findsNothing);
+  });
+
+  testPhone('a new name or WhatsApp number keeps the side in use', (t) async {
+    final app = sidesApp(['coach', 'student']);
+    await app.pump(t);
+    final session = app.container.read(sessionControllerProvider.notifier)
+      ..useSide(Side.student);
+    await t.pumpAndSettle();
+    for (final save in [
+      () => session.saveName('Mei Tan'),
+      () => session.saveWhatsappNumber('9123 4567'),
+    ]) {
+      unawaited(save());
+      await t.pumpAndSettle();
+      expect(sideOf(app), Side.student);
+      expect(pathOf(app), Routes.studentHome);
+    }
   });
 
   testPhone('works when the phone cannot keep the side used last', (t) async {

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/read_aloud.dart';
+import '../../support/slow_answer.dart';
 import '../links/group_class_test.dart' show classExample, classId, lateCancel;
 import 'schedule_support.dart';
 
@@ -100,6 +102,88 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Sending…'), findsNothing);
     expect(find.text(r'S$60 each, the rate for 2'), findsOneWidget);
+  });
+
+  for (final another in [false, true]) {
+    testPhone('the answer is left out once the sign-in has changed '
+        '(${another ? 'another coach' : 'nobody'})', (t) async {
+      final app = scheduleApp(
+        requests: requests(),
+        answerReply: (_) => errorReply(409, 'late_cancel_answered'),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.scheduleRequests);
+      await t.pumpAndSettle();
+      await answeredAfter(
+        t,
+        app,
+        find.text(r'S$60 each, the rate for 2'),
+        () => changeSignIn(t, app, another: another),
+      );
+      expect(
+        app.adapter.requests.where((r) => r.path.contains('late_cancels')),
+        hasLength(1),
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
+
+  testPhone('refused because it was answered already, it leaves the list', (
+    t,
+  ) async {
+    final body = requests(others: 1);
+    final app = scheduleApp(
+      requests: body,
+      answerReply: (_) {
+        body['late_class_cancels'] = <Object>[];
+        return errorReply(409, 'late_cancel_answered');
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    await t.tap(find.text(r'S$60 each, the rate for 2'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for late_cancel_answered'), findsOneWidget);
+    expect(find.text('Priya Lim'), findsNothing);
+    expect(find.text('James Wu'), findsOneWidget);
+  });
+
+  testPhone('once one is answered, the next in the class asks at its new '
+      'price', (t) async {
+    const newPrice = r'S$75 each, the rate for 1';
+    final body = requests();
+    final first = (body['late_class_cancels'] as List).single as Map;
+    Map<String, Object?> second(String? label) => {
+      ...first.cast<String, Object?>(),
+      'id': 'place-2',
+      'learner_name': 'Marcus Tan',
+      'choices': [
+        for (final choice in (first['choices'] as List).cast<Map>())
+          {...choice, 'label': label ?? choice['label']},
+      ],
+    };
+    body['late_class_cancels'] = [first, second(null)];
+    // Home and Schedule count the one left, as the list then does.
+    final waiting = example('coach_schedule')..['requests_waiting'] = 2;
+    final app = scheduleApp(
+      requests: body,
+      schedule: waiting,
+      answerReply: (_) {
+        body['late_class_cancels'] = [second(newPrice)];
+        waiting['requests_waiting'] = 1;
+        return jsonReply(200, classExample());
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    await t.tap(find.text(r'S$60 each, the rate for 2').first);
+    await t.pumpAndSettle();
+    expect(find.text('Priya Lim'), findsNothing);
+    expect(find.text('Marcus Tan'), findsOneWidget);
+    expect(find.text(newPrice), findsWidgets);
+    expect(find.text(r'S$60 each, the rate for 2'), findsNothing);
   });
 
   testPhone('a backend from before late cancels still lists requests', (

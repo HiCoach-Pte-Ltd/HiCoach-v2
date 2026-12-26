@@ -30,6 +30,7 @@ module Packages
       @code.delete
       @links.each(&:delete)
       @package.delete
+      [ CoachStudent.where(payer: @users), Learner.where(user: @users) ].each(&:delete_all)
       @users.each(&:delete)
     end
 

@@ -82,10 +82,6 @@ void main() {
       inAlarm(find.text('4 requests are waiting for your answer')),
       findsOneWidget,
     );
-    expect(
-      inAlarm(find.text('Answer now, or snooze for 30 minutes.')),
-      findsOneWidget,
-    );
     expect(inAlarm(find.text('James Wu')), findsOneWidget);
     expect(
       inAlarm(find.widgetWithText(OutlinedButton, 'Accept')),
@@ -93,6 +89,10 @@ void main() {
     );
     expect(inAlarm(find.text('Snooze for 30 minutes')), findsOneWidget);
     // A card in the alarm doesn't open its lesson: the alarm would cover it.
+    // So it isn't read as a button either.
+    final card = inAlarm(find.bySemanticsLabel(RegExp(r'request from James')));
+    expect(card, findsOneWidget);
+    expect(t.getSemantics(card), isNot(isSemantics(isButton: true)));
     await t.tap(inAlarm(find.text('James Wu')));
     await t.pumpAndSettle();
     expect(

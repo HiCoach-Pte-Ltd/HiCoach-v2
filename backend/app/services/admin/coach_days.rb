@@ -11,6 +11,8 @@ module Admin
     Day = Data.define(:date, :lessons, :classes) do
       # "Sat 19 Dec: 2 lessons and 1 class", "Sun 20 Dec: nothing booked"
       def line = "#{Copy.day(date)}: #{CoachDays.counts(lessons, classes) || 'nothing booked'}"
+      # What the page's box sends: the day, and what it said is booked.
+      def value = "#{date.iso8601} #{lessons} #{classes}"
     end
 
     # "2 lessons and 1 class", or nil for none.
@@ -33,15 +35,18 @@ module Admin
            .map { Day.new(date: _1, lessons: lessons.fetch(_1, 0), classes: classes.fetch(_1, 0)) }
     end
 
+    # date: Day#value. When more is booked by now than the page said, nothing is closed. The day alone isn't compared.
     # What was done, for staff: "Sat 19 Dec is closed: 2 lessons and 1 class cancelled. The students have been told."
     def close(date, reason:, by:)
       reason = reason.to_s.strip
       raise Refused.new("Write why this day is closed.", field: :reason) if reason.empty?
       raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
-      date = dates.find { _1.iso8601 == date.to_s } or raise Refused.new("Pick one of the next #{DAYS} days.", field: :date)
+      date, *said = date.to_s.split
+      date = dates.find { _1.iso8601 == date } or raise Refused.new("Pick one of the next #{DAYS} days.", field: :date)
       CoachLock.with(@coach) do
         raise Refused, "#{@coach.user.name}'s account is off, so there is nothing to close." if Identity::Access.refused?(@coach.user.reload)
+        refuse_more_than!(date, said) if said.any?
 
         preview = Coach::HolidayPreview.new(@coach, starts_on: date, ends_on: date, now: @now)
         preview.call
@@ -57,6 +62,14 @@ module Admin
     end
 
     private
+
+    # Less is no reason to wait (SwitchedOff::Booked#refuse_more_than!).
+    def refuse_more_than!(date, said)
+      day = days.find { _1.date == date }
+      return unless day && [ day.lessons, day.classes ].zip(said).any? { |now, was| now > was.to_i }
+
+      raise Refused, "Nothing is closed: more is booked than when you opened this page. #{day.line}. Check it below, then press again."
+    end
 
     def dates = @dates ||= @now.in_time_zone.to_date.then { (_1...(_1 + DAYS)).to_a }
   end

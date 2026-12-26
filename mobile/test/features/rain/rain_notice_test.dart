@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/features/home/home_screen.dart';
 import 'package:hi_coach/features/rain/rain_notice.dart';
@@ -53,6 +56,44 @@ Iterable<String> _read(TestApp app) => [
 ];
 
 void main() {
+  testPhone("the next coach to sign in on the phone doesn't get the last "
+      "one's rain notice", (t) async {
+    // Their own requests can't be read yet.
+    var next = false;
+    final app = TestApp(
+      token: 'tok',
+      now: saturdayMorning,
+      alarm: true,
+      reply: (o) => switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+        '/api/v1/sessions' => () {
+          next = true;
+          return jsonReply(201, {
+            'token': 'theirs',
+            'user': {...userJson(), 'id': 'u2', 'name': 'Ben Ong'},
+          });
+        }(),
+        '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+        '/api/v1/coach/requests' when !next => jsonReply(
+          200,
+          example('coach_requests')
+            ..['requests'] = <Object>[]
+            ..['rain_notices'] = [example('rain_notice')],
+        ),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    expect(_notice, findsOneWidget);
+    final session = app.container.read(sessionControllerProvider.notifier);
+    unawaited(session.signOut());
+    await t.pumpAndSettle();
+    unawaited(session.signInWithEmail('ben@example.sg', 'a password'));
+    await t.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(_notice, findsNothing);
+  });
+
   testPhone('rain arrives within a minute over any screen, and the screen '
       'under it stays as it was', (t) async {
     var rained = false;

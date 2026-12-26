@@ -411,6 +411,7 @@ void main() {
       'price_cents': 75000,
       'expiry_weeks': 52,
       'payout': 'per_lesson',
+      'shown': '75000',
     });
     // Back on the list.
     expect(find.text('Add a package'), findsOneWidget);
@@ -550,6 +551,36 @@ void main() {
     expect(find.text(_receives), findsOneWidget);
   });
 
+  testPhone('what the coach receives for a price typed over stays away', (
+    t,
+  ) async {
+    final answers = <Object?, Completer<ResponseBody>>{};
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (o) =>
+            (answers[o.queryParameters['price_cents']] = Completer()).future,
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    for (final price in ['750', '700']) {
+      await t.enterText(box('package-price'), price);
+      await t.pump(packageLiveDelay);
+    }
+    // The older question is answered last.
+    for (final (cents, line) in [
+      ('70000', r'You receive for S$700.'),
+      ('75000', r'You receive for S$750.'),
+    ]) {
+      answers[cents]!.complete(
+        jsonReply(200, _preview({'receive_line': line})),
+      );
+      await t.pumpAndSettle();
+    }
+    expect(find.text(r'You receive for S$700.'), findsOneWidget);
+    expect(find.text(r'You receive for S$750.'), findsNothing);
+  });
+
   // Joshua, 20 Dec 2026: a percentage off the hourly rate times the hours.
   testPhone('a discount sets the price, which the API works out, and is sent '
       'in its place', (t) async {
@@ -597,7 +628,43 @@ void main() {
       'discount_percent': 10,
       'expiry_weeks': 52,
       'payout': 'per_lesson',
+      'shown': '75000',
     });
+  });
+
+  testPhone('a price that has changed since the summary is shown, and one more '
+      'press saves it', (t) async {
+    var price = 72000;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (_) => jsonReply(
+          200,
+          _preview({
+            ..._nothingSuggested,
+            'price_cents': price,
+            'price_line': 'price line $price',
+            'shown': '$price',
+          }),
+        ),
+        ('POST', '/api/v1/coach/packages'): (o) {
+          if ((o.data as Map)['shown'] == '108000') {
+            return jsonReply(201, readExample('coach_packages'));
+          }
+          price = 108000;
+          return errorReply(409, 'shown_changed');
+        },
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-discount'), '10');
+    await t.pumpAndSettle(packageLiveDelay);
+    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
+    expect(find.text('test message for shown_changed'), findsOneWidget);
+    expect(find.text('price line 108000'), findsOneWidget);
+    await tapText(t, 'Add package');
+    expect(find.text('Add a package'), findsOneWidget);
   });
 
   testPhone('a discount that can\'t be is not sent', (t) async {
@@ -805,7 +872,7 @@ void main() {
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/packages/$_package').single.data,
       // Not the weeks: another phone may have changed them since.
-      {'price_cents': 70000},
+      {'price_cents': 70000, 'shown': '75000'},
     );
     expect(find.text('Add a package'), findsOneWidget);
   });
@@ -884,6 +951,52 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('renew'), findsNothing);
+  });
+
+  testPhone('a package deleted on another phone says so once pressed', (
+    t,
+  ) async {
+    var gone = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          gone ? packagesWith({'packages': <Object?>[]}) : packagesWith({}),
+        ),
+        ('PATCH', '/api/v1/coach/packages/$_package'): (_) =>
+            errorReply(404, 'not_found'),
+      },
+    );
+    await openSaved(t, app);
+    gone = true;
+    await tapKey(t, 'package-pause');
+    expect(
+      find.text("This package isn't on your list any more."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a link bought through meanwhile shows that after the refusal', (
+    t,
+  ) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) =>
+            jsonReply(200, packagesWith({'links': _links})),
+        ('DELETE', '/api/v1/coach/package_links/$_waitingLink'): (_) =>
+            errorReply(409, 'package_link_used'),
+      },
+    );
+    await openPackages(t, app);
+    final reads = app.requestsTo('GET', '/api/v1/coach/packages').length;
+    await tapKey(t, 'package-link-$_waitingLink');
+    await tapText(t, 'Cancel this link');
+    await tapText(t, 'Cancel link');
+    expect(find.text('test message for package_link_used'), findsOneWidget);
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/packages'),
+      hasLength(reads + 1),
+    );
   });
 
   testPhone('deleting a package asks first', (t) async {

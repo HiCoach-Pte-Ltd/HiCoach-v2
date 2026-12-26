@@ -14,7 +14,7 @@ module Chat
     # coach's number").
     def booked_ids
       @booked_ids ||= (
-        @coach.coach_students.pluck(:payer_id) +
+        @coach.coach_students.booked.pluck(:payer_id) +
         Lesson.where(coach_profile: @coach).where.not(payer_id: nil).distinct.pluck(:payer_id) +
         @coach.lesson_links.where.not(claimed_by_id: nil).pluck(:claimed_by_id) +
         GroupClassPlace.joins(:group_class).where(group_classes: { coach_profile_id: @coach.id }).distinct.pluck(:payer_id)

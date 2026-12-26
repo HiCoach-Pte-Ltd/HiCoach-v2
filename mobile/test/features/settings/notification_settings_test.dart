@@ -168,16 +168,19 @@ void main() {
 
     testPhone('a save that fails puts the switch back and says why', (t) async {
       final answer = Completer<ResponseBody>();
-      await _openAsCoach(t, _app(patch: () => answer.future));
+      final app = _app(patch: () => answer.future);
+      await _openAsCoach(t, app);
 
       await t.tap(_switch);
       await t.pump();
-      // It moves at once while the save is on its way.
+      // It moves at once while the save is on its way, and waits for it.
       expect(_switchOn(t), isFalse);
+      await t.tap(_switch);
 
       answer.complete(_failed());
       await t.pumpAndSettle();
       expect(_switchOn(t), isTrue);
+      expect(app.requestsTo('PATCH', _path), hasLength(1));
       expect(find.text('Something went wrong.'), findsOneWidget);
     });
 

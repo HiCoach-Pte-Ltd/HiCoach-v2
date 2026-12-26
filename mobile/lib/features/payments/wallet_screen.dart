@@ -317,11 +317,19 @@ class _BalanceState extends ConsumerState<_Balance> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      await ref.read(walletProvider.notifier).withdraw();
+      final made = await ref.read(walletProvider.notifier).withdraw();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Withdrawal made.')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${SgFormat.signedMoney(made.amountCents)} withdrawn. '
+              '${made.line}.',
+            ),
+          ),
+        );
     } on ApiError catch (e) {
+      if (e.status == 401) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));

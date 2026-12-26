@@ -38,14 +38,15 @@ module Coach
     # changes; without: a new one. Nothing is written.
     def preview(params)
       package = params[:id].present? ? changed(find(params[:id]), params) : built(params)
-      shown(package).slice(:title, :price_cents, :discount_percent, :discount_line, :price_line, :terms_line, :receive_line)
+      shown(package).slice(:title, :price_cents, :discount_percent, :discount_line, :price_line, :terms_line, :receive_line).merge(shown: package.price_cents.to_s)
                     .merge(package.discounted? ? NO_ADVICE : PriceAdvice.package(package.price_cents, package.hours))
     end
 
     # {sport_id, hours, price_cents or discount_percent, expiry_weeks, payout}. The sport can be left
     # out by a coach who teaches one; the weeks default to 52 and the payout to "per_lesson". With
     # discount_percent the price is the sport's hourly rate times the hours, less that percentage,
-    # rounded up to the whole dollar, and it follows the rate (Package.follow_rate!). Returns call.
+    # rounded up to the whole dollar, and it follows the rate (Package.follow_rate!). shown: preview's, so that the
+    # price is the one the coach read. Returns call.
     def create!(params)
       CoachLock.with(@coach) do
         refuse("package_limit") if @coach.packages.kept.count >= LIMIT
@@ -55,7 +56,7 @@ module Coach
       call
     end
 
-    # {price_cents or discount_percent, expiry_weeks, payout, status}, each optional; status is
+    # {price_cents or discount_percent, expiry_weeks, payout, status, shown}, each optional; status is
     # "active" or "paused". A price typed without a discount ends the discount.
     def update!(id, params)
       CoachLock.with(@coach) { changed(find(id), params).save! }
@@ -116,6 +117,9 @@ module Coach
         cents = Package.discounted_price_cents(rate, package.hours, percent)
         min = Package.min_price_cents(package.hours)
         raise ::Requests::Refused.new("package_price", Copy.package_discount_too_big(min)) if cents < min
+
+        # The price follows the rate, which another phone may have changed since the summary (preview).
+        Shown.check!(params[:shown]&.to_s, cents.to_s, Copy.refusal("package_does_other"))
 
         package.discount_percent = percent
         package.price_cents = cents

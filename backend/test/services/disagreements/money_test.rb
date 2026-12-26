@@ -1449,6 +1449,22 @@ module Disagreements
       end
     end
 
+    test "a coach whose account is switched off meanwhile is told neither that a refund failed nor what HiCoach makes up" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        daniel.user.update_columns(switched_off_at: Time.current)
+        CardRefundsJob.perform_now
+        make_up("40")
+        fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "closed")
+        CardRefundsJob.perform_now
+        assert_equal "failed", refund.status
+        assert_equal 4000, CoachEarning.where(source: MakeUp::SOURCE).sum(:amount_cents)
+        assert_empty Notification.where(user: daniel.user, kind: %w[student_refund_failed lesson_paid_later])
+      end
+    end
+
     test "only staff named to approve payouts can send a refund again" do
       other = User.create!(email: "nina@hicoach.app", name: "Nina Staff", roles: [ "admin" ], password: "correct-horse")
       StaffMember.create!(email: other.email, user: other, approves_payouts: false)

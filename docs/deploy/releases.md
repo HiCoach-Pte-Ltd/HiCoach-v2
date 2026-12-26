@@ -20,6 +20,8 @@ These rules keep that safe. They come from trying it on 23 Dec 2026: the apps an
    A check of what the person was shown (`shown`, `seen_starts_on`, `shown_place`) runs only when the app sends it.
 4. **A migration only adds.** Taking away, renaming or demanding a column takes two releases: first the code stops using
    it, then it goes. `backend/test/db/release_safe_migrations_test.rb` stops the rest.
+   A step may fill a new column, but never changes what an old one holds or means: the older jobs may run again after it, and would charge by
+   the new meaning. That takes two releases too. No test stops this one.
 5. **A job's name and arguments keep working for one release,** and a new argument has a default. A job the old server asked for
    may run on the new worker. On the test site the jobs run inside the old server too, for some minutes. A job it doesn't know
    fails, and `LostJobs` runs it once more on the new one.
@@ -61,6 +63,17 @@ has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the ne
 
 Wait until the run is green before you go to bed: a red one can leave the jobs off, and classes the next day need them (`bad-days.md`, "The jobs stop").
 Is something being charged wrongly right now? Don't wait for a quiet hour: do what `bad-days.md` says, at once.
+
+**Nobody exports the live database, or runs a long search in it, during a release.** A step that changes a table waits until nobody is in the middle of
+using it, and everybody who asks for that table then waits behind it. So a step waits 3 seconds, lets everybody through for 5, and tries again, 10 times
+(`backend/config/initializers/patient_migrations.rb`). Tried on 26 Dec 2026 on Claude's machine: with a search left open for 15 seconds nobody waited longer
+than 3, and the step was done by itself. Without a search, 13 steps on 57,000 made-up lessons took 2.5 seconds in all, and nobody noticed.
+
+**Refused 10 times, the step stops the release**, after a bit more than a minute. The run is red at "Prepare the database", nothing of that step is kept,
+and the version before goes on. The jobs were stopped before it, and the run starts the ones of the version before again. End the search and press **Live** again. Can't you find it? Ask Claude.
+
+**Google's own backup each night, about 3 am:** Google's page "Cloud SQL backups overview" couldn't be opened from Claude's machine. Extracts of it say that a
+backup takes the whole disk, and later ones only what changed. They don't say whether it makes a table wait **(not checked)**.
 
 The first live release can't meet this: there is no older v2 server there.
 
@@ -122,6 +135,11 @@ on Claude's machine and touches nothing outside it.
 Done on 25 Dec 2026 with 1798b35918 and 46d2639f5c: six worlds, 7,781 requests while both answered, every cent right. Step 5 found what the
 worlds didn't: an email with a new argument, and the S$80 above. Not tried: Google's own switch from one to the other, and real Airwallex.
 
+**Going back, and forward again.** Done on 26 Dec 2026 with 57ec7af589 and the oldest version tried on the test site, 3d1bce099d (`bad-days.md`):
+two worlds, a week on the newer, a week on the older and two weeks on the newer again. Each switch was made with money held on cards and payouts asked for or
+on their way, and in one world with packages half paid. Every sum was the same just before and just after a switch, and every cent was right at the
+end. A world shows no fault that was repaired since and that it doesn't press: those come back for as long as the older version runs.
+
 ## Every press of "Live" is a release, also when you only switch the jobs
 
 **For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
@@ -149,6 +167,7 @@ matters only if the run is red, or if it hasn't cleared some minutes after a gre
 | "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
 | Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
 | Red, and the summary says "THE JOBS ARE OFF" | The old jobs were stopped, or were being stopped, and the new ones didn't start. No lesson is charged and no notice goes out. The site itself works | Below, "Red, and the jobs are off" |
+| Red, and the summary says "The database step stopped, so nothing was released" | The version before goes on, and its jobs are on again. The database may have been changed all the same, which does it no harm. Acted out on 26 Dec 2026 against the stand-in | Look at `https://api.hicoach.app/up/jobs` once more after 5 minutes. Then nothing is urgent. Copy the red line to Claude, and release again once it is put right |
 | Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
 | Red: "There is no version …" | Nothing was changed, and the jobs still run if they did. With the jobs `off` they are off already | A letter is wrong. Copy all 40 from the summary of the last green run |
 | Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
@@ -177,7 +196,7 @@ account didn't open. So:
   the commit that app was built from) into the older version's code and runs the test. It lists every key and address
   that app would miss. Nothing listed means that nothing the examples show is missing.
 
-`live.md`, "Going back to the version before", has the steps. The oldest version that is safe is in `bad-days.md`, "A release goes wrong".
+`live.md`, "Going back to the version before", has the steps. How far back you may go is in `bad-days.md`, "A release goes wrong".
 
 ## A fault in the app
 

@@ -42,6 +42,24 @@ module Student
       end
     end
 
+    # Read at 6:55 pm, 5 minutes before the last moment for a card, and pressed 5 minutes after it.
+    test "accepting on a card read before the new time was too soon moves nothing and says what to do first" do
+      with_payments do
+        lesson.update!(cancellation_window_hours: 12)
+        request = asked("2026-12-13 19:00")
+        shown = ->(at) { RequestCard.new(request.reload, lisa, now: t(at)).choices.sole.shown }
+        press = ->(sent) { Reschedules::Answer.new(request.reload, by: lisa, accept: true, now: t("2026-12-12 19:05"), shown: sent).call }
+
+        refused = assert_raises(::Requests::Refused) { press.(shown.("2026-12-12 18:55")) }
+        assert_equal [ "shown_changed", "The new time is now too soon to put your card right afterwards, so nothing is moved yet. Put your card right first." ],
+                     [ refused.code, refused.message ]
+        assert_equal [ "waiting", t("2026-12-16 10:00") ], [ request.reload.status, lesson.reload.starts_at ]
+
+        press.(shown.("2026-12-12 19:05"))
+        assert_equal t("2026-12-13 19:00"), lesson.reload.starts_at
+      end
+    end
+
     test "with several times, it says up to which it is too soon" do
       with_payments do
         request = asked(TONIGHT, "2026-12-13 08:00", "2026-12-14 18:00")

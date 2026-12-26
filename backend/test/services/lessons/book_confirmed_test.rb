@@ -38,6 +38,14 @@ module Lessons
 
     def left(payer = lisa) = Credits.balance(payer_id: payer.id, coach_profile_id: coach.id, sport_id: tennis.id, now: now).minutes
 
+    test "somebody on the list only for buying a package counts as booked from the first lesson the coach books" do
+      credit(600)
+      pair = CoachStudent.find_by!(coach_profile: coach, payer: lisa, learner: chloe)
+      pair.update!(bought_only: true, joined_on: now.to_date - 5)
+      book
+      assert_equal [ false, now.to_date ], pair.reload.values_at(:bought_only, :joined_on)
+    end
+
     test "it is confirmed at once, reserves the credit once and holds no card" do
       credit(120)
       lesson = with_payments do |fake|

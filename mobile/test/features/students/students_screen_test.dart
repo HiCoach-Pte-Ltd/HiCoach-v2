@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/slow_answer.dart' show slow;
 import '../../support/parse_example.dart' show readExample;
 import '../../support/word_split.dart' show brokenWords;
 import '../home/home_screen_test.dart' show deepCopy, saturdayMorning;
@@ -190,6 +191,29 @@ void main() {
     final sent = app.requestsTo('POST', _chats).single.data as Map;
     expect(sent, {'person_id': '0f1e2d3c-4b5a-4968-8776-655443322102'});
     expect(path(app), Routes.chat('chat-lisa'));
+  });
+
+  testPhone('Message pressed twice opens one chat', (t) async {
+    final app = await openStudents(t);
+    final answer = slow(app);
+    await t.tap(button('Message Lisa'));
+    await t.pump();
+    await t.tap(button('Message Lisa'));
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _chats), hasLength(1));
+  });
+
+  testPhone('credit for each sport is shown', (t) async {
+    final json = overviewJson();
+    (((json['students'] as List)[1] as Map)['credit'] as List).add({
+      'line': 'Lisa has 1 h of padel credit left, expires 31 Dec',
+      'package_used': null,
+    });
+    await openStudents(t, json: json);
+    expect(find.textContaining('3 h of tennis credit'), findsOneWidget);
+    expect(find.textContaining('1 h of padel credit'), findsOneWidget);
   });
 
   testPhone(

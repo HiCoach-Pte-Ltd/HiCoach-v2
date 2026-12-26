@@ -130,6 +130,17 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     assert_equal [ held, [ "Withdrawal goes on", "Your withdrawal of #{sum} is no longer on hold. To be paid on Sun 13 Dec." ] ], news.call
   end
 
+  test "a coach whose account is switched off isn't told that staff hold a payout back, or let it go" do
+    asked = travel_to(saturday) { Coach::Withdraw.new(daniel, now: saturday).call }
+    daniel.user.update_columns(switched_off_at: saturday)
+    travel_to(saturday) do
+      hold = Payouts::Hold.new(asked.reload, by: approver, now: saturday)
+      hold.hold!("Two accounts with one name")
+      hold.release!
+    end
+    assert_empty Notification.where(user: daniel.user, kind: %w[payout_held payout_released])
+  end
+
   test "an Airwallex balance of exactly the total is enough" do
     with_payments do |fake|
       fake.balance = 139_956
@@ -272,7 +283,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
   test "a try that stopped half way, with its server, is taken up again" do
     with_payments do |fake|
       payout = approved
-      payout.update_columns(sending_since: sunday + 3.minutes)
+      payout.update_columns(sending_since: sunday + 10.seconds)
       every_five_minutes(sunday + 5.minutes)
       assert_empty fake.payouts, "that try may still be with Airwallex"
       every_five_minutes(sunday + 10.minutes)
@@ -317,6 +328,8 @@ class PayoutsSendingTest < ActiveSupport::TestCase
           assert_match(/\ACan be sent again from .+ am\. HiCoach first makes sure/, Payouts::List.new(now: Time.current).due.sole.waits_for)
           assert_equal "There is nothing to send.", assert_raises(Admin::Refused, &approve).message
         end
+        assert_equal sunday + 35.minutes, payout.waits_until(sunday + 35.minutes - 1.second)
+        assert_nil payout.waits_until(sunday + 35.minutes), "30 minutes after it failed"
         travel_to(sunday + 36.minutes) do
           fake.stub(:find_payout, ->(_) { raise Payments::Unavailable, "down" }) do
             assert_match(/\AAirwallex couldn't be reached to check .+ Nothing was sent/, assert_raises(Admin::Refused, &approve).message)

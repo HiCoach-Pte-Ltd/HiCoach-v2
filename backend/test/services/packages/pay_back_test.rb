@@ -573,6 +573,17 @@ module Packages
       assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from. HiCoach sorts that out." ] ], [ heard.size, not_sent ]
     end
 
+    test "a refund that fails once her account is switched off says nothing more to her" do
+      paid_by_paynow(at: "2026-09-14 10:00")
+      remove
+      send_refunds
+      later(3.days)
+      sarah.update_columns(switched_off_at: Time.current)
+      @fake.refund_becomes(CardRefund.sole.airwallex_id, "FAILED", failure_reason: "too late")
+      CardRefundsJob.perform_now
+      assert_equal [ "failed", 1 ], [ CardRefund.sole.status, heard.size ]
+    end
+
     test "a card payment of over 90 days ago isn't PayNow: it is going back" do
       buy(at: "2026-09-01 10:00")
       remove

@@ -24,6 +24,10 @@ class LostHold < ApplicationRecord
            .where.not(lesson_id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
   }
 
+  # Those the coach called off because Airwallex couldn't be reached for the first hold in time, also when it answered since
+  # and the bank wanted an approval. Not when the card was refused since.
+  scope :called_off_unreached, -> { where(status: "called_off").where(card_payment: CardPayment.where(held_at: nil).where.not(status: "failed")) }
+
   # The hold the lesson lost after its deadline, the latest; nil when it lost none. Money taken early that is credit now,
   # because the lesson came to cost more (Payments::TakenEarly), is one too. Not another login's, from a lesson link.
   def self.payment_for(lesson)

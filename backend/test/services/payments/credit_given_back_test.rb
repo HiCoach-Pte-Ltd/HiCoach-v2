@@ -121,6 +121,14 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
     assert_equal [ 0, 1 ], [ left, told.size ]
   end
 
+  test "with her account switched off the hour is taken all the same, and she isn't told" do
+    charge
+    give(60)
+    sarah.update_columns(switched_off_at: Time.current)
+    takes_it
+    assert_equal [ 0, [] ], [ left, told ]
+  end
+
   test "the bank only asking, or taking a part of the payment, takes no credit" do
     charge
     give(60)

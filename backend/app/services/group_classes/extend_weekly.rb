@@ -61,7 +61,10 @@ module GroupClasses
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km, surcharge_when_no_trip: @series.surcharge_when_no_trip
       )
       coming.each { week.places.create!(learner_id: _1.learner_id, payer_id: _1.payer_id, status: "confirmed") }
-      return week unless coach_away
+      unless coach_away
+        Requests::DeclineCompeting.close_classes(@coach, starts_at: starts_at, ends_at: ends_at, now: @now)
+        return week
+      end
 
       Close.call([ week ], reason: "holiday", now: @now)
       nil

@@ -39,7 +39,7 @@ module Api
         def packages = ::Coach::Packages.new(coach_profile)
 
         def fields
-          %i[sport_id hours price_cents discount_percent expiry_weeks payout status].index_with { params[_1] }
+          %i[sport_id hours price_cents discount_percent expiry_weeks payout status shown].index_with { params[_1] }
         end
       end
     end

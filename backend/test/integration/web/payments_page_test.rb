@@ -60,6 +60,12 @@ class WebPaymentsPageTest < ActionDispatch::IntegrationTest
     assert_match(/\.web-head \* \{ color: var\(--ink\) !important; \}/, print)
   end
 
+  test "printed, no lesson is cut between two pages, and nothing is there to be pressed" do
+    print = Rails.root.join("app/assets/stylesheets/web.css").read[/^@media print \{.*?^\}/m]
+    assert_match(/\.web-agenda \{ break-inside: avoid; \}/, print)
+    assert_match(/\.web-button, \.web-actions, nav\.web-switch, .*\{ display: none; \}/, print)
+  end
+
   test "each login reads its own: a child's other parent sees nothing of what the first paid" do
     GuardianLink.create!(parent: users(:james_wu), learner: learners(:chloe))
     web_sign_in(users(:james_wu))

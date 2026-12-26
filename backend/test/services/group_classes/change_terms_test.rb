@@ -83,6 +83,12 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal("class_change_too_late", assert_raises(Requests::Refused) { change(rates: rates(7000, 7000)) }.code)
   end
 
+  test "a change can start with the last class" do
+    @series.update!(ends_on: "2026-12-30")
+    change(rates: rates(7000, 5000))
+    assert_equal [ Date.new(2026, 12, 30), Date.new(2026, 12, 30) ], [ @series.reload.next_on, @series.last_class_on ]
+  end
+
   test "a lower price is for the next class nobody's money is held for" do
     place = @first.places.first
     CardPayment.create!(group_class_place: place, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")
@@ -347,6 +353,15 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal "Clinic with Daniel changes", mail.subject
     assert_match "cancel the entire series", mail.lines.last
     assert_match "From Wed 30 Dec each student pays S$70", GroupClasses::Page.new(@first.reload, users(:lisa), now: now).change_line
+  end
+
+  test "an email that waited isn't sent once the change is off or planned anew" do
+    settled = -> { told.map { |notice| Emails::Urgent.settled?(notice, now) } }
+    travel_to(now) { change(rates: rates(7000, 5000)) }
+    travel_to(now + 1.hour) { change(location_name: "Bishan Sports Hall", changed: %w[place]) }
+    assert_equal [ true, false ], settled.call
+    travel_to(now + 2.hours) { change(rates: rates(6000, 5000), location_name: "Kallang Tennis Centre") }
+    assert_equal [ true, true, false ], settled.call
   end
 
   test "a one-off class can't be changed like that" do

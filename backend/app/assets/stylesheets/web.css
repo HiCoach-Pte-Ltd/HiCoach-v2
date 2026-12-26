@@ -1022,7 +1022,6 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-head .web-book-message:focus-visible, .web-head .web-book-packages:focus-visible { outline-color: var(--emerald-400); }
 .web-book-welcome { margin-bottom: var(--space-6); }
 .web-book-welcome .web-button { margin-top: 0; }
-.web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
   .web-book-ways { flex-direction: row; }
   .web-book-message, .web-book-packages, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
@@ -1614,7 +1613,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 @media print {
   .web-tabs, .web-signout, .web-foot, .web-head-back, .web-history-pages { display: none; }
   .web-tabbed { padding-bottom: 0; }
-  .web-past { break-inside: avoid; }
+  /* Nothing that is there to be pressed. */
+  .web-button, .web-actions, nav.web-switch, .web-app-offer, .web-heart { display: none; }
+  .web-past, .web-agenda { break-inside: avoid; }
   /* A month keeps its name and total with its first payment. */
   .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
   /* !important: a coach's line, rating and marks in the band have stronger rules of their own, in light colours. */

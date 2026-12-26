@@ -71,7 +71,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     card = ask(today)["coach_request"]
     assert_equal [ request.id, "Daniel asks to move this lesson", "Decline" ], card.values_at("id", "title", "decline_label")
     assert_includes card["lines"], "New time: Sun 13 Dec, 9:00 am."
-    assert_equal [ { "starts_at" => "2026-12-13T09:00:00+08:00", "free" => true, "label" => "Accept" } ], card["choices"]
+    assert_equal [ { "starts_at" => "2026-12-13T09:00:00+08:00", "shown" => "free", "free" => true, "label" => "Accept" } ], card["choices"]
 
     body = send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" })
     assert_response :ok
@@ -99,6 +99,35 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_same_when_sent_again
     send_it(today, "requests/#{request.id}/accept")
     assert_refused :conflict, "not_waiting"
+  end
+
+  # The lesson of 19 Dec to Sun 13 Dec, 9:00 am: read at 8:45 am the day before, pressed at 9:05.
+  test "a new time that can't be cancelled free since the card was read: nothing moves, the card says so, one more press moves" do
+    request = daniel_proposes(t("2026-12-13 09:00"), t("2026-12-16 07:00"), lesson: dec_19)
+    accept = "requests/#{request.id}/accept"
+    sunday, wednesday = ask(dec_19)["coach_request"]["choices"].map { _1.slice("starts_at", "shown") }
+    travel_to t("2026-12-12 09:05")
+
+    send_it(dec_19, accept, params: sunday)
+    assert_refused :conflict, "shown_changed"
+    assert_equal "The new time can no longer be cancelled free, so nothing is moved yet. Check it and press again.", response.parsed_body.dig("error", "message")
+    assert_equal [ t("2026-12-19 11:00"), "waiting" ], [ dec_19.reload.starts_at, request.reload.status ]
+
+    card = ask(dec_19)["coach_request"]
+    assert_includes card["lines"], "For a time less than 24 hours away: once you accept, you pay for the lesson even if you cancel."
+    assert_equal wednesday, card["choices"].last.slice("starts_at", "shown"), "the other time is as it was"
+    send_it(dec_19, accept, params: card["choices"].first.slice("starts_at", "shown"))
+    assert_response :ok
+    assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
+    assert_same_when_sent_again
+  end
+
+  test "an app that doesn't send what the card said accepts as before" do
+    request = daniel_proposes(t("2026-12-13 09:00"), lesson: dec_19)
+    travel_to t("2026-12-12 09:05")
+    send_it(dec_19, "requests/#{request.id}/accept")
+    assert_response :ok
+    assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
   end
 
   test "a request of several times needs one picked" do

@@ -68,6 +68,7 @@
         <% card.choices.select(&:free).each do |choice| %>
           <%= form_with url: card.accept_path, method: :post do %>
             <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
+            <%= hidden_field_tag :shown, choice.shown, id: nil %>
             <button type="submit" class="web-button" data-busy="Accepting…"><%= card.accept_label(choice) %></button>
           <% end %>
         <% end %>
@@ -128,6 +129,7 @@
   </div>
   <% if @page.take_back_path %>
     <%= form_with url: @page.take_back_path, method: :post do %>
+      <%= hidden_field_tag :shown, Requests::TakeBack.shown(@page.lesson), id: nil, autocomplete: "off" %>
       <button type="submit" class="web-button web-button-secondary" data-busy="Taking it back…"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
     <% end %>
   <% end %>

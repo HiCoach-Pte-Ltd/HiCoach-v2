@@ -81,8 +81,12 @@ class AnswerResult {
   const AnswerResult.done(this.message) : ok = true;
   const AnswerResult.failed(this.message) : ok = false;
 
+  /// Nothing to say for a sign-in that has ended.
+  AnswerResult.refused(ApiError e)
+    : this.failed(e.status == 401 ? null : e.message);
+
   final bool ok;
-  final String message;
+  final String? message;
 }
 
 class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
@@ -183,7 +187,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(homeControllerProvider)
           ..invalidate(lessonDetailsProvider(request.lesson.id));
       }
-      return AnswerResult.failed(e.message);
+      return AnswerResult.refused(e);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
       return const AnswerResult.failed(unreadableAnswer);
@@ -219,8 +223,14 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       }
       return AnswerResult.done(said);
     } on ApiError catch (e) {
-      if (ref.mounted) ref.invalidateSelf();
-      return AnswerResult.failed(e.message);
+      if (ref.mounted) {
+        ref
+          ..invalidateSelf()
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
+          ..invalidate(lessonDetailsProvider(lessonId));
+      }
+      return AnswerResult.refused(e);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
       return const AnswerResult.failed(unreadableAnswer);
@@ -272,8 +282,14 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         report != null ? classNoShowSaid(report.kind, agree: yes) : 'Saved.',
       );
     } on ApiError catch (e) {
-      if (ref.mounted) ref.invalidateSelf();
-      return AnswerResult.failed(e.message);
+      if (ref.mounted) {
+        ref
+          ..invalidateSelf()
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
+          ..invalidate(groupClassProvider(classId));
+      }
+      return AnswerResult.refused(e);
     }
   }
 

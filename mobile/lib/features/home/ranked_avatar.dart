@@ -54,7 +54,7 @@ enum CrownMetal { gold, silver, bronze, iron }
 
 /// One crown, drawn from the shapes Joshua approved from previews on
 /// 9 Dec 2026: the points as one outline, a band along the bottom, pearls on
-/// the tips and emerald jewels on the front. Gold is tallest with five points
+/// the tips and emerald jewels on the front. Gold is tallest with four points
 /// and three jewels, silver lower with three points and one jewel, bronze
 /// lower again and plain, iron a flat circlet with one rivet.
 class Crown extends CustomPainter {

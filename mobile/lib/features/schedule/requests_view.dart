@@ -146,9 +146,11 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     if (accept && result.ok && request.groupClass == null) {
       await lessonReadAgain(container, request.lesson.id);
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.message case final said?) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(said)));
+    }
     // The requests that came with the answer may have been read before the
     // setting was saved: read again, the next Accept doesn't ask.
     if (stopped != null && await stopped) {
@@ -372,7 +374,7 @@ class _RequestCard extends StatelessWidget {
         // of them before the buttons.
         explicitChildNodes: true,
         header: !onLesson,
-        button: request.kind != CoachRequestKind.series && !onLesson,
+        button: open != null,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
             ? '$_ariaKind, $named'

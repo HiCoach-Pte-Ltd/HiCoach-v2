@@ -56,6 +56,23 @@
       });
     }
 
+    // Given up once nothing has moved for 2 minutes, as in the app: a signal that went silent left Send waiting.
+    function put(ticket, blob) {
+      return new Promise(function (resolve, reject) {
+        var sent = new XMLHttpRequest();
+        var quiet;
+        function moved() { clearTimeout(quiet); quiet = setTimeout(function () { sent.abort(); }, 120000); }
+        sent.open("PUT", ticket.upload_url);
+        Object.keys(ticket.headers).forEach(function (name) { sent.setRequestHeader(name, ticket.headers[name]); });
+        sent.upload.onprogress = moved;
+        sent.onload = function () { if (sent.status >= 200 && sent.status < 300) resolve(); else reject(); };
+        sent.onerror = sent.onabort = reject;
+        sent.onloadend = function () { clearTimeout(quiet); };
+        moved();
+        sent.send(blob);
+      });
+    }
+
     // The file's id, once it is in the bucket.
     function upload(name, made) {
       var sorry = name + " didn't upload. Try again.";
@@ -68,9 +85,7 @@
                                function () { throw new Error(sorry); });
         }, function () { throw new Error(sorry); })
         .then(function (ticket) {
-          return fetch(ticket.upload_url, { method: "PUT", headers: ticket.headers, body: made.blob })
-            .then(function (r) { if (!r.ok) throw new Error(sorry); return ticket.id; },
-                  function () { throw new Error(sorry); });
+          return put(ticket, made.blob).then(function () { return ticket.id; }, function () { throw new Error(sorry); });
         });
     }
 

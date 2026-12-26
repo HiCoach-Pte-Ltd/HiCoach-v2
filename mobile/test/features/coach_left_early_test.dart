@@ -72,6 +72,23 @@ void main() {
       );
     });
 
+    for (final another in [false, true]) {
+      testPhone('contacts still to add stop once the sign-in has changed '
+          '(${another ? 'another coach' : 'nobody'})', (t) async {
+        final app = await links.open(t, contactsApp(), Routes.invite);
+        await answeredAfter(
+          t,
+          app,
+          find.text('Add from contacts'),
+          () => changeSignIn(t, app, another: another),
+        );
+        final sent = app.requestsTo('POST', invited).single;
+        expect((sent.data as Map)['name'], 'Ann Lee');
+        expect(sent.headers['Authorization'], isNot('Bearer another'));
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
+
     testPhone('a contact refused after leaving is told', (t) async {
       final app = await links.open(
         t,
@@ -597,6 +614,33 @@ void main() {
         1,
       );
     });
+
+    for (final another in [false, true]) {
+      setup.testPhone('first rates still to send stop once the sign-in has '
+          'changed (${another ? 'another coach' : 'nobody'})', (t) async {
+        final app = setup.setupApp(
+          replies: {
+            ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, noRates()),
+            for (final id in [tennis, pickleball])
+              ('PATCH', '/api/v1/coach/sports/$id'): (_) =>
+                  jsonReply(200, readExample('coach_sports')),
+          },
+        );
+        await setup.open(t, app, Routes.setupRate);
+        await t.enterText(find.byType(TextField).first, '80');
+        await t.enterText(find.byType(TextField).last, '70');
+        await answeredAfter(
+          t,
+          app,
+          find.text('Save and continue'),
+          () => changeSignIn(t, app, another: another),
+        );
+        final sent = app.adapter.requests.where((r) => r.method == 'PATCH');
+        expect(sent.single.path, '/api/v1/coach/sports/$tennis');
+        expect(sent.single.headers['Authorization'], isNot('Bearer another'));
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
 
     setup.testPhone('hours refused after leaving are told', (t) async {
       final app = setup.setupApp(

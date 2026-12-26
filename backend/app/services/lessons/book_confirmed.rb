@@ -205,10 +205,13 @@ module Lessons
 
     def book(form, asked)
       Requests::TimeCheck.refuse_unless_free!(@coach, form.starts_at, form.ends_at)
+      LessonLinks::Check.new(form, quote: asked.quote).refuse_other!(@params[:shown])
       lesson = Lesson.create!(**LessonLinks::Create.lesson_columns(@coach, form, asked.quote), learner: asked.learner, payer: asked.payer,
                               starts_at: form.starts_at, ends_at: form.ends_at, status: "confirmed", created_via: VIA,
                               free_cancel_until: @now + FREE_FOR)
       refuse_unless_reserved!(lesson)
+      # A student already, or somebody who only bought a package until now (CoachStudent.bought).
+      CoachStudent.join!(@coach, payer: asked.payer, learner: asked.learner, on: @now.in_time_zone.to_date)
       Requests::DeclineCompeting.call(@coach, starts_at: lesson.starts_at, ends_at: lesson.ends_at, except: lesson, now: @now)
       tell(lesson)
       OtherParents.tell_of("booked", lesson)
@@ -223,7 +226,7 @@ module Lessons
       check = LessonLinks::Check.new(form, quote: asked.quote)
       refusal = check.refusal
       refuse(refusal[:code], refusal[:message]) if refusal
-      check.refuse_other_weeks!(@params[:shown])
+      check.refuse_other!(@params[:shown])
 
       series = RecurringSeries.create!(**LessonLinks::Create.series_columns(@coach, form, asked.quote), learner: asked.learner,
                                        payer: asked.payer, status: "waiting_for_student", coach_confirmed_at: @now)

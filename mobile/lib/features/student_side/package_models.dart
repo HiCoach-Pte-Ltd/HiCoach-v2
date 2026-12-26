@@ -54,6 +54,7 @@ class PackageEntry {
       shownCents = j.containsKey('shown_cents')
           ? jsonOptInt(j, 'shown_cents')
           : null,
+      shown = j['shown'] as String?,
       apiPath = jsonOptString(j, 'api_path'),
       webUrl = jsonOptString(j, 'web_url');
 
@@ -74,6 +75,9 @@ class PackageEntry {
   /// The price [renewNowLine] and [button] name, sent back with the tap: the
   /// API buys nothing once it isn't the price.
   final int? shownCents;
+
+  /// What the packages bought right after that one take, sent back as it came.
+  final String? shown;
 
   /// Posted to switch it; null while a card is needed first.
   final String? apiPath;

@@ -174,6 +174,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
             if (_picked.contains(s.id)) s.id,
         ],
         startsOn: _riseReached(p) ? p.risesFromOn : null,
+        shown: p.shown,
       );
       if (!mounted || !stillOpen(this)) {
         messenger
@@ -184,6 +185,11 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       leaveSaved(context, Routes.settingsRates, lines);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
+      // The list as it is now, under the refusal: one more press does it.
+      if (e is ApiError && e.code == shownChanged) {
+        await _load(p.hourlyRateCents);
+        if (!mounted) return;
+      }
       setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -386,21 +392,25 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   };
 
   /// A class's rate now, what the new rate does to it, and the rise it
-  /// replaces.
+  /// replaces. A class it doesn't reach keeps its planned rise too.
   Widget _seriesLines(PriceSeries s) {
     final c = context.colors;
     final style = HiCoachText.label.copyWith(color: c.grey);
+    final reaches = _reaches(s) ?? true;
+    final planned = s.plannedLine;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _reaches(s) ?? true
-              ? 'Now ${s.rateLabel}. ${s.line}'
-              : 'Keeps ${s.rateLabel}.',
-          style: style,
-        ),
-        if (s.plannedLine != null)
-          Text('Replaces: ${s.plannedLine}', style: style),
+        Text(switch (reaches) {
+          true => 'Now ${s.rateLabel}. ${s.line}',
+          false when planned != null => 'Now ${s.rateLabel}.',
+          false => 'Keeps ${s.rateLabel}.',
+        }, style: style),
+        if (planned != null)
+          Text(
+            '${reaches ? 'Replaces' : 'Still planned'}: $planned',
+            style: style,
+          ),
       ],
     );
   }

@@ -460,6 +460,8 @@ void main() {
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.textContaining('No lessons'), findsNothing);
+    // When it is set decides the penalty point for the class so soon.
+    expect(find.textContaining('If you set it now, '), findsOneWidget);
     expect(find.text('Classes to cancel · 2'), findsOneWidget);
     expect(find.text('Thu 24 Dec'), findsOneWidget);
     expect(find.text('Sun 27 Dec'), findsOneWidget);

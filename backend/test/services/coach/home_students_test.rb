@@ -68,12 +68,12 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal({ name: "Chloe", earned_cents: 3 * LESSON + 91_512 }, students[:top].first)
   end
 
-  test "a package sent to a new student counts once that login has a student with the coach" do
+  test "a new buyer's package counts for them at once, and for their child once the child books" do
     buy_upfront(users(:sarah_koh))
-    assert_equal [ "Alex Tan", "Priya Lim", "Chloe", "James Wong", "Marcus Tan" ], students[:top].map { _1[:name] }
-
-    CoachStudent.create!(coach_profile: coach, payer: users(:sarah_koh), learner: learners(:sarah_koh), joined_on: Date.new(2026, 12, 12))
     assert_equal({ name: "Sarah Koh", earned_cents: 91_512 }, students[:top].first)
+
+    CoachStudent.join!(coach, payer: users(:sarah_koh), learner: Learner.create!(name: "Ella"), on: Date.new(2026, 12, 12))
+    assert_equal({ name: "Ella", earned_cents: 91_512 }, students[:top].first)
   end
 
   # A package of `hours` the login bought from the coach, with payments off: credit and no money.

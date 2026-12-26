@@ -184,7 +184,8 @@ module Push
         used = Copy.promo_used(@data.fetch("payer_name"), @data["promo_code"], @data["promo_off_cents"].to_i) if @data["promo_code"]
         [ "Package bought",
           [ "#{Copy.first_name(@data.fetch('payer_name'))} bought #{package_title} for #{Copy.money(@data.fetch('price_cents'))}.", used ].compact.join(" "),
-          "/wallet" ]
+          # Paid per lesson, it adds nothing to the wallet yet: the list says who has the credit.
+          @data["payout"] == "per_lesson" ? "/students" : "/wallet" ]
       end
 
       # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.

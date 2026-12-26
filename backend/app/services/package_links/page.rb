@@ -196,20 +196,18 @@ module PackageLinks
     # asking: the page asks first and says what they have itself (have_line).
     def renews_too_line(asking: false)
       [ already_have_line || (Copy.package_left(left, now: @now) if have_some? && !asking),
-        ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again}" if renews_again) ].compact.join(" ").presence || in_place_line
+        ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again.words}" if renews_again.words) ].compact.join(" ").presence || in_place_line
     end
 
     # "Renew automatically" starts ticked (Joshua, 11 Dec 2026), but not when their booked lessons use all of the package:
     # it would renew in the same minute, for money the button doesn't name (M241).
-    def auto_renew_starts_on? = offers_renewal? && renews_again.nil?
+    def auto_renew_starts_on? = offers_renewal? && renews_again.words.nil?
 
     # Whether the box is there: not while staff have renewals off (RenewalSwitch).
     def offers_renewal? = @offers_renewal ||= RenewalSwitch.on?
 
     private def renews_again
-      return @renews_again if defined?(@renews_again)
-
-      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open && offers_renewal?)
+      @renews_again ||= state == :open && offers_renewal? ? Packages::RenewsAgain.call(@package, @user, now: @now) : Packages::RenewsAgain::NOTHING
     end
 
     # Credit of this package they haven't booked or asked for: they are asked before they pay for another
@@ -324,8 +322,8 @@ module PackageLinks
     # sentences beside it. The page and the app send it back with the press, and a press whose figure is no
     # longer the price is refused, not charged at a price nobody was shown (Packages::Buy).
     def shown_cents = quote.due_cents
-    # The same of how long the credit lasts, which "Use it by" says (Packages::Buy.shown).
-    def shown = Packages::Buy.shown(@package)
+    # The same of how long the credit lasts, which "Use it by" says, and of what renewing takes (Packages::Buy.shown).
+    def shown = Packages::Buy.shown(@package, renews_again)
 
     # Under the button.
     def payment_line

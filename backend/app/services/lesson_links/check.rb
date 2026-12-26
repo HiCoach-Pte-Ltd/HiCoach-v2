@@ -46,10 +46,10 @@ module LessonLinks
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, price_line_opens:, hourly_rate_cents:,
-    #   usual_hourly_rate_cents:, ends_on: } (price: what the student pays for a lesson, the distance
+    #   usual_hourly_rate_cents:, ends_on:, shown: } (price: what the student pays for a lesson, the distance
     #   charge included, and price_line says whether there is one; price_line_opens is "trips_start" when it
     #   sends the coach there; the rate the price is at, and the
-    #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil), and shown.
+    #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil)
     def call
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
@@ -64,11 +64,15 @@ module LessonLinks
         ends_on: (ends_on&.iso8601 unless refusal), shown: (shown unless refusal) }
     end
 
-    # The weeks the warnings name as skipped and the last date: sent back with the form (Shown).
-    def shown = [ *(weeks - free_weeks).map(&:to_i), *ends_on&.iso8601 ].join("-")
+    # What a lesson costs (a class's form has its own prices), the weeks the warnings name as skipped and the last date:
+    # sent back with the form (Shown).
+    def shown = [ *price_cents, *(weeks - free_weeks).map(&:to_i), *ends_on&.iso8601 ].join("-")
 
-    # Refuses to make a weekly lesson or class with other weeks than the form said.
-    def refuse_other_weeks!(sent) = Shown.check!(sent, shown, Copy.other_weeks(@noun))
+    # Refuses to make a lesson or class at another price, or with other weeks, than the form said.
+    def refuse_other!(sent)
+      other_price = price_cents && sent.to_s.split("-").first != price_cents.to_s
+      Shown.check!(sent&.to_s, shown, other_price ? Copy.refusal("lesson_costs_other") : Copy.other_weeks(@noun))
+    end
 
     # Why the time can't be had, {code:, message:}, or nil.
     def refusal = refusal_or_skipped_weeks([])
@@ -93,6 +97,8 @@ module LessonLinks
     end
 
     private
+
+    def price_cents = (@form.price_cents + @quote.cents unless @noun == "class")
 
     # The coach is told when the price is under the lowest card payment (spec, "Telling people about the
     # minimum charge").

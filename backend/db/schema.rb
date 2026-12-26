@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -248,6 +248,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
     t.integer "surcharge_cents"
     t.integer "agreed_surcharge_cents"
     t.integer "agreed_surcharge_km"
+    t.datetime "approval_opened_at"
     t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
     t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
@@ -469,6 +470,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
     t.date "joined_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "bought_only", default: false, null: false
     t.index ["coach_profile_id", "payer_id", "learner_id"], name: "index_coach_students_on_coach_payer_learner", unique: true
     t.index ["coach_profile_id"], name: "index_coach_students_on_coach_profile_id"
     t.index ["learner_id"], name: "index_coach_students_on_learner_id"

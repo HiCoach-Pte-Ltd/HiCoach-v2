@@ -505,9 +505,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     return null;
   }
 
-  /// The weeks the form says are left out, sent with it.
-  Map<String, dynamic> get _shown => {'shown': ?_check?.value?.shown};
-
   /// What the form sends, for a lesson link and for a lesson booked as
   /// confirmed alike.
   Map<String, dynamic> _formBody() {
@@ -528,6 +525,27 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       'private_note': _private.text.trim(),
       'hourly_rate_cents': ?_customRate,
     };
+  }
+
+  /// The price and weeks on the form, to send back with the lesson. Nothing
+  /// while they are asked for again, or still those of the rate or place before.
+  Map<String, String> get _shown {
+    final check = _check?.value;
+    final shown = check?.shown;
+    return {
+      if (check != null &&
+          shown != null &&
+          _placeForCheck == _checkedPlace &&
+          check.hourlyRateCents == (_customRate ?? check.usualHourlyRateCents))
+        'shown': shown,
+    };
+  }
+
+  /// Another price or other weeks since: the form shows them under the refusal,
+  /// and one more press sends the lesson.
+  void _refused(ScaffoldMessengerState messenger, ApiError e) {
+    if (mounted && e.code == shownChanged) _runCheck();
+    _failed(messenger, e.message);
   }
 
   /// Books the lesson as confirmed, paid with the student's credit
@@ -567,8 +585,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
-      if (e.status != 401) _failed(messenger, e.message);
-      if (e.code == shownChanged && stillOpen(this)) _runCheck();
+      if (e.status != 401) _refused(messenger, e);
     } on FormatException {
       _failed(messenger, unreadableAnswer);
     } finally {
@@ -599,15 +616,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     });
     final chatId = widget.chatId;
     final form = _formBody();
+    final body = {...form, ..._shown};
     final container = ProviderScope.containerOf(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
       if (chatId != null) {
         // The card lands in the chat, which is the screen under this one.
-        await container.read(chatThreadProvider(chatId).notifier).sendLesson({
-          ...form,
-          ..._shown,
-        });
+        await container
+            .read(chatThreadProvider(chatId).notifier)
+            .sendLesson(body);
         container
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
@@ -631,7 +648,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ),
         send: () async => (await api.post(
           '/api/v1/coach/lesson_links',
-          body: {...form, ..._shown},
+          body: body,
         ))['lesson_id'],
       );
       if (lessonId is! String) {
@@ -653,8 +670,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         );
       }
     } on ApiError catch (e) {
-      if (e.status != 401) _failed(messenger, e.message);
-      if (e.code == shownChanged && stillOpen(this)) _runCheck();
+      if (e.status != 401) _refused(messenger, e);
     } on FormatException {
       _failed(messenger, unreadableAnswer);
     } finally {

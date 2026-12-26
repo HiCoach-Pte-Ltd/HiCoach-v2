@@ -18,11 +18,11 @@ module Api
           answer
         end
 
-        # POST /api/v1/student/packages/:id/auto_renew_on {shown_cents}: needs a package that can still renew and a
+        # POST /api/v1/student/packages/:id/auto_renew_on {shown_cents, shown}: needs a package that can still renew and a
         # saved card. One that buys the next package at once needs the price its button was drawn with.
         # A card to add answers with web_url, hicoach.app's card page, which comes back to the home page.
         def on
-          answer(buying_cents: ::Packages::AutoRenew.on(@purchase, current_user, now: Time.current, shown_cents: params[:shown_cents]))
+          answer(buying_cents: ::Packages::AutoRenew.on(@purchase, current_user, now: Time.current, shown_cents: params[:shown_cents], shown: text_param(:shown)))
         rescue ::Requests::Refused => e
           web_url = ::Student::App::PackagesScreen.card_url if e.code == "card_needed"
           render json: { error: { code: e.code, message: e.message, web_url: web_url }.compact }, status: e.http_status

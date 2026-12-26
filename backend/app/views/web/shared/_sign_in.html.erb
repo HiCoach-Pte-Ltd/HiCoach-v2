@@ -18,7 +18,7 @@
   <% if providers.any? %>
     <%# After the move both are said in few words: at large text two paragraphs hide the email row. %>
     <%# Inside another app, such as Instagram, this takes the place of the line, the buttons and "or" (web-own-browser). %>
-    <%= render "web/shared/outside", line: "New to HiCoach, or do you sign in with #{providers.join(" or ")}? That doesn't work inside another app, such as Instagram." %>
+    <%= render "web/shared/outside", line: "This page is open inside another app, such as Instagram. Making an account, or signing in with #{providers.join(" or ")}, doesn't work here." %>
     <p class="web-hint web-own-browser" id="sign-in-new"><% if Student::Home.just_moved? %>New here? Start with <%= providers.join(" or ") %>. <%= Student::Home::OLD_APP_SIGN_IN_LINE %><% else %>New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.<% end %></p>
     <%# A button that does nothing is taken away, and with none left the line above says why (blocked, offline, or
         JavaScript off). The email row works either way. %>
@@ -63,8 +63,8 @@
         window.addEventListener("focus", function () { google.classList.remove("web-google-focus"); });
       })();
     </script>
-    <%# Blocked or offline: no button that does nothing. %>
-    <script src="https://accounts.google.com/gsi/client" async onerror="hicoachNoSignIn('google-sign-in')"></script>
+    <%# Blocked or offline: no button that does nothing. Some ad blockers put an empty script in its place, which loads. %>
+    <script src="https://accounts.google.com/gsi/client" async onload="window.google || hicoachNoSignIn('google-sign-in')" onerror="hicoachNoSignIn('google-sign-in')"></script>
   <% end %>
 
   <% if apple_client_id %>
@@ -73,7 +73,7 @@
       Continue with Apple
     </button>
     <%# As Google's: the page doesn't wait for it, and blocked or offline there is no button that does nothing. %>
-    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async onerror="hicoachNoSignIn('apple-sign-in')"></script>
+    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async onload="window.AppleID || hicoachNoSignIn('apple-sign-in')" onerror="hicoachNoSignIn('apple-sign-in')"></script>
   <% end %>
 
   <% if providers.any? %>
@@ -179,15 +179,28 @@
     emailForm.querySelector(".web-forgot").addEventListener("click", function () {
       try { sessionStorage.setItem("forgot-email", emailForm.elements.email.value.trim()); } catch (_) {}
     });
+    // With every cookie blocked a sign-in is forgotten at once, and the page would open again without a word.
+    document.cookie = "cookies_work=1; path=/; SameSite=Lax";
+    if (document.cookie.indexOf("cookies_work=1") < 0) {
+      error.textContent = "Your browser blocks cookies, so you can't sign in. Allow cookies for this page in the browser's settings, then open it again.";
+      error.hidden = false;
+    }
+    document.cookie = "cookies_work=; path=/; SameSite=Lax; max-age=0";
+    function loading(whose) {
+      error.textContent = whose + " sign-in is still loading. Try again in a moment. If it stays like this, turn off your ad blocker for this page.";
+      error.hidden = false;
+    }
+    <% if google_client_id %>
+    // Google's own button lies over ours and takes the press. One that reaches ours came before Google's was there.
+    document.getElementById("google-sign-in").addEventListener("click", function (event) {
+      if (!event.target.closest(".g_id_signin > *")) loading("Google's");
+    });
+    <% end %>
     window.hicoachGoogle = function (response) { send("/auth/google", { credential: response.credential }); };
     var apple = document.getElementById("apple-sign-in");
     if (apple) {
       apple.addEventListener("click", function () {
-        if (!window.AppleID) {
-          error.textContent = "Apple's sign-in is still loading. Try again in a moment.";
-          error.hidden = false;
-          return;
-        }
+        if (!window.AppleID) return loading("Apple's");
         error.hidden = true;
         AppleID.auth.init({ clientId: "<%= j apple_client_id %>", scope: "name email",
                             redirectURI: "<%= j apple_return_url %>", usePopup: true });

@@ -169,6 +169,29 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a colleague who holds back one coach and releases another with the same amount: the page opened before sends to neither" do
+    with_payments do
+      daniels, meis = asked, mei_asks
+      daniels.update!(amount_cents: meis.amount_cents)
+      hold = ->(withdrawal) { Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current) }
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        hold.call(meis).hold!("Bank account to check")
+        page
+        shown = css_select("form#send input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }.slice("count", "total_cents", "listed")
+        assert_equal daniels.id, shown["listed"]
+        hold.call(meis).release!
+        hold.call(daniels).hold!("The bank asked us to wait")
+
+        post approve_admin_payouts_path, params: shown
+        assert_includes back_on_the_page, "The list changed while you were looking at it. Check it and approve again."
+        assert_equal 0, Payout.count
+        post approve_admin_payouts_path, params: css_select("form#send input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+        assert_equal meis, Payout.sole.withdrawal
+      end
+    end
+  end
+
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked
@@ -351,6 +374,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         body = page
         assert_includes body, "Waits: new bank account, since Sun 13 Dec. It can be sent from Sun 20 Dec"
         assert_not_includes body, "Send again now"
+        assert_includes body, "None of the payouts below can be sent yet: each row says why."
+        assert_not_includes body, "This list comes to"
         assert_select "form[action='#{approve_admin_payouts_path}']", 0
       end
 
@@ -418,6 +443,15 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal "requested", withdrawal.reload.status
         assert_no_enqueued_jobs
 
+        fake.balance = 139_955
+        assert_includes approve(count: 1, total_cents: 139_956), "Airwallex has S$1,399.55 and this comes to S$1,399.56. Nothing was sent"
+
+        less = "in Airwallex, less than the"
+        fake.balance = 139_956 + 50_000
+        assert_not_includes page, less
+        fake.balance -= 1
+        assert_includes page, "leaves S$499.99 #{less}"
+
         fake.balance = 139_956 + 20_000
         body = page
         assert_includes body, "leaves S$200 in Airwallex, less than the"
@@ -447,7 +481,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
       with_payments do |fake|
         body = page
-        assert_includes body, "<strong>S$0</strong> for 0 payouts"
+        assert_includes body, "None of the payouts below can be sent yet: each row says why."
         assert_not_includes body, "Approve and send"
         assert_includes approve(count: 0, total_cents: 0), "There is nothing to send."
         assert_empty fake.payouts

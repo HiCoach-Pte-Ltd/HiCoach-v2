@@ -78,7 +78,7 @@ module Admin
 
     def cancelled_words(data, unanswered: false)
       if data["reason"] == SwitchedOff::REASON
-        return !@class && Payments::TakenEarly.came_back?(@record) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
+        return !@class && (Payments::TakenEarly.came_back?(@record) || Payments::TakenEarly.unsure?(@record)) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
       end
 
       return "Cancelled" if data["reason"] == "starter_card" && @named && (@record.started_by_id != @learner&.id || two_payers?)

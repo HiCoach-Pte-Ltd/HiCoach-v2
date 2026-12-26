@@ -13,15 +13,21 @@ import '../api/api_error.dart';
 import '../models/price_advice.dart';
 
 /// Asks about an hourly rate; [perStudent] for what each student pays in a
-/// group class. Throws ApiError (`422` for a price the API doesn't take).
+/// group class, [lessonId] for the price of a lesson booked already. Throws
+/// ApiError (`422` for a price the API doesn't take).
 Future<PriceAdvice> fetchPriceAdvice(
   ApiClient api, {
   required int rateCents,
   bool perStudent = false,
+  String? lessonId,
 }) async {
   final json = await api.get(
     '/api/v1/coach/price_advice',
-    query: {'rate_cents': '$rateCents', if (perStudent) 'per': 'student'},
+    query: {
+      'rate_cents': '$rateCents',
+      if (perStudent) 'per': 'student',
+      'lesson': ?lessonId,
+    },
   );
   return PriceAdvice.fromJson(json);
 }
@@ -71,6 +77,7 @@ class RateAdvice extends ConsumerStatefulWidget {
     super.key,
     required this.controller,
     this.perStudent = false,
+    this.lessonId,
     this.enabled = true,
     this.onUse,
   });
@@ -80,6 +87,10 @@ class RateAdvice extends ConsumerStatefulWidget {
 
   /// The rate is what each student pays in a group class.
   final bool perStudent;
+
+  /// The booked lesson whose price this is: it keeps the fee it was booked
+  /// at, and nothing is suggested, as its price can only go down.
+  final String? lessonId;
 
   /// False while the rate can't be changed.
   final bool enabled;
@@ -162,6 +173,7 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
         ref.read(apiClientProvider),
         rateCents: cents,
         perStudent: widget.perStudent,
+        lessonId: widget.lessonId,
       );
     } on ApiError catch (e) {
       // 422: the API doesn't take this rate. The box shows its own error.

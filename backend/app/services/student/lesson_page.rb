@@ -768,12 +768,14 @@ module Student
     def asked_for = @lesson.for_class? ? "class" : "lesson"
 
     # "S$80 is held on your card, not taken. It is charged when the lesson ends.", on a booked lesson: only once the
-    # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold).
+    # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold). While a
+    # report that the coach didn't show up waits for an answer, nothing is charged (CardChargesJob), so only the hold is said.
     def booked_held_line
       to_pay = Lessons::Payment.new(@lesson, now: @now).card_cents
       held = hold_for(to_pay) or return
 
       line = "#{Copy.money(held.amount_cents)} is held on #{whose_card} card, not taken."
+      return line if @lesson.no_show_report&.answerable?
       return "#{line} It is charged when the lesson ends." if held.amount_cents == to_pay
 
       "#{line} #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose_card} card."

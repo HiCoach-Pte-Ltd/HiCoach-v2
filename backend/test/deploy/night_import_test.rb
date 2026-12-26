@@ -19,7 +19,7 @@ class NightImportTest < ActiveSupport::TestCase
       "run services describe"*) echo "the-image:abc" ;;
       "run jobs executions list"*runningCount*) printf 'earlier-run\t\n%b' "${RUNNING:-}" ;;
       "run jobs executions list"*) echo "the-run" ;;
-      "logging read"*) echo "What the job said"; echo 'open "daniel.reyes@oldapp.example 1234.pdf": denied' ;;
+      "logging read"*) echo "What the job said"; echo 'open "daniel.reyes@oldapp.example 1234.pdf": denied'; echo 'GET https://storage.example/v1/daniel.reyes%40oldapp.example%201234.pdf 403' ;;
       "storage ls"*) if [ -n "${LISTED:-}" ]; then echo "$LISTED" >&2; exit 1; fi ;;
     esac
   SH
@@ -41,7 +41,7 @@ class NightImportTest < ActiveSupport::TestCase
       said, well, calls = run_it(line)
       assert well, "#{line}\n#{said}"
       assert_includes said, "What the job said", line
-      assert_no_match(/@oldapp/, said, "Joshua sends Claude what it prints")
+      assert_no_match(/daniel|oldapp/, said, "Joshua sends Claude what it prints")
       assert_match(/run jobs execute hicoach-live-/, calls, line)
       assert_equal line.match?(/write|fill\z/), calls.include?("WRITE=1"), line
     end

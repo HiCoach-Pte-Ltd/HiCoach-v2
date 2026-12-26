@@ -137,6 +137,13 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     mails = emails(to: coach.user) { GroupClasses::PlaceLost.new(last, now: Time.current).call }
     assert_equal [ "Nobody is in Beginners' clinic on Sat 19 Dec now" ], mails.map(&:subject)
     assert_includes words(mails.first), "place in Beginners' clinic on Sat 19 Dec, 8:00 am is given up. Nobody else is in this class now."
+
+    # The email waited for the mail server until somebody had joined, or the class was over.
+    notice = Notification.where(user: coach.user, kind: "class_place_lost").order(:created_at).last
+    travel_to(clinic.ends_at + 1.minute) { assert_nil Emails::Cancelled.message([ notice ]) }
+    assert Emails::Cancelled.message([ notice ])
+    clinic.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    assert_nil Emails::Cancelled.message([ notice.reload ])
   end
 
   test "only an old phone that nobody uses took the notice, and the one in use refused it: the email" do

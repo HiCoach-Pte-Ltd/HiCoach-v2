@@ -109,6 +109,7 @@ class MediaController extends AsyncNotifier<CoachMedia> {
     void Function(double done)? onProgress,
   }) async {
     final api = ref.read(apiClientProvider);
+    final still = api.samePerson();
     final ticket = await api.post(
       '/api/v1/coach/media/uploads',
       body: {'kind': kind, 'content_type': contentType, 'byte_size': byteSize},
@@ -124,6 +125,7 @@ class MediaController extends AsyncNotifier<CoachMedia> {
       open: open,
       onProgress: onProgress,
     );
+    still();
     final json = await api.put('/api/v1/coach/media/$kind', body: {'key': key});
     _settle(json);
   }

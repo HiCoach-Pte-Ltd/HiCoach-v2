@@ -10,7 +10,7 @@
 <% content_for :main_class, "web-main-detail" if current_user %>
 
 <%# The coach at the top (design/student, Book-times): in the Ink band with the way back to Home for someone
-    signed in; signed out, in a Paper box with what signing in does, as there are no tabs to go back to. %>
+    signed in; signed out, in a Paper box with the way to sign in, as there are no tabs to go back to. %>
 <% if current_user %>
   <header class="web-head web-book-head">
     <div class="web-head-top">
@@ -22,7 +22,6 @@
   <section class="web-box web-book-welcome">
     <%= render "coach", page: @page %>
     <% if state == :signed_out %>
-      <p class="web-book-welcome-line"><%= @page.welcome_line %></p>
       <a class="web-button" href="#sign-in"><%= @page.sign_in_label %></a>
     <% end %>
   </section>
@@ -413,7 +412,7 @@
     <p class="web-hint"><%= Student::Reports::PROFILE_REPORTED %></p>
   <% end %>
 
-  <% unless state == :own %>
+  <% unless state == :own || (current_user && told_on_phone?) %>
     <%= render "web/shared/app_offer", offer: Student::AppOffer.booking_page(@page.coach.slug) %>
   <% end %>
 </div>

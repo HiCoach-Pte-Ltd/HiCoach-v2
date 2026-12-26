@@ -158,7 +158,7 @@ case "$kind $verb" in
     ;;
   "artifacts_docker_tags list") cat "$FAKE/versions" ;;
   "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
-  "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
+  "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}, "spec": {"template": {"spec": {"containers": [{"image": "backend:the-old-one"}]}}}}]'; else echo '[]'; fi ;;
   "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job"; if [ -e "$FAKE/task.json" ]; then cat "$FAKE/task.json"; fi ;;
   "run_jobs_executions list") echo task-7 ;;
   "logging read")

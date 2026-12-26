@@ -83,7 +83,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   looping rally of 7 Dec 2026). It still holds still when motion is turned off.
 - **Crowns on the students leaderboard** (Joshua, 9 Dec 2026: "crowns but different crowns for
   first second and third place (ranking by grandiose)", approved from a drawn preview). On the
-  coach's Home, the 1st row wears a gold crown with five points, pearls and emerald jewels, the 2nd
+  coach's Home, the 1st row wears a gold crown with four points, pearls and emerald jewels, the 2nd
   a lower silver crown with three points, the 3rd a lower bronze one, and the 4th and 5th an iron
   circlet ("for 4 and 5 i want there to be like iron circlets"). The crowns go by row even when
   students tie ("it should just be a gold silver bronze iron iron even if there are ties"); the tie

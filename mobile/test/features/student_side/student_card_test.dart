@@ -682,6 +682,45 @@ void main() {
       });
     }
 
+    for (final left in [false, true]) {
+      testPhone('a new card that is declined for what is owed is kept, and '
+          'the server says so${left ? ' over the page they are on' : ''}', (
+        t,
+      ) async {
+        const declined =
+            "That payment didn't go through. Try a different card.";
+        final saving = Completer<void>();
+        final app = _app(
+          card: {..._none, 'owed': _owed['owed']},
+          reply: (o) => (o.method, o.path) == ('POST', _card)
+              ? saving.future.then(
+                  (_) => jsonReply(200, {
+                    ..._saved,
+                    'owed': _owed['owed'],
+                    'notice': null,
+                    'not_paid': declined,
+                  }),
+                )
+              : null,
+        );
+        await _open(t, app);
+        await t.ensureVisible(find.text('Add a card'));
+        await t.tap(find.text('Add a card'));
+        await _pumpUntil(t, find.byType(CircularProgressIndicator));
+        if (left) {
+          app.container.read(routerProvider).go(Routes.studentAccount);
+          await t.pump();
+        }
+        saving.complete();
+        await t.pumpAndSettle();
+
+        expect(find.text(declined), findsOneWidget);
+        if (left) return;
+        expect(find.text('Visa ending 4242'), findsOneWidget);
+        expect(find.text(_owed['owed']['title'] as String), findsOneWidget);
+      });
+    }
+
     testPhone('closed halfway: nothing is sent and nothing is said', (t) async {
       final form = FakeCardForm(end: CardFormEnd.closed);
       final app = _app(card: _none, form: form);
@@ -1298,6 +1337,21 @@ void main() {
         expect(form.sessions, hasLength(2));
       });
     }
+
+    testPhone('opened over the lesson once it is booked: approved, the lesson '
+        'is read again', (t) async {
+      final app = _app(lesson: _example('lesson'));
+      await app.pump(t);
+      final router = app.container.read(routerProvider);
+      unawaited(router.push(Routes.studentLesson(_lessonId)));
+      await t.pumpAndSettle();
+      unawaited(router.push(Routes.studentLessonPayment(_lessonId)));
+      await t.pumpAndSettle();
+      final reads = _count(app, 'GET', _lessonPath);
+      await _tap(t, _filled('Approve with your bank'));
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(_count(app, 'GET', _lessonPath), reads + 1);
+    });
 
     testPhone('from a lesson\'s alert, and back on the lesson read again', (
       t,
