@@ -56,7 +56,7 @@ module EarlyMoney
   # Taking a request back costs nothing, whatever would have paid for it.
   # "No penalty: every lesson is more than 24 hours away" goes once a lesson nobody accepted is nearer. It gives no penalty either.
   def less?(s, was, is)
-    return true if s.kind == :take_back || (is.empty? && was.all?(/\ANo penalty/))
+    return true if s.kind == :take_back || ((is - was).empty? && (was - is).all?(/\ANo penalty/))
 
     super
   end
