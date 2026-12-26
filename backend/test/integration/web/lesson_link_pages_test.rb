@@ -140,6 +140,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
+        assert_select ".web-pay-card a[href*='/account/card']", "Change"
         assert_includes response.body, "S$80 is held on your card when you accept."
         assert_includes response.body, "It is charged when the lesson ends. This test site only takes test cards."
         assert_not_includes response.body, "Add a card to accept"
@@ -469,8 +470,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "signed in to another account, nobody reads whose lesson it is or where; signed out and as Lisa they do" do
-    @link.first_lesson.update!(surcharge_cents: 3000, surcharge_km: 5)
-    private_words = /Chloe|East Coast|maps|trips start/
+    @link.first_lesson.update!(surcharge_cents: 3000, surcharge_km: 5, coach_note_for_student: "Wear the knee brace")
+    private_words = /Chloe|East Coast|maps|trips start|knee brace/
     at_sample_time do
       get path
       assert_match(/Chloe&#39;s serve.*Condo court, East Coast/m, response.body)
@@ -490,6 +491,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       get path
       assert_select ".web-fact", text: /For\s*Chloe/
       assert_select ".web-fact", text: /Condo court, East Coast/
+      assert_includes response.body, "Wear the knee brace"
       post "#{path}/confirm"
       assert_equal "confirmed", @link.first_lesson.reload.status
     end
@@ -583,6 +585,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to path
     end
     assert_equal Copy.refusal("account_stopped"), flash[:confirm_error]
+    at_sample_time { follow_redirect! }
+    assert_equal 1, css_select("[role=alert]").size, "said once, beside Message HiCoach"
     assert_equal "waiting_for_student", @link.lesson.reload.status
   end
 
@@ -609,6 +613,46 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       assert_select "#link-ask ~ p", text: away
       assert_select "button.web-button", text: "Accept"
     end
+  end
+
+  test "a refused Accept comes back with the child's name, the birth year, the place and the court as they were typed" do
+    params = ActionController::Parameters.new(
+      student: { new: true, for_child: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
+    typed = { learner_name: "Benjamin Moh", birth_year: "2016", location_name: "Condo court, East Coast", location_detail: "Court 3" }
+    boxes = -> { typed.keys.to_h { |name| [ name, css_select("#link-confirm [name=#{name}]").sole.then { _1.name == "select" ? _1.at_css("option[selected]")&.[]("value").to_s : _1["value"].to_s } ] } }
+    at_sample_time do
+      sign_in_lisa
+      [ [ :birth_year, Copy.child_birth_year("Benjamin Moh") ], [ :location_name, nil ] ].each do |missing, why|
+        post "#{path}/confirm", params: typed.merge(missing => "")
+        follow_redirect!
+        why ? assert_select(".web-error[role=alert]", why) : assert_select(".web-error[role=alert]")
+        assert_equal typed.merge(missing => ""), boxes.call
+      end
+      post "#{path}/confirm", params: typed
+    end
+    assert_equal [ "confirmed", "Benjamin Moh", "Condo court, East Coast", "Court 3" ],
+                 @link.first_lesson.reload.then { [ _1.status, _1.learner.name, _1.location_name, _1.location_detail ] }
+  end
+
+  test "what follows from declining changed since the question was read: it is asked again with why, and Decline after Accept says that the link has closed" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/decline", params: { shown: "8000" }
+      assert_redirected_to "#{path}/decline"
+      follow_redirect!
+      assert_select ".web-error[role=alert]", Copy.refusal("decline_money_changed")
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+
+      post "#{path}/confirm"
+      post "#{path}/decline", params: { shown: "0" }
+      follow_redirect!
+    end
+    assert_select ".web-error[role=alert]", Copy.refusal("link_closed")
+    assert_select "h1", text: "Your lesson is booked"
+    assert_equal "confirmed", @link.lesson.reload.status
   end
 
   test "Decline asks once, then the page reads as declined with Message Daniel, and Daniel is told" do
