@@ -263,6 +263,20 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refused try at the waiting list comes back with the way that was picked" do
+    small = make_class(capacity: 2)
+    small_path = "/g/#{small.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+    travel_to(now + 5.minutes) do
+      sign_in_on_the_page(:lisa)
+      post "#{small_path}/wait", params: { way: "tell", child_names: [ "Mira" ], child_birth_years: [ "" ] }
+      follow_redirect!
+      assert_select "p.web-error", text: "Choose Mira's birth year."
+      assert_select "input[name='child_names[]'][value=Mira]"
+      assert_equal [ "tell" ], css_select("input[name=way][checked]").map { _1["value"] }
+    end
+  end
+
   test "a full class's waiting list: how it works, joining it, where you stand, and leaving it" do
     small = make_class(capacity: 2)
     small_path = "/g/#{small.display_code}"
@@ -437,6 +451,19 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get "#{weekly_path}?week=2026-12-30"
       assert_includes CGI.unescapeHTML(response.body), "The class on Wed 30 Dec is cancelled, so this page shows the class on Wed 16 Dec."
       assert_not_includes response.body, "Daniel has been told.", "of joining, which was long ago"
+    end
+  end
+
+  test "an email's link to one week of a weekly class, opened signed out, is still about that week once signed in" do
+    first = make_class(repeats: true)
+    travel_to(now) { GroupClasses::Join.new(first, users(:lisa), now: now, child_names: [ "Chloe" ]).call }
+    week = first.group_class_series.group_classes.order(:starts_at).third
+    at_sample_time do
+      get GroupClasses::Page.week_path(week)
+      back = css_select(".web-sign-in-box input[name=return_to]").first["value"]
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: back }
+      follow_redirect!
+      assert_select ".web-facts", text: /Wed 30 Dec/
     end
   end
 
