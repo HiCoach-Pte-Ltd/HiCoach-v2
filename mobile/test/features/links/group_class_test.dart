@@ -132,6 +132,7 @@ const lateCancel = {
     {'counts': true, 'label': r'S$50 each, as if Priya came'},
     {'counts': false, 'label': r'S$60 each, the rate for 2'},
   ],
+  'shown': '2-5000-6000',
 };
 const chosenLine =
     r"Priya cancelled late and pays S$50. You chose that Priya doesn't count "
@@ -1433,7 +1434,10 @@ void main() {
       expect(find.text(r'S$50 each, as if Priya came'), findsOneWidget);
 
       await tapText(t, r'S$60 each, the rate for 2');
-      expect(sentBody(app, 'POST', path), {'counts': false});
+      expect(sentBody(app, 'POST', path), {
+        'counts': false,
+        'shown': '2-5000-6000',
+      });
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
     });
@@ -1551,12 +1555,12 @@ void main() {
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
         'rates': [
           {'students': 2, 'hourly_rate_cents': 7000},
-          {'students': 3, 'hourly_rate_cents': 5000},
-          {'students': 4, 'hourly_rate_cents': 5500},
         ],
         'location_name': 'Kallang Tennis Centre',
         'location_detail': 'Court 3',
         'starts_on': '2026-12-27',
+        // Not the place: another phone may have changed it since.
+        'changed': ['rates'],
       });
       expect(find.text('Save and tell students'), findsNothing);
     });

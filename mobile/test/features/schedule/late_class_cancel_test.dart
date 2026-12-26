@@ -60,7 +60,7 @@ void main() {
       'POST',
       '/api/v1/coach/group_classes/$classId/late_cancels/place-1',
     );
-    expect(sent.single.data, {'counts': false});
+    expect(sent.single.data, {'counts': false, 'shown': '2-5000-6000'});
     expect(find.text('Saved.'), findsOneWidget);
   });
 

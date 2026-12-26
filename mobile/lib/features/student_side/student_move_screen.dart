@@ -131,6 +131,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
             'times': times,
             'scope': ?sheet.scope,
             'until_on': ?sheet.untilOn,
+            'shown': ?sheet.shown,
             if (note.isNotEmpty) 'note': note,
           },
         ),
@@ -157,8 +158,10 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
-        // A time that went meanwhile: the times are read again.
-        if (e is ApiError && e.code == 'slot_not_offered') {
+        // A time that went meanwhile, or the lesson was moved: the sheet is
+        // read again.
+        if (e is ApiError &&
+            (e.code == 'slot_not_offered' || e.code == shownChanged)) {
           ref.invalidate(moveSheetProvider(_key));
         }
       });

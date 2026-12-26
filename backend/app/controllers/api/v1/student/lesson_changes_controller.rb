@@ -34,10 +34,10 @@ module Api
           render json: ::Student::App::Changes.move_sheet(page)
         end
 
-        # POST /api/v1/student/lessons/:id/move {times: [ISO 8601], scope, until_on, note}
+        # POST /api/v1/student/lessons/:id/move {times: [ISO 8601], scope, until_on, note, shown}: the last is the sheet's, as it came.
         def move
           ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: text_param(:note), scope: params[:scope],
-                                                        until_on: until_on_param, now: Time.current).call
+                                                        until_on: until_on_param, now: Time.current, shown: text_param(:shown)).call
           done ::Student::MovePage.sent_notice(@lesson)
         end
 

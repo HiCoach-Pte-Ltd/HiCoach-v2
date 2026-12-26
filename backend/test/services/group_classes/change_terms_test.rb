@@ -311,6 +311,29 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_no_difference(-> { told.count }) { change(rates: rates(6000, 5000)) }
   end
 
+  test "from an old screen, only what the coach changed on it changes" do
+    change(rates: rates(7000, 5000), starts_on: "2027-01-02")
+    # The other phone's screen was read before that: it still says S$60 and Sun 27 Dec, and the coach changes only the place.
+    change(rates: [], location_name: "Bishan Sports Hall", starts_on: "2026-12-27", changed: %w[place])
+    assert_equal [ [ 6000, 6000, 6000, 7000 ], [ "Kallang Tennis Centre" ] * 3 + [ "Bishan Sports Hall" ] ], [ prices, places ]
+
+    # One class size, with another day picked. The other size and the place stay.
+    change(rates: [ { students: 2, hourly_rate_cents: 5500 } ], starts_on: "2026-12-27", changed: %w[rates starts_on])
+    assert_equal [ { "1" => 7000, "2" => 5500 }, "Bishan Sports Hall", Date.new(2026, 12, 30) ],
+                 @series.reload.values_at(:next_rates, :next_location_name, :next_on)
+    assert_no_difference(-> { told.count }) { change(starts_on: "2026-12-27", changed: []) }
+
+    # Today's price again calls off the price alone.
+    change(rates: rates(6000, 5000), changed: %w[rates])
+    assert_equal [ nil, "Bishan Sports Hall" ], @series.reload.values_at(:next_rates, :next_location_name)
+  end
+
+  test "an old screen doesn't put back a price lowered on the other phone" do
+    change(rates: rates(4000, 4000))
+    change(rates: [], location_name: "Bishan Sports Hall", starts_on: "2026-12-27", changed: %w[place])
+    assert_equal [ 4000 ] * 4, prices
+  end
+
   test "leaving before the new price starts is free" do
     give_card(users(:lisa))
     change(rates: rates(7000, 5000))

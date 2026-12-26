@@ -4,7 +4,7 @@ require "test_helper"
 # way of waiting do what the screen showed, or nothing. Sat 12 Dec 2026, 8:45 am. Daniel's Clinic is every Wednesday at
 # 8:00 am from 16 Dec, S$60 each; a change with a notice of 14 days starts on Wed 30 Dec.
 class StudentClassJoinAsShownTest < ActionDispatch::IntegrationTest
-  NOBODY_JOINED = "Something about this class has changed, so nobody has joined yet. Check it and press again.".freeze
+  NOBODY_JOINED = "Something about this class has changed, so no place is booked yet. Check it and press again.".freeze
 
   def coach = coach_profiles(:daniel)
   def lisa = users(:lisa)
@@ -93,6 +93,19 @@ class StudentClassJoinAsShownTest < ActionDispatch::IntegrationTest
     press(old)
     assert_changed(NOBODY_JOINED)
     assert_empty mine
+  end
+
+  test "the next class is late to cancel by now, which the page didn't say: nobody joins until it did" do
+    closes_at = @class.cancellation_window_closes_at
+    travel_to closes_at - 5.minutes
+    old = screen["join"]
+    travel_to closes_at + 5.minutes
+    press(old)
+    assert_changed(NOBODY_JOINED)
+    assert_empty mine
+
+    press(screen["join"])
+    assert_response :ok
   end
 
   test "the next class is cancelled: nobody joins from the week after unseen" do
@@ -192,7 +205,7 @@ class StudentClassJoinAsShownTest < ActionDispatch::IntegrationTest
       old = screen["wait"]
       change(rates: rates(5000).first(2))
       press(old, way: way)
-      assert_changed("Something about this class has changed, so nobody was put on the waiting list. Check it and press again.")
+      assert_changed("Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again.")
       assert_empty waits
 
       now = screen["wait"]

@@ -18,6 +18,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/waiting.dart';
 import '../schedule/week_view.dart' show dayRange, sgDay;
 import 'date_range_grid.dart';
 import 'holiday_change.dart';
@@ -165,7 +166,7 @@ class _HolidayChangeReviewScreenState
     final removing = draft.removing;
     final Widget body;
     if (preview == null || preview.isLoading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: HcWaiting());
     } else if (value == null) {
       final error = preview.error;
       // The API refusing the change itself is not cured by asking again.
