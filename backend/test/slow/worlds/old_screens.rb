@@ -117,7 +117,10 @@ module OldScreens
     # A weekly lesson that began since (broken_promise looks whether it kept its price), or that ended.
     return true if s.kind == :price_sheet && [ was - is, is - was ].map { |lines| lines.map { _1[/.+? S\$/] } }.reduce(:&).empty?
     # A lesson of their own at the same time is gone, or the class on a day they are away.
-    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/ This class overlaps with .*| You're away on .*/, "") } }.uniq.one?
+    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/\.? (This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } }.uniq.one?
+    # A place opened, so joining the waiting list gives it at once (GroupClasses::JoinWaitingList): when, where and price
+    # are as shown. The page has no waiting list then, so only those are read (screen_class_join).
+    return true if s.kind == :class_wait && (is - was).empty?
 
     more = [ was - is, is - was ]
     s.kind == :package && more.all? { |x| x.size == 1 && x.first.start_with?("Use it by") } && more.map { Date.parse(_1.first[/: (.+)/, 1]) }.then { |old, new| new >= old }
@@ -313,7 +316,8 @@ module OldScreens
   # --- classes ---
 
   CLASS_ROWS = [ "When", "Next class", "Length", "Place", "Price" ].freeze
-  def class_says(b, step) = [ *b["rows"].select { CLASS_ROWS.include?(_1["label"]) }.map { "#{_1['label']}: #{_1['value']}" }, *b["notes"].flat_map { _1["lines"] }, *b.dig(step, "lines") ]
+  def class_rows(b) = b["rows"].select { CLASS_ROWS.include?(_1["label"]) }.map { "#{_1['label']}: #{_1['value']}" }
+  def class_says(b, step) = [ *class_rows(b), *b["notes"].flat_map { _1["lines"] }, *b.dig(step, "lines") ]
 
   def class_for(change, full:)
     rel = open_classes.where("starts_at > ?", now + 80.hours).where(coach_profile: live_coaches)
@@ -325,7 +329,7 @@ module OldScreens
     c = class_for(change, full: step == "wait") or return
     s = pick(live_students.select { |x| card?(x) && c.places.where(payer: x).none? }) or return
     # Its code is of the week that comes; this is about the class it shows.
-    { who: s, about: c, read: -> { call(:get, s, "student/group_classes/#{c.shared_code}") }, says: ->(b) { class_says(b, step) if b[step] && !b.dig(step, "blocked") },
+    { who: s, about: c, read: -> { call(:get, s, "student/group_classes/#{c.shared_code}") }, says: ->(b) { b[step] || step == "join" ? (class_says(b, step) if b[step] && !b.dig(step, "blocked")) : (class_rows(b) if b["join"]) },
       press: ->(b) { call(:post, s, "student/group_classes/#{c.shared_code}/#{step}", group_params(s).merge({ one_week_class: b.dig(step, "one_week_class"), way: ("automatic" if step == "wait") }.compact).merge(shown(b)).merge(shown(b[step])), note: "OLD") } }
   end
   def screen_class_wait(change) = screen_class_join(change, step: "wait")
