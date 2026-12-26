@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
@@ -78,6 +79,10 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
+      // The class may be over or cancelled meanwhile.
+      if (e is ApiError && const {404, 409}.contains(e.status)) {
+        ref.invalidate(provider);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

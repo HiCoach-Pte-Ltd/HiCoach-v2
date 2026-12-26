@@ -5,11 +5,12 @@ import 'package:hi_coach/features/insights/earnings_models.dart';
 import 'package:hi_coach/features/insights/lost_card.dart';
 import 'package:hi_coach/features/insights/top_students_card.dart';
 import 'package:material_ui/material_ui.dart'
-    show IconButton, Size, Text, ValueKey;
+    show AnimatedOpacity, IconButton, Size, Text, ValueKey;
 
 import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart' show slow;
 import '../home/earnings_trend_test.dart' show testPhone;
 import '../home/home_screen_test.dart' show home, saturdayMorning;
 import '../students/students_screen_test.dart' show loadAppFonts;
@@ -307,6 +308,50 @@ void main() {
           .where((b) => b.onPressed == null),
       hasLength(2),
     );
+  });
+
+  testPhone('the month before stays, faded, until the one picked is read; '
+      'pulled down or tried again, that month is read', (t) async {
+    var fail = false;
+    final app = earningsApp(fail: () => fail);
+    await open(t, app);
+    double shown() => t
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.text('Month to date'),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(shown(), 1);
+    final answer = slow(app);
+    await t.tap(find.byTooltip('Show November 2026'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Month to date'), findsOneWidget);
+    expect(shown(), 0.5);
+    answer();
+    await t.pumpAndSettle();
+    expect(find.text(r'S$1,690'), findsOneWidget);
+
+    Object? last() => app.requestsTo('GET', _path).last.queryParameters;
+    int reads() => app.requestsTo('GET', _path).length;
+    final before = reads();
+    await t.fling(find.text(r'S$1,690'), const Offset(0, 400), 1000);
+    await t.pumpAndSettle();
+    expect(reads(), before + 1);
+    expect(last(), {'period': '2026-11'});
+
+    fail = true;
+    await tap(t, find.byKey(const ValueKey('earnings-period')));
+    await tap(t, find.text('Last 3 months'));
+    expect(find.text("Couldn't load your earnings."), findsOneWidget);
+    fail = false;
+    await tap(t, find.text('Try again'));
+    expect(last(), {'period': '3m'});
+    expect(find.text('Last 3 months'), findsOneWidget);
+    expect(find.text("Couldn't load your earnings."), findsNothing);
   });
 
   testPhone('a reason is picked out month by month, and a month read', (
