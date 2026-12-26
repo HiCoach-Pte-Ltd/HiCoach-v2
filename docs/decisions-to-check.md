@@ -3984,6 +3984,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S728. More of S704** (#2144): "this and all future lessons", asking to move a lesson that was moved already, joining a weekly class whose next lesson can't be cancelled free any more, all future classes, and a cancel or a holiday that gives back less credit than the page said.
 - **S729. The first two days, for people from the old app** (#2142). Adding a card while S$80 is owed says "S$80 paid. Thank you." The coach reads "Victor had no card to charge", not that a payment didn't go through. "Your children" says that lessons from the old app stay in the parent's name.
 - **S731. Pages that load say so** (#2125, #2126, #2131). The coach's pages say "Loading" to a screen reader, and after 5 seconds why it takes long. If signing in with Google or Apple gets no answer, hicoach.app gives up after 30 seconds.
+- **S732. Pressed twice on a slow signal** (#2140). In "Your booking page", Done on the keyboard could add the same student twice, and in a chat "My booking page" could be sent twice. Now each happens once.
 
 ### Seen on 24 Dec, and left for now
 
