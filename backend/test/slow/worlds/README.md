@@ -88,6 +88,8 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
   something else. Something else is a finding, told once for each kind. `OLD never met` names the pairs this seed didn't reach.
 - `MONEY` (`early_money`) counts, for each screen, what it said about the money, what became of it, and whether the student is told of
   the credit. `late` is money taken after the lesson was called off (M277, open): counted, never a finding.
+- `M277` (`early_money`) counts how a student who approved at the bank only after the lesson was called off hears that the money was
+  taken: by a notice, by an email, on the page after the bank, or only on the lesson's page.
 - `CLOSE` has pairs, Airwallex's sum and HiCoach's: `taken 5767274/5767274`, in cents. The two must be equal.
 - The whole story is in `tmp/worlds/seed-<number>-<world>.log`. Search it for the lesson's or the person's name.
 - A finding can be the check's own mistake. Decide by `docs/requirements.md`, then write the smallest story as a normal test.

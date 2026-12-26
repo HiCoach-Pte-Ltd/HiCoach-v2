@@ -9,13 +9,17 @@
 module EarlyMoney
   CHANGES = %i[early paid unheard late same].freeze
   KINDS = %i[decline take_back turn_down link_off days_off coach_days_off coach_days_off_link].freeze
-  Money = Struct.new(:kind, :change, :lesson_id, :payer, :intent, :said, :link, :due)
+  Money = Struct.new(:kind, :change, :lesson_id, :payer, :intent, :said, :link, :due, :came_back)
+
+  MAILS = [] # who each email went to, when, its subject and its words
+  def self.delivered_email(mail) = MAILS << [ mail.to, Time.current, mail.subject, (mail.text_part || mail).decoded ]
 
   def meets = KINDS.index_with { CHANGES }
 
   def build_world(...)
     super
-    @bank_forms, @links, @moneys, @became = {}, {}, [], Hash.new(0)
+    @bank_forms, @links, @moneys, @late, @became = {}, {}, [], [], Hash.new(0)
+    ActionMailer::Base.register_observer(EarlyMoney)
   end
 
   def acts_this_tick(share)
@@ -40,8 +44,8 @@ module EarlyMoney
 
     payer, intent = @bank_forms.fetch(s.about.id)
     taken_at_the_bank(s.about) if s.change == :late
-    tell(s.about) if %i[late unheard].include?(s.change) && chance(0.5) # else Airwallex's message does, or the jobs ask
-    @moneys << Money.new(s.kind, s.change, s.about.id, payer, intent, about_it(s).join(" "), @links[s.about.id], now + 90.minutes)
+    came_back = %i[late unheard].include?(s.change) && chance(0.5) && tell(s.about).body.to_s # else Airwallex's message does, or the jobs ask
+    @moneys << Money.new(s.kind, s.change, s.about.id, payer, intent, about_it(s).join(" "), @links[s.about.id], now + 90.minutes, came_back)
   end
 
   # Days off have a line for each lesson, and a request that the coach's days off decline has only its student's name.
@@ -200,10 +204,23 @@ module EarlyMoney
     end
     told = said_later(m).match?(/came back as|is .* credit|comes back as/)
     @became["#{m.kind}, #{m.change}: said #{said}; #{became}#{"; the student #{told ? 'is told' : "isn't told"} of the credit" if minutes}"] += 1
+    @late << m if m.change == :late && took.positive?
     right = took.zero? ? said != "that credit" && became == "nothing was taken" : (minutes || all_back) && (said.start_with?("that ") || %i[turn_down coach_days_off].include?(m.kind) || %i[unheard late].include?(m.change))
     wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: the screen said #{m.said.inspect}; #{took} cents taken, #{became}, #{minutes.inspect} min") unless right
     wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: nobody told #{m.payer.name} that #{took} cents are credit now") if minutes && !told && m.change != :late
     denied(m)&.then { |words| wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: #{took} cents were taken, and the notice says #{words.inspect}") } if took.positive?
+  end
+
+  # Whoever approved at the bank after the lesson was called off: how they hear, by the end of the month, that the money was taken.
+  def told_of_late(m)
+    off = m.due - 90.minutes
+    notices = Notification.where(user: m.payer, lesson_id: m.lesson_id).where("created_at >= ?", off).order(:created_at).map(&:body).compact
+    sum = Copy.money(@bank.book[m.intent].taken)
+    names = ->(words) { words.include?(sum) && words.match?(/taken|credit/) }
+    day = Copy.day(Lesson.find(m.lesson_id).starts_at)
+    mail = MAILS.any? { |to, at, subject, words| to.include?(m.payer.email) && at >= off && subject.include?(day) && names[words] }
+    [ if notices.any?(&names) then "a notice says it" elsif notices.any? { _1.include?("still checking") } then "a notice says HiCoach is still checking" elsif notices.any? then "a notice, not about the money" else "no notice" end,
+      mail ? "an email says it" : "no email", m.came_back && names[m.came_back] ? "the page after the bank says it" : "else only the lesson's page" ].join(", ")
   end
 
   # A notice sent after HiCoach knew of the money, as the phone shows it.
@@ -223,6 +240,7 @@ module EarlyMoney
   def report
     super
     @became.sort.each { |what, n| puts "MONEY #{n} x #{what}" }
+    @late.map { told_of_late(_1) }.tally.sort.each { |how, n| puts "M277 #{n} x #{how}" }
   end
 end
 Sim.prepend(EarlyMoney)
