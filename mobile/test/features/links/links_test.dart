@@ -1795,6 +1795,11 @@ void main() {
       expect(find.text('Bring a hat'), findsOneWidget);
       expect(find.text('Bring water'), findsOneWidget);
       expect(find.byType(HcNoteNow), findsOneWidget);
+      // The lesson's page has the older note too, so it is read again.
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
 
       await tapText(t, 'Save');
       expect(

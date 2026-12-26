@@ -648,6 +648,28 @@ void main() {
       expect(phone.calendar.busyAskedFor, {'work'});
     });
 
+    testPhone('a calendar added on the phone meanwhile can be ticked once the '
+        'coach is back in the app', (t) async {
+      final calendars = [..._calendars];
+      final phone = _Phone(
+        on: true,
+        calendar: FakePhoneCalendar(
+          calendars: calendars,
+          events: _events,
+          hicoach: {},
+        ),
+      );
+      final app = _app(_Server(here: true), phone: phone);
+      await _open(t, app);
+      expect(_text('Club'), findsNothing);
+
+      calendars.add(const PhoneCalendarInfo(id: 'club', title: 'Club'));
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(_text('Club'), findsOneWidget);
+    });
+
     testPhone('failed to load: the line and Try again, which loads it', (
       t,
     ) async {
@@ -656,7 +678,14 @@ void main() {
       await _open(t, app);
       expect(_text('Couldn\'t load your calendar.'), findsOneWidget);
       server.fails = false;
-      await _tap(t, 'calendar-retry');
+      // At once: a screen left failed is read again by itself later.
+      const path = '/api/v1/coach/calendar';
+      final reads = app.requestsTo('GET', path).length;
+      await t.tap(find.byKey(const ValueKey('calendar-retry')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1));
+      expect(app.requestsTo('GET', path), hasLength(reads + 1));
+      await t.pumpAndSettle();
       expect(_text(useLabel), findsOneWidget);
     });
 
