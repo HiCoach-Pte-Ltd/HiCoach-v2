@@ -151,7 +151,8 @@ module WholeYear
 
     @turned = true
     @students.select { _1.roles.include?("parent") && !@gone[_1.id] }.each do |s|
-      kid = learner(s)
+      # Not learner(s): that is the parent, once they had a lesson of their own.
+      kid = GuardianLink.where(parent_id: s.id).order(:created_at, :id).first.learner
       a = call(:patch, s, "student/children/#{kid.id}", { name: kid.name, birth_year: kid.birth_year, shown_name: kid.name, shown_birth_year: kid.birth_year.to_s })
       wrong!("#{kid.name} turns 18 and can't be saved: #{a.status} #{a.code}") unless a.ok?
       @met["children of 18"] += 1

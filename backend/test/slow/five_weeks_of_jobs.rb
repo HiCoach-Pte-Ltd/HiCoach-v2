@@ -12,16 +12,56 @@ require "support/books"
 #   STEP=15 bin/rails test test/slow/five_weeks_of_jobs.rb    # the clock moves 15 minutes at a time, not 30
 #   TELL=1 bin/rails test test/slow/five_weeks_of_jobs.rb     # prints what each person is told
 #
-# The two tasks that need the job runner's own tables, which the test database doesn't have, are left out
-# (LostJobsTest has the second). The jobs that run at 3 am run once a day; the others run at every step. A job added to config/recurring.yml runs
+# The three tasks that need the job runner's own tables, which the test database doesn't have, are left out
+# (LostJobsTest has two of them). The jobs that run at 3 am run once a day; the others run at every step. A job added to config/recurring.yml runs
 # here too. With STEP=1 the clock stops at every minute and each job runs at its own, as the real clock has it
 # (about an hour).
 class FiveWeeksOfJobs < ActiveSupport::TestCase
   include Books
 
+  # Airwallex with its own list of what moved, which BooksJob compares with HiCoach's records every morning. A line is
+  # written when the money moves, also when the answer is lost on the way.
+  class ListedBank < Bank
+    attr_reader :lines
+
+    def initialize = (super; @lines = [])
+
+    def transactions(from:)
+      check!
+      lines.select { _1.at >= from }
+    end
+
+    # 3.3% + S$0.50 is what Airwallex keeps of a card payment (docs/requirements.md, "Money").
+    def capture(intent_id, cents) = listing(@captured, "PAYMENT", cents, fee: (cents * BigDecimal("0.033")).round + 50) { super }
+    def create_refund(intent_id, amount_cents:, request_id:) = listing(@refunds, "REFUND", -amount_cents) { super }
+    def send_payout(recipient_id:, amount_cents:, request_id:, reference:) = listing(@payouts, "PAYOUT", -amount_cents) { super }
+
+    def settle_transfers
+      sent = @payouts.select { |_, payout| payout[:state] == "SCHEDULED" }
+      super
+      sent.each { |id, payout| line(id, "PAYOUT_FAILURE", payout[:amount_cents]) if payout[:state] == "FAILED" }
+    end
+
+    private
+
+    # made: where the stand-in keeps what it did, by its id. Nothing new there means that no money moved.
+    def listing(made, type, cents, fee: 0)
+      before = made.size
+      yield
+    ensure
+      line(made.to_a.last.first, type, cents, fee: fee) if made.size > before
+    end
+
+    def line(id, type, cents, fee: 0)
+      @lines << Payments::Transaction.new(source_id: id, type: type, amount_cents: cents, fee_cents: fee, currency: Payments::CURRENCY, at: Time.current)
+    end
+  end
+
   STEP = ENV.fetch("STEP", "30").to_i.minutes
   STARTS = "2027-01-04 06:00" # a Monday
   ENDS = "2027-02-08 06:00"
+  # What staff are told on Sun 10 Jan, when Airwallex is down from 12:00 to 18:00.
+  DOWN_TOLD = /\A2027-01-10 1[2-7]:.* Payments::OutOfReach: down/
 
   setup do
     travel_to t(STARTS)
@@ -32,7 +72,7 @@ class FiveWeeksOfJobs < ActiveSupport::TestCase
     Notification.delete_all
     @queue_was = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = @queue = ClockQueue.new
-    Payments.gateway = @bank = Bank.new
+    Payments.gateway = @bank = ListedBank.new
     Rails.error.subscribe(@errors = Errors.new)
     @wrong = []
     @tennis = sports(:tennis)
@@ -69,14 +109,27 @@ class FiveWeeksOfJobs < ActiveSupport::TestCase
     assert_empty @ned.withdrawals.where.not(status: "paid")
     assert_equal "charged", lesson(@cat, "2027-02-03 10:00").card_payments.sole.status
     assert_empty @wrong, @wrong.map { |day, what| "#{day}: #{what}" }.join("\n")
+    assert_equal 1, @errors.all.grep(DOWN_TOLD).size, "staff are told once that Airwallex is down"
+    one_cent_is_found
   end
 
   private
 
+  # The mornings above were quiet because everything was equal, not because nothing was compared: with one cent more on
+  # Airwallex's line for Cat's lesson, the same days are told, and only that.
+  def one_cent_is_found
+    paid = lesson(@cat, "2027-02-03 10:00").card_payments.sole
+    @bank.lines.map! { _1.source_id == paid.intent_id ? _1.with(amount_cents: _1.amount_cents + 1) : _1 }
+    JobRun.find_by!(name: BooksJob::DAYS).update!(finished_at: t("2027-02-01 00:00"))
+    told = assert_error_reported(BooksJob::Differ) { BooksJob.perform_now }.error.message
+    sgd = ->(cents) { format("S$%.2f", cents / 100.0) }
+    assert_equal "A card or PayNow payment is #{sgd.(paid.charged_cents)} in HiCoach and #{sgd.(paid.charged_cents + 1)} at Airwallex (#{paid.intent_id})", told.split(": ", 2).last
+  end
+
   # --- the clock ---------------------------------------------------------------------------------
 
   def tasks
-    @tasks ||= YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production").except("clear_solid_queue_finished_jobs", "lost_jobs").values
+    @tasks ||= YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production").except("clear_solid_queue_finished_jobs", "clear_failed_jobs", "lost_jobs").values
   end
 
   def run_jobs(clock)
@@ -208,7 +261,7 @@ class FiveWeeksOfJobs < ActiveSupport::TestCase
   def check
     now = Time.current
     # MoneyWatchJob rightly reports the hours Airwallex is down for.
-    wrong = [ *@errors.all.grep_v(/Payments::Unavailable: down/).map { "an error was reported: #{_1}" }, *wrong_money, *wrong_lessons(now), *wrong_credit, *wrong_wallets(now), *wrong_notices, *stuck(now) ]
+    wrong = [ *@errors.all.grep_v(Regexp.union(/Payments::Unavailable: down/, DOWN_TOLD)).map { "an error was reported: #{_1}" }, *wrong_money, *wrong_lessons(now), *wrong_credit, *wrong_wallets(now), *wrong_notices, *stuck(now) ]
     @wrong += (wrong - @wrong.map(&:last)).map { [ now.in_time_zone.strftime("%a %-d %b"), _1 ] }
   end
 
