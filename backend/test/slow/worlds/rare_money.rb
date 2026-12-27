@@ -50,6 +50,15 @@ module RareMoney
     try(:make_up_a_refund) if chance(0.1)
   end
 
+  # Airwallex is never down while the story's class runs: that nobody came is only said then (seed 27121).
+  def outages(at)
+    super
+    return unless @bank.down && GroupClass.where(coach_profile: @own, starts_at: ..at, ends_at: at..).exists?
+
+    @bank.down = false
+    note("Airwallex is back, for the story's class")
+  end
+
   def day = (now - @start) / 1.day
 
   def do_next_step
