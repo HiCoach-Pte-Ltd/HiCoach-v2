@@ -142,8 +142,11 @@ Over the limit, each minute costs US$0.006 **if the organization has a way to pa
 release of the live server is one of them. So before you press it:
 
 1. Look at the plan and at the way to pay: the organization's **Settings → Billing** **(not checked: Claude can't see either)**.
-2. Tell Claude what you found. You decided on 24 Dec (Q39): switch once the many agents have stopped, with a way to pay set up first. Not there yet? Go on with item 3, and
-   come back to this one.
+2. Tell Claude what you found. You decided on 24 Dec (Q39): switch once the many agents have stopped, with a way to pay set up first. Not there yet? Go on with "Tell Claude
+   "step 3 is done"", above, and come back to this one.
+3. Tell Claude the day before. A private repository gets slower machines from GitHub (2 processors in place of 4), and a check that runs into its time limit is
+   stopped and shows red although nothing is wrong. Claude raises the limits of the app's and the server's checks first, by a small pull request that you say yes to.
+   On 26 Dec 2026 the app's check took up to 14 of its 15 minutes, and the server's up to 14 of its 20.
 
 The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
 runs, picked at random. The checks have been shorter since 23 Dec (#1160), and that isn't counted here.
