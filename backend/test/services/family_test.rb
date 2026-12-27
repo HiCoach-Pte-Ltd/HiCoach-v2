@@ -67,7 +67,7 @@ class FamilyTest < ActiveSupport::TestCase
 
     CreditBatch.where(payer: lisa).delete_all
     give_credit(lisa, 60, expires_on: Date.new(2027, 3, 31))
-    paid = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 16:00"), ends_at: t("2026-12-20 17:00")).reload
+    paid = travel_to(now) { create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 16:00"), ends_at: t("2026-12-20 17:00")) }.reload
     Lessons::CancelByStudent.new(tom, paid, scope: "this_lesson", now: now).call
     assert_equal "Tom cancelled Chloe's lesson on Sun 20 Dec, 4:00 pm. Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Mar 2027.", said.call
   end
