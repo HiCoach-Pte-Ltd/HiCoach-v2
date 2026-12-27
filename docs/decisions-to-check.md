@@ -4116,6 +4116,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   4. With text at 200%, a date on two lines is centred in its box. On one line it is at the left.
 - **S780. A turning circle has a name** (#2311). Where a button or a page of the app shows only a turning circle, a screen reader now says what is going on. The bank account's button says "Saving…" (Claude's choice, 26 Dec 2026).
 - **S781. No Sunday is promised that can't be kept** (#2319; Claude's choice, 27 Dec 2026). A coach changes their bank account before their ID is checked. The notice and the email named the Sunday the money can go. Now they read: "Your first payout waits until HiCoach has checked your ID. It can't go to your UOB account ending 7890 before Sun 20 Dec." The email leaves the bank's name out, as before. Every other coach reads what they read before.
+- **S782. Three small repairs to the ID check** (#2321). When the connection drops while a coach sends the pictures, they no longer read two sentences that contradict each other. When two of your staff have the same pictures open, the second one reads why nothing happened: somebody else has checked them, or the coach sent new ones. On a very small phone the pictures stay inside their box in the staff panel.
 
 ### Seen on 24 Dec, and left for now
 
