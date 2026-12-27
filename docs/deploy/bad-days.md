@@ -211,6 +211,8 @@ minutes the old web server runs on the new database, and no jobs run at all. The
 - **How far back you may go: one release, and never further than the version of the opening night.** That one is on the paper from "Have beside you on
   the night" in `cutover.md`. An older one never ran with real people's data, and can take or pay money wrongly.
   On the test site the oldest version that was tried on a newer database is `3d1bce099d` (26 Dec 2026). It starts, but older faults with money come back.
+  **Don't go back to a version from before the ID check (#2305, 27 Dec 2026).** If you must, approve no payouts until the newer version runs again: the
+  older version doesn't know the ID check. The admin page of a coach who was asked for new pictures shows an error there.
   A later pull request that can't be gone back from says so here.
 - If Claude's pull request says "in two parts", release the first part, wait until it runs, then the second.
 
