@@ -79,7 +79,7 @@ dependencies:
   # (lib/core/crash_reports.dart). Sentry's plain Dart library, not
   # sentry_flutter: that one adds native code that sends its own reports from
   # outside the app's Dart code, where nothing here could check what they say.
-  sentry: ^10.9.0
+  sentry: ^10.10.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
