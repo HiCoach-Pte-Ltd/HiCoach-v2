@@ -266,8 +266,16 @@ Future<TestApp> open(WidgetTester t, TestApp app, String route) async {
   return app;
 }
 
+/// The box called [label]; "2 students" is what each of 2 students pays.
 Finder field(String label) => find.descendant(
-  of: find.widgetWithText(HcTextField, label),
+  of: find.byWidgetPredicate(
+    (w) =>
+        w is HcTextField &&
+        const [
+          '',
+          ', each student',
+        ].any((more) => (w.spoken ?? w.label) == '$label$more'),
+  ),
   matching: find.byType(TextField),
 );
 

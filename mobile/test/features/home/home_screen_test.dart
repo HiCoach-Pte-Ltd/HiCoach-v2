@@ -919,6 +919,8 @@ void main() {
 
     testPhone('a long name takes a second line before it is cut', (t) async {
       const long = 'Chan Zhi Hao Benjamin Alexander Christopher';
+      // The real letters: the test font's are so wide that both names wrap.
+      await t.runAsync(loadAppFonts);
       await appWith(
         home({
           'students': card(

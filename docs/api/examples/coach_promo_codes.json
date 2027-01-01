@@ -14,7 +14,7 @@
         "New students only"
       ],
       "used_line": "Used 0 of 10 times",
-      "receive_line": "With this code a 1-hour lesson at S$80 costs your student S$40. You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1).",
+      "receive_line": "Net earnings after fees: S$37.56 for 1 hour (your student pays S$40)",
       "state": "running",
       "state_line": "Can be typed until Sun 31 Jan",
       "can_stop": true

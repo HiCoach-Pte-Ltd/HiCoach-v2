@@ -622,8 +622,8 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
     final c = context.colors;
     return [
       Text(
-        r'What each student pays an hour (S$), by how many have joined when '
-        'the class starts.',
+        r'The price for an hour (S$), by how many have joined when the class '
+        'starts.',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       ClassRateBoxes(

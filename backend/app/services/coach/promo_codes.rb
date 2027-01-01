@@ -145,16 +145,15 @@ module Coach
 
       rate = first.hourly_rate_cents
       after = ::PromoCodes::Price.after_cents(code, rate)
-      sport = @sports.size > 1 ? "#{first.sport.name.downcase} " : ""
-      start = "With this code a 1-hour #{sport}lesson at #{Copy.money(rate)}"
-      return "#{start} is free for your student, and you receive nothing for it." if after.zero?
+      hour = @sports.size > 1 ? "1 hour of #{first.sport.name.downcase}" : "1 hour"
+      return "Net earnings after fees: #{Copy.money(0)} for #{hour} (free for your student)" if after.zero?
 
       # A lesson booked with the code now: the fee in force now.
       fee = Fees.now
       charged = fee.charge_cents(after)
-      least = charged > after ? " (HiCoach doesn't allow a payment below #{Copy.money(fee.minimum_charge_cents)})" : ""
-      "#{start} costs your student #{Copy.money(charged)}#{least}. You receive #{Copy.money(fee.coach_receives_cents(after))} " \
-        "after HiCoach's #{Copy.money(fee.fee_cents(after))} fee (#{fee.rule})."
+      least = ", the lowest payment HiCoach allows" if charged > after
+      "Net earnings after fees: #{Copy.money(fee.coach_receives_cents(after))} for #{hour} " \
+        "(your student pays #{Copy.money(charged)}#{least})"
     end
 
     # The code these fields describe, not saved.

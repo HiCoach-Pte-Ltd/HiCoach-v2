@@ -183,8 +183,8 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
             ),
             if (planned != null) LinkNotice(text: planned),
             Text(
-              r'What each student pays an hour (S$), by how many have joined '
-              'when the class starts.',
+              r'The price for an hour (S$), by how many have joined when the '
+              'class starts.',
               style: HiCoachText.label.copyWith(color: c.grey),
             ),
             ClassRateBoxes(

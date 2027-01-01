@@ -44,7 +44,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal "10 hours of tennis", shown["title"]
     assert_equal "S$750 · S$75 an hour, S$5 less than your rate", shown["price_line"]
     assert_equal "Credit lasts 52 weeks · Paid per lesson", shown["terms_line"]
-    assert_equal "You receive S$717.50 after the S$32.50 fee (3.6% + S$0.50 + S$0.50 an hour): S$71.75 for each hour a student uses.", shown["receive_line"]
+    assert_equal "Net earnings after fees: S$717.50 (S$71.75 an hour)", shown["receive_line"]
 
     add(sport_id: sports(:tennis).id, hours: 5, price_cents: 45_000, expiry_weeks: 26)
     assert_response :created
@@ -64,7 +64,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     lines = body["packages"].to_h { [ _1["hours"], _1.values_at("price_line", "receive_line") ] }
     assert_equal "S$100 · S$33.33 an hour", lines[3].first
     assert_equal "S$200 · S$50 an hour", lines[4].first
-    assert_equal "You receive S$915.12 after the S$39.88 fee (3.6% + S$0.50 + S$0.50 an hour): about S$91.51 for each hour a student uses.", lines[10].last
+    assert_equal "Net earnings after fees: S$915.12 (about S$91.51 an hour)", lines[10].last
 
     @tennis.update!(hourly_rate_cents: 8000)
     get "/api/v1/coach/packages", headers: auth(:daniel)
@@ -126,7 +126,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     add(hours: 10, price_cents: 75_000, payout: "upfront")
     assert_response :created
     assert_equal [ true, nil, nil ], body.values_at("upfront_allowed", "upfront_line", "get_checked")
-    assert_equal [ "Credit lasts 52 weeks · Paid upfront", "You receive S$717.50 after the S$32.50 fee (3.6% + S$0.50 + S$0.50 an hour), when a student buys it." ],
+    assert_equal [ "Credit lasts 52 weeks · Paid upfront", "Net earnings after fees: S$717.50" ],
                  body["packages"].sole.values_at("terms_line", "receive_line")
   end
 
@@ -288,7 +288,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 72_300, 15 ], shown.values_at("price_cents", "discount_percent")
     assert_equal "S$723 · S$72.30 an hour, 15% off your rate", shown["price_line"]
     assert_equal "15% off S$850 (10 hours at your S$85 rate). It follows your rate if you change it.", shown["discount_line"]
-    assert_equal "You receive S$691.47 after the S$31.53 fee (3.6% + S$0.50 + S$0.50 an hour): about S$69.14 for each hour a student uses.",
+    assert_equal "Net earnings after fees: S$691.47 (about S$69.14 an hour)",
                  shown["receive_line"]
   end
 
@@ -296,7 +296,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     get "/api/v1/coach/packages/preview", params: { hours: 10, discount_percent: 10 }, headers: auth(:daniel)
     assert_response :ok
     assert_equal [ 72_000, 10, nil, nil ], body.values_at("price_cents", "discount_percent", "advice_line", "suggested_cents")
-    assert_equal "You receive S$688.58 after the S$31.42 fee (3.6% + S$0.50 + S$0.50 an hour): about S$68.85 for each hour a student uses.",
+    assert_equal "Net earnings after fees: S$688.58 (about S$68.85 an hour)",
                  body["receive_line"]
 
     get "/api/v1/coach/packages/preview", params: { hours: 10, price_cents: 72_000 }, headers: auth(:daniel)

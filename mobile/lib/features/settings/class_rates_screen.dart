@@ -188,8 +188,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
         ),
         const SizedBox(height: HiCoachShape.space20),
         Text(
-          r'What each student pays an hour (S$), by how many are in the class '
-          'when it starts.',
+          r'The price for an hour (S$), by how many are in the class when it '
+          'starts.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
         if (sport.rateLabel != null) ...[

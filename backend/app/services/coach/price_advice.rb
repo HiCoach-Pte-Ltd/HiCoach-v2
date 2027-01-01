@@ -1,6 +1,6 @@
 module Coach
   # What a coach sees under a price as they type it (spec, "Showing the fee where a coach sets a
-  # price"): what they receive after HiCoach's fee, and the price to charge to receive the amount
+  # price"): what they earn after HiCoach's fee, and the price to charge to receive the amount
   # they typed, rounded up to the next whole dollar. Sentences only; nothing is saved.
   #
   # Each answer is {receive_line, advice_line, suggested_cents, use_label}. The last three are nil
@@ -20,9 +20,8 @@ module Coach
       raise ::Requests::Refused.new("invalid_rate", Copy.refusal("invalid_rate")) unless rate_cents.is_a?(Integer) && range.cover?(rate_cents)
 
       fee = lesson ? lesson.fee : Fees.now
-      start = per_student ? "From each student in a 1-hour class you receive" : "For a 1-hour lesson you receive"
-      line = "#{start} #{Copy.money(fee.coach_receives_cents(rate_cents))} after HiCoach's " \
-             "#{Copy.money(fee.fee_cents(rate_cents))} fee (#{fee.rule})."
+      line = "Net earnings after fees: #{Copy.money(fee.coach_receives_cents(rate_cents))}" \
+             "#{' from each student' if per_student} for 1 hour"
       return { receive_line: line }.merge(NO_ADVICE) if lesson
 
       suggested = fee.price_to_receive_cents(rate_cents)

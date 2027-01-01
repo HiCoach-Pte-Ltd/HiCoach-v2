@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/hc_text_field.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 import 'package:hi_coach/features/settings/price_models.dart';
 import 'package:hi_coach/features/settings/rates_screen.dart'
     show classRatesLine;
@@ -132,10 +134,17 @@ Future<void> openClassRates(WidgetTester t, TestApp app) async {
   await t.pumpAndSettle();
 }
 
-Finder classRateBox(int students) => find.descendant(
-  of: find.byKey(ValueKey('class-rate-$students')),
-  matching: find.byType(TextField),
-);
+Finder classRateBox(int students, {String label = 'Each student'}) =>
+    find.descendant(
+      of: find.descendant(
+        of: find.byKey(ValueKey('class-rate-$students')),
+        matching: find.widgetWithText(HcTextField, label),
+      ),
+      matching: find.byType(TextField),
+    );
+
+Finder wholeClassBox(int students) =>
+    classRateBox(students, label: 'Whole class');
 
 /// The sports example, with tennis's class rates replaced.
 Map<String, dynamic> sportsWithClassRates(List<Map<String, int>>? rates) {
@@ -249,8 +258,8 @@ void main() {
     expect(find.byKey(const ValueKey('sport-$_pickleball')), findsOneWidget);
   });
 
-  testPhone('the price sheet starts with the rate now, and refuses it when '
-      'every weekly lesson has it', (t) async {
+  testPhone('the price sheet starts with the rate now, and Continue goes back '
+      'with nothing saved when every weekly lesson has it', (t) async {
     final app = ratesApp(
       replies: {
         ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
@@ -263,8 +272,30 @@ void main() {
     expect(t.widget<TextField>(rateBox()).controller!.text, '80');
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
-    expect(find.text('That is your rate now.'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(rateBox(), findsNothing);
+    expect(find.byKey(const ValueKey('rate-$_tennis')), findsOneWidget);
+    expect(app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis'), isEmpty);
+  });
+
+  testPhone('going back while the rate now is looked at closes one page only', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final app = ratesApp();
+    final reply = app.adapter.reply;
+    app.adapter.reply = (o) => o.path.endsWith('/price_change')
+        ? gate.future.then((_) => rateNowReply(chloeToo: true))
+        : reply(o);
+    await openRates(t, app);
+    await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pump();
+    await t.tap(find.byTooltip('Back'));
+    await t.pump();
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rate-$_tennis')), findsOneWidget);
   });
 
   testPhone('a weekly lesson kept at a lower price can be brought up to the '
@@ -280,7 +311,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
-    expect(find.text('That is your rate now.'), findsNothing);
+    expect(rateBox(), findsOneWidget);
     // New bookings have this rate already.
     expect(find.text('New bookings only'), findsNothing);
 
@@ -714,6 +745,91 @@ void main() {
       });
       // Back on Sports and rates.
       expect(find.text('Add another sport'), findsOneWidget);
+    });
+
+    testPhone('are typed for each student or for the whole class', (t) async {
+      final app = ratesApp();
+      await openClassRates(t, app);
+      String text(Finder box) => t.widget<TextField>(box).controller!.text;
+      // The saved rates, S$60 and S$50 each.
+      expect(text(wholeClassBox(2)), '120');
+      expect(text(wholeClassBox(3)), '150');
+
+      await t.enterText(classRateBox(2), '65.50');
+      await t.pump();
+      expect(text(wholeClassBox(2)), '131');
+      await t.enterText(wholeClassBox(2), '130');
+      await t.pump();
+      expect(text(classRateBox(2)), '65');
+      // Another class size keeps its own.
+      expect(text(classRateBox(3)), '50');
+
+      // Emptied, or not an amount: the other box doesn't keep an old price.
+      await t.enterText(wholeClassBox(3), '');
+      await t.pump();
+      expect(text(classRateBox(3)), '');
+      await t.enterText(classRateBox(3), 'abc');
+      await t.pump();
+      expect(text(wholeClassBox(3)), '');
+
+      // Everybody pays the same cents, and never more than the coach typed.
+      await t.enterText(wholeClassBox(3), '100');
+      await t.pump();
+      expect(text(wholeClassBox(3)), '100');
+      expect(text(classRateBox(3)), '33.33');
+      const uneven =
+          r"S$100 doesn't split evenly. Each student pays S$33.33, so the "
+          r'class pays S$99.99.';
+      expect(find.text(uneven), findsOneWidget);
+
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath).single.data, {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 6500},
+          {'students': 3, 'hourly_rate_cents': 3333},
+        ],
+        'changed': [2, 3],
+      });
+    });
+
+    testPhone('typed in either box, a price counts as unsaved until it is the '
+        'saved one', (t) async {
+      await openClassRates(t, ratesApp());
+      Future<bool> unsaved(Finder box, String text) async {
+        await t.enterText(box, text);
+        await t.pump();
+        return TypedText.anywhere;
+      }
+
+      expect(TypedText.anywhere, isFalse);
+      // S$60 each is saved.
+      expect(await unsaved(wholeClassBox(2), '130'), isTrue);
+      expect(await unsaved(classRateBox(2), '60'), isFalse);
+      expect(await unsaved(classRateBox(2), '65'), isTrue);
+      expect(await unsaved(wholeClassBox(2), '120'), isFalse);
+      expect(await unsaved(wholeClassBox(2), '130'), isTrue);
+    });
+
+    testPhone('a price for each student that is suggested changes the whole '
+        "class's too", (t) async {
+      await openClassRates(t, ratesApp());
+      await t.enterText(wholeClassBox(2), '160');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      await t.tap(find.text(r'Use S$85'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(classRateBox(2)).controller!.text, '85');
+      expect(t.widget<TextField>(wholeClassBox(2)).controller!.text, '170');
+    });
+
+    testPhone('say the class size of each box to a screen reader', (t) async {
+      final handle = t.ensureSemantics();
+      await openClassRates(t, ratesApp());
+      expect(find.bySemanticsLabel('2 students, each student'), findsOne);
+      expect(find.bySemanticsLabel('3 students, whole class'), findsOne);
+      handle.dispose();
     });
 
     testPhone('say which sizes were changed or taken away', (t) async {

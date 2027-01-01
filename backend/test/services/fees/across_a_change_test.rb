@@ -286,7 +286,7 @@ class Fees::AcrossAChangeTest < ActiveSupport::TestCase
     travel_to after
     assert rate.reload.valid?, "a rate set before the change stays as it is"
     advice = Coach::PriceAdvice.rate(8000)
-    assert_equal "For a 1-hour lesson you receive S$74 after HiCoach's S$6 fee (5% + S$2).", advice[:receive_line]
+    assert_equal "Net earnings after fees: S$74 for 1 hour", advice[:receive_line]
   end
 
   test "a coach's own promo code: the fee is on the price after the code, at the lesson's own fee" do

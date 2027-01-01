@@ -39,8 +39,7 @@ class PriceSuggestion {
 class PriceAdvice {
   const PriceAdvice({required this.receiveLine, required this.suggestion});
 
-  /// "For a 1-hour lesson you receive S$76.12 after HiCoach's S$3.88 fee
-  /// (3.6% + S$1)."
+  /// "Net earnings after fees: S$76.12 for 1 hour".
   final String receiveLine;
   final PriceSuggestion? suggestion;
 
