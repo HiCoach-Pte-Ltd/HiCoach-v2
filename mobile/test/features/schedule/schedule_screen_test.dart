@@ -308,7 +308,7 @@ void main() {
       expect(find.text('No requests waiting'), findsNothing);
       await t.tap(find.widgetWithText(TextButton, 'Share your booking page'));
       await t.pumpAndSettle();
-      expect(find.text('Your booking page'), findsOneWidget); // Invite
+      expect(find.text('Invite students'), findsOneWidget); // Invite
     });
   });
 

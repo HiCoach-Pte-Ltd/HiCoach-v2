@@ -163,8 +163,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
             HcListRow(
               icon: Symbols.link_rounded,
-              title: 'Booking page',
-              sub: 'Share it with students',
+              title: 'Invite students',
+              sub: 'Send them your booking link',
               onTap: () => context.push(Routes.inviteFrom(0)),
             ),
             HcListRow(

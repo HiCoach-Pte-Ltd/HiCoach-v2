@@ -1393,7 +1393,7 @@ void main() {
     expect(find.text('New lesson'), findsOneWidget);
     await t.tap(find.text('Invite students'));
     await t.pumpAndSettle();
-    expect(find.text('Your booking page'), findsWidgets);
+    expect(find.text('Invite students'), findsWidgets);
   });
 
   testPhone('New message that could not load has Try again', (t) async {

@@ -79,6 +79,12 @@ const _students = {
   ],
 };
 
+/// The price typed, as the API answers it.
+Map<String, Object?> _asTyped(RequestOptions o) => {
+  if (o.queryParameters['price_cents'] case final String cents)
+    'price_cents': int.parse(cents),
+};
+
 /// Records what the app asked to copy, open or share.
 class _FakeSharing implements Sharing {
   @override
@@ -154,7 +160,10 @@ TestApp packagesApp({
           'links': [_links.last],
         }),
       ),
-      ('GET', '/api/v1/coach/packages/preview') => jsonReply(200, _preview()),
+      ('GET', '/api/v1/coach/packages/preview') => jsonReply(
+        200,
+        _preview(_asTyped(o)),
+      ),
       ('POST', '/api/v1/coach/packages') => jsonReply(201, packagesWith()),
       ('PATCH', '/api/v1/coach/packages/$_package') => jsonReply(
         200,
@@ -296,7 +305,6 @@ void main() {
     await t.pumpAndSettle();
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
     await tapText(t, 'Add package');
     expect(app.requestsTo('POST', '/api/v1/coach/packages'), hasLength(1));
     expect(find.text('Add package'), findsNothing);
@@ -381,42 +389,52 @@ void main() {
     expect(find.text('What do you teach?'), findsOneWidget);
   });
 
-  testPhone('adding a package: Continue shows what it says, then it is sent', (
-    t,
-  ) async {
-    final app = packagesApp();
-    await openNew(t, app);
-    expect(find.text('New package'), findsOneWidget);
-    // One sport: nothing to choose.
-    expect(find.byKey(const ValueKey('package-sport-$_tennis')), findsNothing);
-    expect(t.widget<TextField>(box('package-weeks')).controller!.text, '52');
+  testPhone(
+    'adding a package: what it says shows as the coach types, and one press '
+    'adds it',
+    (t) async {
+      final app = packagesApp();
+      await openNew(t, app);
+      expect(find.text('New package'), findsOneWidget);
+      // One sport: nothing to choose.
+      expect(
+        find.byKey(const ValueKey('package-sport-$_tennis')),
+        findsNothing,
+      );
+      expect(t.widget<TextField>(box('package-weeks')).controller!.text, '52');
 
-    await tapKey(t, 'package-hours-10');
-    await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
-    expect(previews(app).last.queryParameters, {
-      'sport_id': _tennis,
-      'hours': '10',
-      'price_cents': '75000',
-      'expiry_weeks': '52',
-      'payout': 'per_lesson',
-    });
-    expect(find.byKey(const ValueKey('package-preview')), findsOneWidget);
-    expect(find.text(_receives), findsOneWidget);
+      await tapKey(t, 'package-hours-10');
+      await t.enterText(box('package-price'), '750');
+      await t.pumpAndSettle(packageLiveDelay);
+      expect(previews(app).single.queryParameters, {
+        'sport_id': _tennis,
+        'hours': '10',
+        'price_cents': '75000',
+        'expiry_weeks': '52',
+        'payout': 'per_lesson',
+      });
+      expect(
+        find.text(r'S$750 · S$75 an hour, S$5 less than your rate'),
+        findsOneWidget,
+      );
+      expect(find.text(_receives), findsOneWidget);
+      expect(find.text(r'To receive S$750, charge S$784.'), findsOneWidget);
 
-    await tapText(t, 'Add package');
-    expect(app.requestsTo('POST', '/api/v1/coach/packages').single.data, {
-      'sport_id': _tennis,
-      'hours': 10,
-      'price_cents': 75000,
-      'expiry_weeks': 52,
-      'payout': 'per_lesson',
-      'shown': '75000',
-    });
-    // Back on the list.
-    expect(find.text('Add a package'), findsOneWidget);
-    expect(find.text('New package'), findsNothing);
-  });
+      await tapText(t, 'Add package');
+      expect(previews(app), hasLength(1));
+      expect(app.requestsTo('POST', '/api/v1/coach/packages').single.data, {
+        'sport_id': _tennis,
+        'hours': 10,
+        'price_cents': 75000,
+        'expiry_weeks': 52,
+        'payout': 'per_lesson',
+        'shown': '75000',
+      });
+      // Back on the list.
+      expect(find.text('Add a package'), findsOneWidget);
+      expect(find.text('New package'), findsNothing);
+    },
+  );
 
   testPhone('a package whose answer is lost is made once', (t) async {
     var made = false;
@@ -435,7 +453,6 @@ void main() {
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
     await tapText(t, 'Add package');
     expect(app.requestsTo('POST', '/api/v1/coach/packages'), hasLength(1));
     // Back on the list, with it.
@@ -468,44 +485,18 @@ void main() {
     expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
   });
 
-  testPhone('with the keyboard, Continue hands the focus to Add package, and '
-      "the list takes the form's place in the browser's history", (t) async {
+  testPhone('with the keyboard, Enter on Add package adds it once, and the '
+      "list takes the form's place in the browser's history", (t) async {
     final told = browserHistory(t);
-    final check = Completer<void>();
-    final app = packagesApp(
-      web: true,
-      replies: {
-        ('GET', '$_list/preview'): (_) async {
-          await check.future;
-          return jsonReply(200, _preview());
-        },
-      },
-    );
+    final app = packagesApp(web: true);
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
     await t.pumpAndSettle();
-    while (focusedWords() != 'Continue') {
+    while (focusedWords() != 'Add package') {
       await pressTab(t);
     }
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    // Off while it checks, so Flutter moves the focus.
-    await t.pump();
-    await t.pump();
-    expect(focusedWords(), isNot('Continue'));
-    check.complete();
-    await t.pump();
-    await t.pump();
-    // Enter pressed twice doesn't add a package nobody has read.
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    await t.pumpAndSettle();
-    expect(focusedWords(), 'Add package');
-    expect(app.requestsTo('POST', _list), isEmpty);
-
-    // Moved away and back, the next Enter is meant.
-    do {
-      await pressTab(t);
-    } while (focusedWords() != 'Add package');
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', _list), hasLength(1));
@@ -513,17 +504,87 @@ void main() {
     expect(told.last, (Routes.settingsPackages, true));
   });
 
-  testPhone('on a phone, Continue scrolls to what the package says', (t) async {
-    await openNew(t, packagesApp());
+  testPhone('a price typed over while its lines were on their way is checked '
+      'itself before it is added', (t) async {
+    final gate = Completer<void>();
+    final app = packagesApp(
+      replies: {
+        ('GET', '$_list/preview'): (o) async {
+          await gate.future;
+          return jsonReply(
+            200,
+            _preview({..._nothingSuggested, ..._asTyped(o)}),
+          );
+        },
+      },
+    );
+    await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    await t.pumpAndSettle();
+    await t.pump(packageLiveDelay);
+    await t.enterText(box('package-price'), '900');
+    gate.complete();
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(previews(app), hasLength(1));
+    await tapText(t, 'Add package');
+    final sent = app.adapter.requests;
+    final added = app.requestsTo('POST', _list).single;
+    expect((added.data as Map)['price_cents'], 90000);
+    final checked = previews(app).last;
+    expect(checked.queryParameters['price_cents'], '90000');
+    expect(sent.indexOf(checked), lessThan(sent.indexOf(added)));
+  });
+
+  testPhone('a discount pressed before its price is there shows the price, and '
+      'one more press adds it', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '$_list/preview'): (_) => jsonReply(
+          200,
+          _preview({..._nothingSuggested, 'price_cents': 72000}),
+        ),
+      },
+    );
     t.view.physicalSize = const Size(390, 700);
-    await t.pumpAndSettle();
-    await tapText(t, 'Continue');
-    final summary = t.getRect(find.byKey(const ValueKey('package-preview')));
-    expect(summary.top, greaterThan(0));
-    expect(summary.bottom, lessThan(t.getRect(find.text('Add package')).top));
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-discount'), '10');
+    await t.pump();
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', _list), isEmpty);
+    expect(t.widget<TextField>(box('package-price')).controller!.text, '720');
+    expect(
+      find
+          .text(
+            'The price is S\$720. Nothing is saved yet. Press again to save it.',
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', _list), hasLength(1));
+  });
+
+  testPhone('a price changed on another phone is shown before other changes '
+      'are saved', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '$_list/preview'): (_) => jsonReply(
+          200,
+          _preview({..._nothingSuggested, 'price_cents': 90000}),
+        ),
+      },
+    );
+    await openSaved(t, app);
+    await t.enterText(box('package-weeks'), '30');
+    await tapText(t, 'Save changes');
+    expect(app.requestsTo('PATCH', '$_list/$_package'), isEmpty);
+    expect(t.widget<TextField>(box('package-price')).controller!.text, '900');
+    expect(find.textContaining('The price is S\$900.'), findsOneWidget);
+    await tapText(t, 'Save changes');
+    expect(app.requestsTo('PATCH', '$_list/$_package'), hasLength(1));
   });
 
   // Joshua, 20 Dec 2026: "a small line below the input box".
@@ -620,7 +681,6 @@ void main() {
       findsOneWidget,
     );
 
-    await tapText(t, 'Continue');
     await tapText(t, 'Add package');
     expect(app.requestsTo('POST', '/api/v1/coach/packages').single.data, {
       'sport_id': _tennis,
@@ -632,7 +692,7 @@ void main() {
     });
   });
 
-  testPhone('a price that has changed since the summary is shown, and one more '
+  testPhone('a price that has changed since it was read is shown, and one more '
       'press saves it', (t) async {
     var price = 72000;
     final app = packagesApp(
@@ -659,7 +719,6 @@ void main() {
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-discount'), '10');
     await t.pumpAndSettle(packageLiveDelay);
-    await tapText(t, 'Continue');
     await tapText(t, 'Add package');
     expect(find.text('test message for shown_changed'), findsOneWidget);
     expect(find.text('price line 108000'), findsOneWidget);
@@ -672,12 +731,12 @@ void main() {
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-discount'), '100');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(find.text('Type a whole number from 1 to 99.'), findsOneWidget);
     expect(previews(app), isEmpty);
   });
 
-  testPhone('Continue suggests the price to charge; Use takes it and asks '
+  testPhone('the price to charge is suggested; Use takes it and asks '
       'again', (t) async {
     final app = packagesApp(
       replies: {
@@ -694,46 +753,41 @@ void main() {
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
+    await t.pumpAndSettle(packageLiveDelay);
     expect(find.text('To receive S\$750, charge S\$784.'), findsOneWidget);
 
     await tapText(t, 'Use S\$784');
     expect(t.widget<TextField>(box('package-price')).controller!.text, '784');
     expect(previews(app).last.queryParameters['price_cents'], '78400');
-    // The package as it now stands, ready to add.
-    expect(find.byKey(const ValueKey('package-preview')), findsOneWidget);
-    expect(find.text('Add package'), findsOneWidget);
     // Nothing is suggested for S$784 here, so there is no button.
     expect(find.textContaining('Use S'), findsNothing);
   });
 
-  testPhone('changing anything after Continue asks again', (t) async {
+  testPhone('changing anything asks again', (t) async {
     final app = packagesApp();
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
-    expect(find.text('Add package'), findsOneWidget);
-
+    await t.pumpAndSettle(packageLiveDelay);
     await t.enterText(box('package-weeks'), '26');
-    await t.pumpAndSettle();
-    expect(find.text('Add package'), findsNothing);
-    expect(find.byKey(const ValueKey('package-preview')), findsNothing);
-    await tapText(t, 'Continue');
+    await t.pumpAndSettle(packageLiveDelay);
     expect(previews(app).last.queryParameters['expiry_weeks'], '26');
-    expect(find.text('Add package'), findsOneWidget);
+    await tapKey(t, 'package-hours-5');
+    await t.pumpAndSettle(packageLiveDelay);
+    expect(previews(app).last.queryParameters['hours'], '5');
+    expect(previews(app), hasLength(3));
   });
 
   testPhone('hours, a price or weeks that can\'t be are not sent', (t) async {
     final app = packagesApp();
     await openNew(t, app);
     await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(find.text('Choose how many hours.'), findsOneWidget);
 
     await tapKey(t, 'package-hours-other');
     await t.enterText(box('package-hours-box'), '1');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(
       find.text('Type a whole number of hours, 2 to 100.'),
       findsOneWidget,
@@ -742,7 +796,7 @@ void main() {
     await t.enterText(box('package-hours-box'), '12');
     await t.enterText(box('package-price'), '12000.01');
     await t.enterText(box('package-weeks'), '2');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(find.text('Type a price up to S\$12,000.'), findsOneWidget);
     expect(
       find.text('Type a whole number of weeks, 4 to 104.'),
@@ -752,7 +806,7 @@ void main() {
 
     await t.enterText(box('package-price'), '1000');
     await t.enterText(box('package-weeks'), '40');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(previews(app).last.queryParameters, {
       'sport_id': _tennis,
       'hours': '12',
@@ -775,7 +829,7 @@ void main() {
     await tapKey(t, 'package-hours-5');
     await t.enterText(box('package-price'), '400');
     await tapKey(t, 'payout-upfront');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(previews(app).last.queryParameters['payout'], 'per_lesson');
   });
 
@@ -804,12 +858,12 @@ void main() {
     await tapKey(t, 'package-hours-20');
     await t.enterText(box('package-price'), '1500');
     await tapKey(t, 'payout-upfront');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(find.text('Choose the sport.'), findsOneWidget);
     expect(previews(app), isEmpty);
 
     await tapKey(t, 'package-sport-$_padel');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(previews(app).last.queryParameters, {
       'sport_id': _padel,
       'hours': '20',
@@ -829,9 +883,9 @@ void main() {
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
     expect(find.text('test message for package_price'), findsOneWidget);
-    expect(find.text('Add package'), findsNothing);
+    expect(app.requestsTo('POST', _list), isEmpty);
   });
 
   testPhone('a refusal far down the form comes into view', (t) async {
@@ -845,10 +899,10 @@ void main() {
     await openNew(t, app);
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
-    // Back at the top of the form, with Continue under it.
+    // Back at the top of the form, with the button under it.
     await t.drag(find.byType(Scrollable).first, const Offset(0, 2000));
     await t.pumpAndSettle();
-    await t.tap(find.text('Continue'));
+    await t.tap(find.text('Add package'));
     await t.pumpAndSettle();
     final said = find.text('test message for package_price');
     expect(said.hitTestable(), findsOneWidget);
@@ -863,17 +917,26 @@ void main() {
     expect(t.widget<TextField>(box('package-weeks')).controller!.text, '52');
 
     await t.enterText(box('package-price'), '700');
-    await tapText(t, 'Continue');
+    await tapText(t, 'Save changes');
     expect(previews(app).last.queryParameters, {
       'id': _package,
       'price_cents': '70000',
     });
-    await tapText(t, 'Save changes');
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/packages/$_package').single.data,
       // Not the weeks: another phone may have changed them since.
       {'price_cents': 70000, 'shown': '75000'},
     );
+    expect(find.text('Add a package'), findsOneWidget);
+  });
+
+  testPhone('Save changes with nothing changed goes back, with nothing sent', (
+    t,
+  ) async {
+    final app = packagesApp();
+    await openSaved(t, app);
+    await tapText(t, 'Save changes');
+    expect(app.requestsTo('PATCH', '$_list/$_package'), isEmpty);
     expect(find.text('Add a package'), findsOneWidget);
   });
 
@@ -885,7 +948,6 @@ void main() {
     for (final price in ['700', '750']) {
       await t.enterText(box('package-price'), price);
       await t.pump();
-      await tapText(t, 'Continue');
       await tapText(t, 'Save changes');
     }
     // S$700 may be saved, so S$750 is a change again.
@@ -1578,7 +1640,7 @@ void main() {
     expect(find.text('New package'), findsNothing);
   });
 
-  testWidgets('on a computer Tab gets to the whole form before Continue', (
+  testWidgets('on a computer Tab gets to the whole form before the button', (
     t,
   ) async {
     t.view.physicalSize = const Size(1280, 800);
@@ -1589,11 +1651,11 @@ void main() {
     app.container.read(routerProvider).go(Routes.packageNew);
     await t.pumpAndSettle();
     final stops = <String>[];
-    for (var i = 0; i < 40 && !stops.contains('Continue'); i++) {
+    for (var i = 0; i < 40 && !stops.contains('Add package'); i++) {
       await pressTab(t);
       stops.add(focusedWords());
     }
-    expect(stops, contains('Continue'));
+    expect(stops, contains('Add package'));
     expect(stops.join('|'), contains('Paid per lesson'));
   });
 }

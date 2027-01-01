@@ -215,17 +215,13 @@ class PackageSport {
 /// /api/v1/coach/packages/preview`).
 class PackagePreview {
   const PackagePreview({
-    required this.title,
     required this.priceCents,
     required this.discountLine,
     required this.priceLine,
-    required this.termsLine,
     required this.receiveLine,
     required this.suggestion,
     this.shown,
   });
-
-  final String title;
 
   /// The price: the one typed, or the one a discount works out.
   final int priceCents;
@@ -233,7 +229,6 @@ class PackagePreview {
   /// What a discount is off; null for a typed price.
   final String? discountLine;
   final String priceLine;
-  final String termsLine;
   final String receiveLine;
 
   /// The package price to charge to receive the price typed; null when
@@ -245,11 +240,9 @@ class PackagePreview {
   final String? shown;
 
   factory PackagePreview.fromJson(Map<String, dynamic> json) => PackagePreview(
-    title: jsonString(json, 'title'),
     priceCents: jsonInt(json, 'price_cents'),
     discountLine: jsonOptString(json, 'discount_line'),
     priceLine: jsonString(json, 'price_line'),
-    termsLine: jsonString(json, 'terms_line'),
     receiveLine: jsonString(json, 'receive_line'),
     suggestion: PriceSuggestion.fromJson(json),
     shown: json['shown'] as String?,

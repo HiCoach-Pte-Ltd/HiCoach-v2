@@ -36,10 +36,10 @@ const packageWorkingOut = 'Working out what you receive…';
 
 /// A new package, or one of the coach's packages to change ([packageId]).
 /// The coach types a price, or a discount off their hourly rate that the API
-/// turns into the price (Joshua, 20 Dec 2026), and the line under the price
-/// says what they receive as they type. Continue shows what the package says,
-/// then they save. A saved package keeps its sport and hours; it can be
-/// paused, put back on offer, or deleted here.
+/// turns into the price (Joshua, 20 Dec 2026). What the price means shows
+/// under it as they type, and one press saves (Joshua, 1 Jan 2027). A saved
+/// package keeps its sport and hours; it can be paused, put back on offer, or
+/// deleted here.
 class PackageFormScreen extends ConsumerStatefulWidget {
   const PackageFormScreen({super.key, this.packageId});
 
@@ -58,11 +58,13 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   bool _filled = false;
 
   /// What the package would be as the form stands, asked for after typing
-  /// pauses: its receive line goes under the price, and a discount's price
-  /// goes in the price box. [_liveAsk] drops an answer to an older ask.
+  /// pauses: its lines go under the price, and a discount's price goes in the
+  /// price box. [_liveAsk] drops an answer to an older ask, and [_liveNow] is
+  /// false while [_live] is about the form as it was before.
   Timer? _liveTimer;
   int _liveAsk = 0;
   bool _liveWaiting = false;
+  bool _liveNow = false;
   PackagePreview? _live;
   String? _liveError;
 
@@ -88,10 +90,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
 
   bool _checking = false;
   bool _sending = false;
-  PackagePreview? _preview;
-
-  /// Where Continue scrolls to: the summary is below a phone's screen.
-  final _summary = GlobalKey();
 
   @override
   void dispose() {
@@ -130,12 +128,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     }
   }
 
-  /// Something changed: what Continue showed no longer holds, and the line
-  /// under the price is asked for again once typing pauses.
+  /// Something changed: the lines under the price are asked for again once
+  /// typing pauses.
   void _edited([VoidCallback? change]) {
     setState(() {
       change?.call();
-      _preview = null;
+      _liveNow = false;
+      // An answer still on its way is about the form as it was.
+      _liveAsk++;
       _sportError = null;
       _hoursError = null;
       _discountError = null;
@@ -173,10 +173,11 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   int? _changedWeeks(int weeks) => weeks == _opened?.expiryWeeks ? null : weeks;
   String? get _changedPayout => _payout == _opened?.payout ? null : _payout;
 
-  /// Asks what the package would be as the form stands, for the line under
+  /// Asks what the package would be as the form stands, for the lines under
   /// the price. Nothing is asked, and no line shows, until the sport, the
   /// hours and a price or discount are there.
   Future<void> _askLive() async {
+    _liveTimer?.cancel();
     if (!mounted) return;
     final package = _package;
     final sportId = package?.sportId ?? _sportId;
@@ -216,6 +217,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     if (!mounted || ask != _liveAsk) return;
     setState(() {
       _liveWaiting = false;
+      _liveNow = live != null;
       _live = live;
       _liveError = error;
       if (live != null && _discounted) {
@@ -237,7 +239,11 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     return hours;
   }
 
-  Future<void> _check(CoachPackage? package) async {
+  /// "Add package" and "Save changes": saves what the form holds, once it can
+  /// be saved and the API has said what it means.
+  Future<void> _press(CoachPackage? package) async {
+    // Pressed twice before the button is drawn as off.
+    if (_busy) return;
     final sportId = package?.sportId ?? _sportId;
     final hours = _readHours(package);
     final price = hours == null ? null : _readPrice(hours);
@@ -259,35 +265,47 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     if (sportId == null || hours == null || price == null || weeks == null) {
       return;
     }
-    setState(() => _checking = true);
-    try {
-      final preview = await fetchPackagePreview(
-        ref.read(apiClientProvider),
-        id: package?.id,
-        sportId: package == null ? sportId : null,
-        hours: package == null ? hours : null,
-        price: _changedPrice(price),
-        expiryWeeks: _changedWeeks(weeks),
-        payout: _changedPayout,
-      );
-      if (!mounted) return;
-      setState(() => _preview = preview);
-      bringIntoView(() => _summary.currentContext);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = unreadableAnswer);
-    } finally {
-      if (mounted) setState(() => _checking = false);
+    if (_opened != null &&
+        _changedPrice(price) == null &&
+        _changedWeeks(weeks) == null &&
+        _changedPayout == null) {
+      // Nothing to save: back to the list, as after a save.
+      leaveSaved(context, Routes.settingsPackages);
+      return;
     }
+    final read = parsePackagePriceCents(_price.text, hours);
+    if (!_liveNow) {
+      // Pressed before the lines for the last thing typed were there.
+      setState(() => _checking = true);
+      await _askLive();
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _error = _liveError;
+      });
+      if (!_liveNow || !stillOpen(this)) return;
+    }
+    // A discount just worked out, or a price changed on another phone: the
+    // coach reads the price before it is saved.
+    final now = _live!.priceCents;
+    if (now != read) {
+      setState(() {
+        _price.text = SgFormat.money(now).substring(2);
+        _error =
+            'The price is ${SgFormat.money(now)}. Nothing is saved yet. Press '
+            'again to save it.';
+      });
+      return;
+    }
+    await _save(package);
   }
 
   /// "Use S$784": the suggested price goes in the box, written as a saved
-  /// package's price is, and the package is checked again with it.
-  void _useSuggested(CoachPackage? package, int cents) {
+  /// package's price is, and its lines are asked for.
+  void _useSuggested(int cents) {
     _price.text = SgFormat.money(cents).substring(2);
     _edited();
-    _check(package);
+    _askLive();
   }
 
   /// Runs [call], then goes back to the list. Shows the API's refusal.
@@ -308,7 +326,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       if (saidOnceClosed(this, messenger, e)) return;
       // The package at its price now, under the refusal: one more press saves it.
       if (e is ApiError && e.code == shownChanged) {
-        await _check(package);
+        await _askLive();
         if (!mounted) return;
       }
       setState(() {
@@ -329,7 +347,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final hours = package?.hours ?? _readHours(null)!;
     final price = _readPrice(hours)!;
     final weeks = parsePackageWeeks(_weeks.text)!;
-    final shown = _preview?.shown;
+    final shown = _live?.shown;
     return _send(
       package,
       () => package == null
@@ -408,7 +426,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       );
     }
     _fill(data, package);
-    final preview = _preview;
     final upfrontOpen = data.upfrontAllowed || (package?.upfront ?? false);
     return SettingsPage(
       title: package?.title ?? 'New package',
@@ -421,15 +438,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                 'that renew by themselves. If the price goes up or the credit '
                 'lasts shorter, those students are asked first. Credit '
                 'already bought stays as it is.',
-      action: preview == null
-          ? FilledButton(
-              onPressed: _busy ? null : () => _check(package),
-              child: const Text('Continue'),
-            )
-          : FilledButton(
-              onPressed: _busy ? null : () => _save(package),
-              child: Text(package == null ? 'Add package' : 'Save changes'),
-            ),
+      action: FilledButton(
+        onPressed: _busy ? null : () => _press(package),
+        child: Text(package == null ? 'Add package' : 'Save changes'),
+      ),
       children: [
         if (package == null) ..._sportAndHours(data),
         HcTextField(
@@ -460,9 +472,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           errorText: _priceError,
           onChanged: (_) => _edited(),
         ),
-        if (_liveLine() case final line?) ...[
+        if (_liveLines() case final lines?) ...[
           const SizedBox(height: HiCoachShape.space8),
-          line,
+          Semantics(liveRegion: true, child: lines),
         ],
         const SizedBox(height: HiCoachShape.space16),
         HcTextField(
@@ -533,14 +545,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
             ),
           ],
         ],
-        if (preview != null) ...[
-          const SizedBox(height: HiCoachShape.space24),
-          _PreviewBox(
-            key: _summary,
-            preview: preview,
-            onUse: _busy ? null : (cents) => _useSuggested(package, cents),
-          ),
-        ],
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space12),
           HcRefusal(_error!),
@@ -591,29 +595,47 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     );
   }
 
-  /// The small line under the price: what the coach receives after the fee,
-  /// "Working out what you receive…" while that is on its way, or why the
-  /// price can't be (Joshua, 20 Dec 2026: "a small line below the input
-  /// box"). Null until there is a price to ask about.
-  Widget? _liveLine() {
-    final c = context.colors;
-    // After Continue the same refusal shows lower down; once is enough.
+  /// The small lines under the price: what an hour costs, what the coach earns
+  /// after the fee and the price to charge to earn that much (Joshua, 20 Dec
+  /// 2026 and 1 Jan 2027), or why the price can't be. Null until there is a
+  /// price to ask about.
+  Widget? _liveLines() {
+    final grey = HiCoachText.label.copyWith(color: context.colors.grey);
+    if (_live case final live?) {
+      final suggestion = live.suggestion;
+      // While a new answer is on its way the old lines stay, dimmed and unread
+      // by screen readers, so the form doesn't jump as the coach types.
+      return ExcludeSemantics(
+        excluding: !_liveNow,
+        child: Opacity(
+          opacity: _liveNow ? 1 : 0.5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space4,
+            children: [
+              Text(live.priceLine, style: grey),
+              Text(live.receiveLine, style: grey),
+              if (suggestion != null)
+                PriceSuggestionLine(
+                  suggestion: suggestion,
+                  onUse: _busy || !_liveNow
+                      ? null
+                      : () => _useSuggested(suggestion.cents),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_liveWaiting) return Text(packageWorkingOut, style: grey);
+    // Once the button was pressed the same refusal shows lower down.
     final error = _liveError == _error ? null : _liveError;
-    final (text, color) = switch ((_liveWaiting, error, _live)) {
-      (true, _, _) => (packageWorkingOut, c.grey),
-      (_, final error?, _) => (error, c.danger),
-      (_, _, final live?) => (live.receiveLine, c.grey),
-      _ => (null, c.grey),
-    };
-    if (text == null) return null;
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        text,
-        key: const ValueKey('package-receive-line'),
-        style: HiCoachText.label.copyWith(color: color),
-      ),
-    );
+    return error == null
+        ? null
+        : Text(
+            error,
+            style: HiCoachText.label.copyWith(color: context.colors.danger),
+          );
   }
 
   List<Widget> _sportAndHours(CoachPackages data) {
@@ -699,52 +721,5 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       ],
       const SizedBox(height: HiCoachShape.space24),
     ];
-  }
-}
-
-/// What the package says to a student and the price to charge to receive
-/// the price typed, in the API's sentences.
-class _PreviewBox extends StatelessWidget {
-  const _PreviewBox({super.key, required this.preview, required this.onUse});
-
-  final PackagePreview preview;
-
-  /// Takes the suggested price, in cents; null while it can't be changed.
-  final ValueChanged<int>? onUse;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final suggestion = preview.suggestion;
-    final onUse = this.onUse;
-    return Container(
-      key: const ValueKey('package-preview'),
-      width: double.infinity,
-      padding: const EdgeInsets.all(HiCoachShape.space16),
-      decoration: BoxDecoration(
-        color: c.emerald50,
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space8,
-        children: [
-          Text(
-            preview.title,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
-          // What the coach receives stays under the price, where it was
-          // read while typing.
-          for (final line in [preview.priceLine, preview.termsLine])
-            Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
-          if (suggestion != null)
-            PriceSuggestionLine(
-              suggestion: suggestion,
-              style: HiCoachText.bodyText.copyWith(color: c.ink),
-              onUse: onUse == null ? null : () => onUse(suggestion.cents),
-            ),
-        ],
-      ),
-    );
   }
 }

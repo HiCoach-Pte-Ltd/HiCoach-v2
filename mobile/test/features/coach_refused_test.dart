@@ -153,12 +153,12 @@ void main() {
             await packages.openNew(t, app);
             await packages.tapKey(t, 'package-hours-10');
             await t.enterText(packages.box('package-price'), '750');
-            // The price's own check, as it is typed.
-            await t.pump(const Duration(seconds: 1));
+            // Pressed before the price's own check, which the press then makes.
+            await t.pump();
             return app;
           },
           [],
-          find.text('Continue'),
+          find.text('Add package'),
           'GET',
           'packages/preview',
         ),
@@ -168,7 +168,7 @@ void main() {
             await packages.openNew(t, app);
             await packages.tapKey(t, 'package-hours-10');
             await t.enterText(packages.box('package-price'), '750');
-            await packages.tapText(t, 'Continue');
+            await t.pump(const Duration(seconds: 1));
             return app;
           },
           [],

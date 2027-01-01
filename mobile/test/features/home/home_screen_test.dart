@@ -598,7 +598,7 @@ void main() {
     expect(find.text('Money from lessons shows here.'), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, 'Invite'));
     await t.pumpAndSettle();
-    expect(find.text('Your booking page'), findsOneWidget); // Invite
+    expect(find.text('Invite students'), findsOneWidget); // Invite
   });
 
   // A free day never shows the next lesson under "Today" (Joshua, 12 Dec
@@ -659,7 +659,7 @@ void main() {
     await appWith(home()).pump(t);
     await t.tap(find.bySemanticsLabel('Invite').first);
     await t.pumpAndSettle();
-    expect(find.text('Your booking page'), findsOneWidget); // Invite
+    expect(find.text('Invite students'), findsOneWidget); // Invite
   });
 
   testPhone('one lesson says "1 lesson"', (t) async {

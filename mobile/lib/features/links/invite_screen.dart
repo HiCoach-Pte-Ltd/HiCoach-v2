@@ -272,7 +272,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           'Done',
           onPressed: () => TypedText.of(context)?.leave(context, _leave),
         ),
-        title: 'Your booking page',
+        title: 'Invite students',
       ),
       fill: value != null
           ? null

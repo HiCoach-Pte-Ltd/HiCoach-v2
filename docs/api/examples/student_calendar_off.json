@@ -1,6 +1,6 @@
 {
   "title": "Google Calendar",
-  "intro": "Your lessons go into a calendar called HiCoach in your Google Calendar, and your coach's booking page shows the times you're busy. HiCoach sees only when you're busy, never what your events are.",
+  "intro": "Your lessons show in Google Calendar, and times you're busy are marked when you book. HiCoach sees only those times, never what your events are.",
   "available": false,
   "state": "not_connected",
   "status_line": "Not connected",
@@ -16,7 +16,7 @@
   "web_url": "https://hicoach.app/account/calendar",
   "apple": {
     "title": "Apple Calendar",
-    "line": "Your lessons go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and your coach's booking page shows the times you're busy. Only when you're busy leaves your iPhone, never what your events are.",
+    "line": "Your lessons show in Apple Calendar, and times you're busy are marked when you book. HiCoach sees only those times, never what your events are.",
     "changes_line": "Changes reach Apple Calendar while HiCoach is open on this iPhone.",
     "use_label": "Use Apple Calendar",
     "row_label": "Calendar",

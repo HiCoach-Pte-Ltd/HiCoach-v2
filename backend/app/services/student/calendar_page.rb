@@ -35,7 +35,7 @@ module Student
 
     # The card on the lesson page (or home) after a student's first booking.
     OFFER_TITLE = "Add your lessons to Google Calendar".freeze
-    OFFER_LINE = "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.".freeze
+    OFFER_LINE = "Your lessons show in your calendar, and times you're busy are marked when you book.".freeze
 
     OFFER_BUTTON = "Connect Google Calendar".freeze
     # The iPhone's card (spec, slice 9's choice 15): the app asks the phone for a calendar instead of Google.
@@ -80,8 +80,8 @@ module Student
     def apple_on? = @phone.present?
 
     def intro
-      "Your lessons go into a calendar called HiCoach in your Google Calendar, and your coach's booking page " \
-        "shows the times you're busy. HiCoach sees only when you're busy, never what your events are."
+      "Your lessons show in Google Calendar, and times you're busy are marked when you book. " \
+        "HiCoach sees only those times, never what your events are."
     end
 
     # The short line beside "Google Calendar" on the app's Account tab, with its state: "apple" with
@@ -109,15 +109,12 @@ module Student
 
     # The web page's heading and the line under it: Apple Calendar's while it is on, else Google's. The page is
     # read in a browser, so its lines say "your iPhone" where the app's say "this iPhone".
-    WEB_APPLE_LINE = "Your lessons go into a calendar called HiCoach in Apple's Calendar app on your iPhone, and your " \
-                     "coach's booking page shows the times you're busy. Only when you're busy leaves your iPhone, never what " \
-                     "your events are.".freeze
     WEB_STUDENT_OFF_LINE = "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops " \
                            "showing when you're busy.".freeze
     WEB_COACH_OFF_LINE = "Your coming lessons leave Apple Calendar on your iPhone, and times you're busy stop blocking " \
                          "lesson times.".freeze
     def heading = shown == "apple" ? PhoneCalendars::Section::TITLE : title
-    def heading_line = shown == "apple" ? WEB_APPLE_LINE : intro
+    def heading_line = shown == "apple" ? PhoneCalendars::Section::STUDENT_LINE : intro
     # What turning Apple Calendar off does (a coach's words for a login that coaches).
     # A browser can't see what is in the calendar on the iPhone, so it always says what else goes.
     def turn_off_line = "#{@user.coach_profile ? WEB_COACH_OFF_LINE : WEB_STUDENT_OFF_LINE} #{PhoneCalendars::Section::OWN_EVENTS_LINE}"
