@@ -517,9 +517,12 @@ void main() {
     }
     expect(previews(app), hasLength(1));
     await tapText(t, 'Add package');
-    expect(previews(app).last.queryParameters['price_cents'], '90000');
-    final added = app.requestsTo('POST', _list).single.data as Map;
-    expect(added['price_cents'], 90000);
+    final sent = app.adapter.requests;
+    final added = app.requestsTo('POST', _list).single;
+    expect((added.data as Map)['price_cents'], 90000);
+    final checked = previews(app).last;
+    expect(checked.queryParameters['price_cents'], '90000');
+    expect(sent.indexOf(checked), lessThan(sent.indexOf(added)));
   });
 
   testPhone('a discount pressed before its price is there shows the price, and '
