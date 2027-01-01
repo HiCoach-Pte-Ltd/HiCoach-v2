@@ -91,9 +91,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   bool _checking = false;
   bool _sending = false;
 
-  /// The lines under the price, to scroll back to.
-  final _details = GlobalKey();
-
   @override
   void dispose() {
     _liveTimer?.cancel();
@@ -276,9 +273,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       leaveSaved(context, Routes.settingsPackages);
       return;
     }
+    final read = parsePackagePriceCents(_price.text, hours);
     if (!_liveNow) {
       // Pressed before the lines for the last thing typed were there.
-      final read = _live?.priceCents;
       setState(() => _checking = true);
       await _askLive();
       if (!mounted) return;
@@ -287,11 +284,18 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         _error = _liveError;
       });
       if (!_liveNow || !stillOpen(this)) return;
-      // A discount's price is the API's: the coach reads it before it is saved.
-      if (_discounted && _live?.priceCents != read) {
-        bringIntoView(() => _details.currentContext);
-        return;
-      }
+    }
+    // A discount just worked out, or a price changed on another phone: the
+    // coach reads the price before it is saved.
+    final now = _live!.priceCents;
+    if (now != read) {
+      setState(() {
+        _price.text = SgFormat.money(now).substring(2);
+        _error =
+            'The price is ${SgFormat.money(now)}. Nothing is saved yet. Press '
+            'again to save it.';
+      });
+      return;
     }
     await _save(package);
   }
@@ -470,7 +474,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ),
         if (_liveLines() case final lines?) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Semantics(key: _details, liveRegion: true, child: lines),
+          Semantics(liveRegion: true, child: lines),
         ],
         const SizedBox(height: HiCoachShape.space16),
         HcTextField(

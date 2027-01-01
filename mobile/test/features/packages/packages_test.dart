@@ -79,6 +79,12 @@ const _students = {
   ],
 };
 
+/// The price typed, as the API answers it.
+Map<String, Object?> _asTyped(RequestOptions o) => {
+  if (o.queryParameters['price_cents'] case final String cents)
+    'price_cents': int.parse(cents),
+};
+
 /// Records what the app asked to copy, open or share.
 class _FakeSharing implements Sharing {
   @override
@@ -154,7 +160,10 @@ TestApp packagesApp({
           'links': [_links.last],
         }),
       ),
-      ('GET', '/api/v1/coach/packages/preview') => jsonReply(200, _preview()),
+      ('GET', '/api/v1/coach/packages/preview') => jsonReply(
+        200,
+        _preview(_asTyped(o)),
+      ),
       ('POST', '/api/v1/coach/packages') => jsonReply(201, packagesWith()),
       ('PATCH', '/api/v1/coach/packages/$_package') => jsonReply(
         200,
@@ -500,9 +509,12 @@ void main() {
     final gate = Completer<void>();
     final app = packagesApp(
       replies: {
-        ('GET', '$_list/preview'): (_) async {
+        ('GET', '$_list/preview'): (o) async {
           await gate.future;
-          return jsonReply(200, _preview(_nothingSuggested));
+          return jsonReply(
+            200,
+            _preview({..._nothingSuggested, ..._asTyped(o)}),
+          );
         },
       },
     );
@@ -543,9 +555,36 @@ void main() {
     await tapText(t, 'Add package');
     expect(app.requestsTo('POST', _list), isEmpty);
     expect(t.widget<TextField>(box('package-price')).controller!.text, '720');
-    expect(find.text(_receives).hitTestable(), findsOneWidget);
+    expect(
+      find
+          .text(
+            'The price is S\$720. Nothing is saved yet. Press again to save it.',
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
     await tapText(t, 'Add package');
     expect(app.requestsTo('POST', _list), hasLength(1));
+  });
+
+  testPhone('a price changed on another phone is shown before other changes '
+      'are saved', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '$_list/preview'): (_) => jsonReply(
+          200,
+          _preview({..._nothingSuggested, 'price_cents': 90000}),
+        ),
+      },
+    );
+    await openSaved(t, app);
+    await t.enterText(box('package-weeks'), '30');
+    await tapText(t, 'Save changes');
+    expect(app.requestsTo('PATCH', '$_list/$_package'), isEmpty);
+    expect(t.widget<TextField>(box('package-price')).controller!.text, '900');
+    expect(find.textContaining('The price is S\$900.'), findsOneWidget);
+    await tapText(t, 'Save changes');
+    expect(app.requestsTo('PATCH', '$_list/$_package'), hasLength(1));
   });
 
   // Joshua, 20 Dec 2026: "a small line below the input box".
