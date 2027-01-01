@@ -380,7 +380,7 @@ class LiveSetupTest < ActiveSupport::TestCase
       end
     end
     # These read a setting by a name they are given. The names, by hand:
-    assert_equal %w[client_ids.rb contact_scrub.rb files.rb sandbox_checks.rb server_settings.rb v1_import.rake], elsewhere.uniq.sort
+    assert_equal %w[client_ids.rb contact_scrub.rb files.rb rehearsal_site.rb sandbox_checks.rb server_settings.rb v1_import.rake], elsewhere.uniq.sort
     read += %w[GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS HICOACH_STAGING AIRWALLEX_LIVE AIRWALLEX_CLIENT_ID AIRWALLEX_API_KEY] +
             ServerSettings::EVERYWHERE + ServerSettings::LIVE
 
