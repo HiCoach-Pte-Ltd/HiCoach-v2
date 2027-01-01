@@ -10,6 +10,12 @@
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
 <%= render "admin/shared/shared_whatsapp", user: user %>
+<%# Only on the site with the old app's data copy (RehearsalSite). %>
+<% if RehearsalSite.on? && !Identity::Access.refused?(user) %>
+  <section class="admin-card">
+    <%= button_to "See HiCoach as #{user.name} (new tab)", open_as_admin_student_path(user), class: "admin-button admin-button-secondary", form: { target: "_blank" } %>
+  </section>
+<% end %>
 
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 

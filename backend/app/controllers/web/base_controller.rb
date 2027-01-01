@@ -200,7 +200,8 @@ module Web
     def ask_first
       if current_user&.parent_needed then "web/shared/parent_takes_over"
       elsif current_user&.name_needed then "web/shared/your_name"
-      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
+      # Not on the rehearsal site, where the import takes everybody's number away.
+      elsif current_user && current_user.whatsapp_number.blank? && !RehearsalSite.on? then "web/shared/whatsapp_number"
       end
     end
 

@@ -348,7 +348,7 @@ Do them in this order. After each one, copy what is printed between the two blan
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
    The note "dates to come on which a coach had other hours in v1" has a line for each date whose hours didn't move, with the v2 coach id. Who
-   it is can't be seen here, because nobody can sign in to this site's admin panel. It can in the rehearsal on the live server: `docs/deploy/cutover.md`, "The rehearsal, in clicks", line 8.
+   it is can be seen in this site's admin panel ("Opening the rehearsal site", below), and in the rehearsal on the live server: `docs/deploy/cutover.md`, "The rehearsal, in clicks", line 8.
 
 6. Whose credit in v1 didn't move. It writes nothing. Do it after step 5 when the check has a note "credit in v1 that didn't move".
 
@@ -395,8 +395,7 @@ Each "Step:" line says how many seconds the step took. Those go into the table i
 
 **Keeping a few addresses.** The import replaces every email address unless a secret named
 `rehearsal-keep-emails` exists, holding up to 5 addresses separated by commas. It is not needed for
-the steps above. Ask Claude for the Cloud Shell block if you want to sign in to the rehearsal site
-as yourself.
+the steps above, nor for signing in.
 
 Seen on the real runs: the job reaches the database over the private network, and its lines show in the
 log within 15 seconds of its end. To confirm on screen: that `db:schema:load` (`empty`) is allowed for
@@ -404,29 +403,31 @@ the login `v2_rehearsal`.
 
 ## Opening the rehearsal site
 
-The rehearsal v2 holds the import of 22 Dec 2026, but there is no way to sign in to the site yet. One page shows that the site and its database work:
+Built 1 Jan 2027, not yet run on Google. Only Joshua gets in. Google refuses everybody else before the site is reached, and the site
+then asks for a code that only Cloud Shell shows. **Never give anybody this code or a screenshot of these pages: the people are real.**
 
-**1.** In Cloud Shell, paste this line and press Enter. Leave it running.
+1. In Cloud Shell, with the newest script ("Running the import", step 1), and with the database switched on (`bash rehearsal.sh start`):
 
-```sh
-gcloud run services proxy hicoach-backend-rehearsal --region asia-southeast1 --port 8080
-```
+   ```bash
+   bash rehearsal.sh open
+   ```
 
-What you should see: a line saying it is listening on port 8080 (to confirm on screen). The first time, it may ask to install a small part of Google's tools; answer `Y`.
+   What you should see: your sign-in code, then a line that it proxies to the site. If it asks to install something, type `y`. Leave it running.
 
-**2.** Click "Web Preview" at the top right of Cloud Shell, then "Preview on port 8080" (to confirm on screen).
+2. Press **Web Preview** at the top right of Cloud Shell, then **Preview on port 8080** (to confirm on screen).
+3. In the new tab, paste the code and press **Sign in**.
+4. To check people: **Students**, **Coaches** and **Lessons** at the top. On a student's page, **See HiCoach as** opens HiCoach as that
+   student sees it, in a new tab. On a coach's page, **Booking page** opens the page students book on.
+5. To stop: in Cloud Shell press Ctrl and C, then `bash rehearsal.sh stop`.
 
-**3.** In the new tab, add `/up` to the end of the address and press Enter.
+What you press there changes the copy only. Nobody is emailed or charged, and the old app isn't touched ("What the rehearsal site is
+given", below). Email addresses are made up and phone numbers are empty, because the import replaces them. Photos are missing, and
+buttons for cards and payouts don't work. The coach app itself can't be opened on the copy. After `import empty` or a new `import write`, sign in again.
 
-What you should see: a plain green page.
+If step 3 shows "Forbidden", the Google account in Cloud Shell isn't the one that ran `bash rehearsal.sh site`.
 
-**4.** Back in Cloud Shell, press Ctrl and C to stop.
-
-Signing in to the site through this door has not been tried and may be refused. The site compares the
-address in the browser with its own before it accepts a form, and through this door the two differ. That
-isn't built ("Not built yet", below).
-
-Anyone else who finds the site's address gets "Forbidden" from Google before the site is reached.
+How it is kept to this site: `backend/app/services/rehearsal_site.rb`. Only here are the address of a form and the site's own not
+compared, because Cloud Shell shows the site under another address; the form's own token is still asked for.
 
 ## Between rehearsals
 
@@ -435,6 +436,7 @@ bash rehearsal.sh stop      # the database machine off; only its storage is bill
 bash rehearsal.sh start     # on again, about 11 minutes (seen 17 Dec 2026)
 bash rehearsal.sh status    # what exists, and the numbers Claude asks for
 bash rehearsal.sh site      # put the test site's newest code on the rehearsal site
+bash rehearsal.sh open      # your sign-in code, and the way to the site ("Opening the rehearsal site", above)
 bash rehearsal.sh import dry   # one step of the v1 import ("Running the import", above)
 bash rehearsal.sh counts    # the count queries of the v1 findings, on v1_copy (below)
 ```
@@ -498,6 +500,7 @@ Given, and nothing else:
 | `HICOACH_DATABASE_PASSWORD` | The site login's password, from Secret Manager (`backend/config/database.yml`). |
 | `SECRET_KEY_BASE`, `DEVISE_JWT_SECRET_KEY`, and the three `ACTIVE_RECORD_ENCRYPTION_` keys | The site's own keys, made new for the rehearsal. They are not the test site's and not v1's. |
 | `HICOACH_REHEARSAL_DATABASE` | The name of the site's own database, `v2_rehearsal`. It is how the import knows to replace every contact here, and it reaches no outside service (`backend/app/services/import/v1/contact_scrub.rb`). Added to the script on 12 Dec 2026; the site has it once `bash rehearsal.sh site` has run. |
+| `REHEARSAL_SIGN_IN_CODE` | What Joshua types to sign in, from Secret Manager. `bash rehearsal.sh site` makes it the first time. Added 1 Jan 2027. |
 
 Not given:
 
@@ -512,7 +515,7 @@ Not given:
 | Push notifications | `FCM_PROJECT` | No push leaves the server. | `backend/app/services/push.rb` |
 | Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb` |
 | The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake` |
-| Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Staff can't sign in to the admin panel on the rehearsal site yet. | `backend/app/controllers/web/base_controller.rb`, `backend/app/controllers/admin/base_controller.rb` |
+| Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Joshua signs in with a code ("Opening the rehearsal site"), and staff can't. | `backend/app/controllers/web/base_controller.rb`, `backend/app/controllers/admin/base_controller.rb` |
 | Links to the site | `WEB_BASE_URL`, `CORS_ORIGINS`, `ADMIN_HOST` | A link the site builds points at hicoach.app. Nothing is sent, so no such link leaves the site. | `backend/app/services/web_address.rb` |
 | The v1 copy | `V1_DATABASE_URL` | The site doesn't know where the v1 copy is. Only the import will be told. | `backend/lib/tasks/v1_import.rake` |
 
@@ -545,7 +548,7 @@ These come in the next pull requests. The script marks the place of each with th
 1. Built 21 Dec 2026, as a command and not a GitHub button: `bash rehearsal.sh import` ("Running the import", above). Run on Google Cloud on 21 and 22 Dec 2026.
 2. Built 12 Dec 2026: replacing every email address and phone number in the rehearsal v2. The import does it itself ("The import replaces every contact", above). Run on Google Cloud on 22 Dec 2026.
 3. Putting new code on the rehearsal site from GitHub. Until then, `bash rehearsal.sh site` copies the test site's.
-4. Signing in to the rehearsal site, for Joshua and for staff.
+4. Built 1 Jan 2027: signing in to the rehearsal site, for Joshua only ("Opening the rehearsal site", above). Not yet run on Google.
 
 ## To confirm on screen, and not checked
 
@@ -559,7 +562,7 @@ checked against the help text built into `gcloud` 570.0.0.
 5. That Cloud SQL's import accepts the file `pg_restore` writes, and stops at the first error. Newer `pg_restore` releases add two lines for another tool (`\restrict` and `\unrestrict`). They came with PostgreSQL's updates of August 2025 (13.22, 14.19, 15.14, 16.10 and 17.6). The script takes those two out before the file goes to Cloud SQL; tried on a made-up backup with `pg_restore` 16.15.
 6. That a site whose traffic all goes into a network with no way out can still start. If it can't, `setup` shows an error at "The rehearsal site" and everything else is made.
 7. That the one-time upload link works with its "only if no file is there" rule. By hand only.
-8. `gcloud run services proxy` in Cloud Shell, and whether the site accepts a sign-in through it.
+8. `gcloud run services proxy` in Cloud Shell, and whether the site accepts a sign-in through it. Tried on Claude's machine only, behind a stand-in for Cloud Shell's address.
 9. That deleting the network's link to Cloud SQL works straight after the machine is deleted.
 10. The monthly cost. Billing shows the real figure after the first week.
 11. That Cloud Shell's `gcloud` waits without a limit with `gcloud sql operations wait --timeout=unlimited`, and that a load started with `--async` prints the name of its operation. Both are in `gcloud` 570.0.0's help. The 10-minute limit they replace could not be reproduced on a developer machine.

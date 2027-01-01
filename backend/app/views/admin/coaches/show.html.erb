@@ -12,7 +12,7 @@
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). A shut account's page is shut too. %>
-  <% unless Identity::Access.refused?(user) %><a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·<% end %>
+  <% unless Identity::Access.refused?(user) %><a href="<%= RehearsalSite.on? ? "/#{@coach.slug}" : WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·<% end %>
   <%= link_to "Their lessons", admin_lessons_path(person: user.id) %> ·
   <%= link_to "Their chats", admin_chats_path(view: "all", person: user.id) %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(@coach.created_at) %></p>

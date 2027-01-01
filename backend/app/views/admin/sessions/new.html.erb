@@ -1,4 +1,16 @@
 <% content_for :title, "Sign in" %>
+<% if RehearsalSite.on? %>
+<section class="admin-card admin-sign-in">
+  <h1 class="admin-title">Sign in to the old app's data copy</h1>
+  <%= form_with url: admin_rehearsal_sign_in_path, class: "admin-stack-form" do %>
+    <label class="admin-field">
+      <span class="admin-label">Code from Cloud Shell</span>
+      <input type="text" name="code" required autofocus autocomplete="off" autocapitalize="none" spellcheck="false">
+    </label>
+    <button type="submit" class="admin-button">Sign in</button>
+  <% end %>
+</section>
+<% else %>
 <section class="admin-card admin-sign-in">
   <h1 class="admin-title">Sign in to HiCoach admin</h1>
   <p class="admin-hint">Use your @<%= StaffMember.domain %> Google account. You need to be on the staff list.</p>
@@ -36,3 +48,4 @@
     };
   })();
 </script>
+<% end %>
