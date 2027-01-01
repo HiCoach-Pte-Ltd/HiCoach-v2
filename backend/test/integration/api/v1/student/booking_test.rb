@@ -291,10 +291,10 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   end
 
   GOOGLE_OFFER = { "google" => true, "title" => "Add your lessons to Google Calendar",
-                   "line" => "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.",
+                   "line" => "Your lessons show in your calendar, and times you're busy are marked when you book.",
                    "button_label" => "Connect Google Calendar" }.freeze
   IPHONE_OFFER = { "title" => "Add your lessons to your calendar",
-                   "line" => "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.",
+                   "line" => "Your lessons show in your calendar, and times you're busy are marked when you book.",
                    "button_label" => "Choose a calendar" }.freeze
 
   test "a first booking with nothing connected carries the calendar card: Google's words while Google is on" do

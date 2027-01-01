@@ -211,7 +211,7 @@ void main() {
       'Photo and showcase video',
       'Sports and rates',
       'Weekly hours',
-      'Booking page',
+      'Invite students',
     ]) {
       expect(find.text(row), findsOneWidget);
     }

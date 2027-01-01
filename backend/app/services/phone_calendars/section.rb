@@ -6,10 +6,10 @@ module PhoneCalendars
   # connection belongs to the sign-in it was turned on in.
   class Section
     TITLE = "Apple Calendar".freeze
-    COACH_LINE = "Your lessons and group classes go into a calendar called HiCoach in Apple's Calendar app on this iPhone, " \
-                 "and times you're busy can't be booked. Only when you're busy leaves your iPhone, never what your events are.".freeze
-    STUDENT_LINE = "Your lessons go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and your coach's " \
-                   "booking page shows the times you're busy. Only when you're busy leaves your iPhone, never what your events are.".freeze
+    COACH_LINE = "Your lessons show in Apple Calendar, and students can't book the times you're busy in the calendars you tick. " \
+                 "HiCoach sees only those times, never what your events are.".freeze
+    STUDENT_LINE = "Your lessons show in Apple Calendar, and times you're busy are marked when you book. " \
+                   "HiCoach sees only those times, never what your events are.".freeze
     CHANGES_LINE = "Changes reach Apple Calendar while HiCoach is open on this iPhone.".freeze
     USE_LABEL = "Use Apple Calendar".freeze
     # The Settings or Account row's name on an iPhone; elsewhere it stays "Google Calendar".

@@ -38,16 +38,12 @@ class PriceSuggestionLine extends StatelessWidget {
     super.key,
     required this.suggestion,
     required this.onUse,
-    this.style,
   });
 
   final PriceSuggestion suggestion;
 
   /// Null while the price can't be changed (something is being sent).
   final VoidCallback? onUse;
-
-  /// The sentence's style; the helper style under a field when left out.
-  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -58,10 +54,7 @@ class PriceSuggestionLine extends StatelessWidget {
       runSpacing: HiCoachShape.space4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          suggestion.line,
-          style: style ?? HiCoachText.label.copyWith(color: c.grey),
-        ),
+        Text(suggestion.line, style: HiCoachText.label.copyWith(color: c.grey)),
         OutlinedButton(onPressed: onUse, child: Text(suggestion.useLabel)),
       ],
     );

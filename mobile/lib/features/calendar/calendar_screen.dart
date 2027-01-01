@@ -335,8 +335,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   static const _googleLine =
-      'Times you\'re busy in Google Calendar can\'t be booked. HiCoach '
-      'only sees that you\'re busy, never what your events are.';
+      'Your lessons show in Google Calendar, and students can\'t book the '
+      'times you\'re busy in the calendars you tick. HiCoach sees only those '
+      'times, never what your events are.';
 
   List<Widget> _notConnected(CalendarPage page) {
     final c = context.colors;

@@ -12,7 +12,7 @@
   "calendar_label": "Google Calendar connected",
   "apple": {
     "title": "Apple Calendar",
-    "line": "Your lessons and group classes go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and times you're busy can't be booked. Only when you're busy leaves your iPhone, never what your events are.",
+    "line": "Your lessons show in Apple Calendar, and students can't book the times you're busy in the calendars you tick. HiCoach sees only those times, never what your events are.",
     "changes_line": "Changes reach Apple Calendar while HiCoach is open on this iPhone.",
     "use_label": "Use Apple Calendar",
     "row_label": "Calendar",

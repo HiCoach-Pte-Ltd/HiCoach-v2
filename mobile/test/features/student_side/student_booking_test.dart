@@ -401,8 +401,8 @@ void main() {
     const google = (
       title: 'Add your lessons to Google Calendar',
       line:
-          "Your lessons go into a calendar called HiCoach, and the booking "
-          "page shows when you're busy.",
+          "Your lessons show in your calendar, and times you're busy are "
+          "marked when you book.",
       buttonLabel: 'Connect Google Calendar',
     );
     final iphone = (
@@ -3778,8 +3778,8 @@ void main() {
     const googleTitle = 'Add your lessons to Google Calendar';
     const iphoneTitle = 'Add your lessons to your calendar';
     const line =
-        "Your lessons go into a calendar called HiCoach, and the booking page "
-        "shows when you're busy.";
+        "Your lessons show in your calendar, and times you're busy are marked "
+        "when you book.";
     const connect = 'Connect Google Calendar';
     const choose = 'Choose a calendar';
 

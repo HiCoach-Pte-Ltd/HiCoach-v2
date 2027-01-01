@@ -52,8 +52,8 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_equal now.iso8601, apple["server_time"]
     assert_equal [ "Apple Calendar connected", false ], [ body["calendar_label"], body["connected"] ]
     assert_equal [ "Apple Calendar", true, true, now.iso8601, nil ], apple.values_at("title", "on", "on_this_iphone", "busy_read_at", "other_iphone")
-    assert_equal "Your lessons and group classes go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and times " \
-                 "you're busy can't be booked. Only when you're busy leaves your iPhone, never what your events are.", apple["line"]
+    assert_equal "Your lessons show in Apple Calendar, and students can't book the times you're busy in the calendars you tick. " \
+                 "HiCoach sees only those times, never what your events are.", apple["line"]
     assert_equal "Changes reach Apple Calendar while HiCoach is open on this iPhone.", apple["changes_line"]
     assert_equal "Busy times last sent from your iPhone on Sat 12 Dec, 8:45 am.", apple["busy_line"]
     assert_equal [ "Use Apple Calendar", "Calendar", "Calendars that block lesson times" ], apple.values_at("use_label", "row_label", "blocks_label")
@@ -153,8 +153,8 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_response :ok
     apple = body["apple"]
     assert_equal [ true, true, nil, nil ], apple.values_at("on", "on_this_iphone", "other_iphone", "blocks_label")
-    assert_equal "Your lessons go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and your coach's booking page " \
-                 "shows the times you're busy. Only when you're busy leaves your iPhone, never what your events are.", apple["line"]
+    assert_equal "Your lessons show in Apple Calendar, and times you're busy are marked when you book. " \
+                 "HiCoach sees only those times, never what your events are.", apple["line"]
     assert_equal "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy.",
                  apple.dig("turn_off", "line")
     # Its state says Apple Calendar is on; Google's part is the switched-off one here (no Google keys).
@@ -221,9 +221,7 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     get PAGE
     assert_select "title", "Apple Calendar · HiCoach"
     assert_select "h1", "Apple Calendar"
-    assert_includes response.body, ERB::Util.html_escape("Your lessons go into a calendar called HiCoach in Apple's Calendar " \
-                                                         "app on your iPhone, and your coach's booking page shows the times " \
-                                                         "you're busy.")
+    assert_includes response.body, ERB::Util.html_escape("Your lessons show in Apple Calendar, and times you're busy are marked when you book.")
     assert_not_includes response.body, "in your Google Calendar"
     assert_not_includes response.body, "this iPhone"
     assert_select "#calendar-state", text: "Apple Calendar is on, on your iPhone."
