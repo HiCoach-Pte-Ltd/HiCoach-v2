@@ -6,11 +6,10 @@ class RehearsalSignInTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
 
   CODE = "0123456789abcdef".freeze
-  SETTINGS = { "HICOACH_REHEARSAL_DATABASE" => ApplicationRecord.connection.current_database, "REHEARSAL_SIGN_IN_CODE" => CODE,
-               "AIRWALLEX_LIVE" => nil, "HICOACH_STAGING" => nil }.freeze
 
   def rehearsal(**changes)
-    settings = SETTINGS.merge(changes.transform_keys(&:to_s))
+    settings = { "HICOACH_REHEARSAL_DATABASE" => ApplicationRecord.connection.current_database, "REHEARSAL_SIGN_IN_CODE" => CODE,
+                 "AIRWALLEX_LIVE" => nil, "HICOACH_STAGING" => nil }.merge(changes.transform_keys(&:to_s))
     before = ENV.to_h.slice(*settings.keys)
     settings.each { |name, value| ENV[name] = value }
     yield
