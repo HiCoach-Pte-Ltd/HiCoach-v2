@@ -51,7 +51,7 @@ dependencies:
   # The coach's photo and showcase video (slice 6): picking them, cropping the
   # photo square, and reading the video's length.
   image_picker: ^1.2.4
-  image: ^4.13.1
+  image: ^4.15.1
   video_player: ^2.14.1
   # The live connection an open chat keeps (slice 10), on phones and in the
   # browser.
