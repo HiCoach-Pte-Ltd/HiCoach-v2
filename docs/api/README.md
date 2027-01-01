@@ -1722,7 +1722,7 @@ What shows under an hourly rate as the coach types it (spec, "Showing the fee wh
 
 Query: `rate_cents`, whole cents from 104 to 100000 (`422 invalid_rate` otherwise; the app then shows no lines), and `per=student` for a group class rate. `lesson=<id>` for the price of one of the coach's own booked lessons ("Edit details"): the line is then at the fee that lesson was booked at, and `advice_line`, `suggested_cents` and `use_label` are null, because its price can only go down (`422 invalid_rate` above the lesson's own price, `404` for a lesson that isn't theirs). `200`, example `docs/api/examples/coach_price_advice.json`:
 
-- `receive_line`: one payment for a one-hour lesson, because the S$1 is taken on each payment whatever the lesson's length. "For a 1-hour lesson you receive S$76.12 after HiCoach's S$3.88 fee (3.6% + S$1)." With `per=student`: "From each student in a 1-hour class you receive S$76.12 after HiCoach's S$3.88 fee (3.6% + S$1)."
+- `receive_line`: one payment for a one-hour lesson, because the S$1 is taken on each payment whatever the lesson's length. "Net earnings after fees: S$76.12 for 1 hour". With `per=student`: "Net earnings after fees: S$76.12 from each student for 1 hour".
 - `advice_line`, `suggested_cents`, `use_label`: the rate typed is taken as what the coach wants to receive. "To receive S$80, charge S$85.", `8500`, "Use S$85": the next whole dollar that brings at least that much. All three are `null` when that rate would pass S$1,000.
 
 ### Packages: GET /api/v1/coach/packages, GET /api/v1/coach/packages/preview, POST /api/v1/coach/packages, PATCH /api/v1/coach/packages/:id, DELETE /api/v1/coach/packages/:id

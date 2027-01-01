@@ -16,6 +16,7 @@ class HcTextField extends StatefulWidget {
   const HcTextField({
     super.key,
     required this.label,
+    this.spoken,
     required this.controller,
     this.keyboardType,
     this.textInputAction,
@@ -34,6 +35,10 @@ class HcTextField extends StatefulWidget {
   });
 
   final String label;
+
+  /// The box's name for a screen reader, where [label] needs the words around
+  /// it to be clear. [label] when left out.
+  final String? spoken;
   final TextEditingController controller;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -121,7 +126,7 @@ class _HcTextFieldState extends State<HcTextField>
         BoxErrorSaid(
           widget.errorText,
           child: Semantics(
-            label: widget.label,
+            label: widget.spoken ?? widget.label,
             child: TextField(
               controller: widget.controller,
               focusNode: focus,

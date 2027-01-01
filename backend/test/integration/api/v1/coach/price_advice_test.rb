@@ -18,7 +18,7 @@ class CoachPriceAdviceApiTest < ActionDispatch::IntegrationTest
   test "a group class rate is worded for each student" do
     advice(rate_cents: 5000, per: "student")
     assert_response :ok
-    assert_equal [ "From each student in a 1-hour class you receive S$47.20 after HiCoach's S$2.80 fee (3.6% + S$1).",
+    assert_equal [ "Net earnings after fees: S$47.20 from each student for 1 hour",
                    "To receive S$50 from each student, charge S$53.", 5300, "Use S$53" ],
                  body.values_at("receive_line", "advice_line", "suggested_cents", "use_label")
   end
@@ -27,7 +27,7 @@ class CoachPriceAdviceApiTest < ActionDispatch::IntegrationTest
     lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
     advice(rate_cents: 6000, lesson: lesson.id)
     assert_response :ok
-    assert_equal({ "receive_line" => "For a 1-hour lesson you receive S$56.84 after HiCoach's S$3.16 fee (3.6% + S$1).",
+    assert_equal({ "receive_line" => "Net earnings after fees: S$56.84 for 1 hour",
                    "advice_line" => nil, "suggested_cents" => nil, "use_label" => nil }, body)
 
     # A price above the lesson's own can't be saved, so nothing is said of it.

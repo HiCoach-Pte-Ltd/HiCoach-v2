@@ -231,7 +231,7 @@ class _RateAdviceState extends ConsumerState<RateAdvice> {
             children: [
               Text(
                 advice.receiveLine,
-                style: HiCoachText.label.copyWith(color: c.ink),
+                style: HiCoachText.label.copyWith(color: c.grey),
               ),
               if (suggestion != null)
                 PriceSuggestionLine(

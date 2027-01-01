@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/settings/price_models.dart';
 import 'package:hi_coach/features/settings/rates_screen.dart'
     show classRatesLine;
@@ -132,10 +133,17 @@ Future<void> openClassRates(WidgetTester t, TestApp app) async {
   await t.pumpAndSettle();
 }
 
-Finder classRateBox(int students) => find.descendant(
-  of: find.byKey(ValueKey('class-rate-$students')),
-  matching: find.byType(TextField),
-);
+Finder classRateBox(int students, {String label = 'Each student'}) =>
+    find.descendant(
+      of: find.descendant(
+        of: find.byKey(ValueKey('class-rate-$students')),
+        matching: find.widgetWithText(HcTextField, label),
+      ),
+      matching: find.byType(TextField),
+    );
+
+Finder wholeClassBox(int students) =>
+    classRateBox(students, label: 'Whole class');
 
 /// The sports example, with tennis's class rates replaced.
 Map<String, dynamic> sportsWithClassRates(List<Map<String, int>>? rates) {
@@ -714,6 +722,73 @@ void main() {
       });
       // Back on Sports and rates.
       expect(find.text('Add another sport'), findsOneWidget);
+    });
+
+    testPhone('are typed for each student or for the whole class', (t) async {
+      final app = ratesApp();
+      await openClassRates(t, app);
+      String text(Finder box) => t.widget<TextField>(box).controller!.text;
+      // The saved rates, S$60 and S$50 each.
+      expect(text(wholeClassBox(2)), '120');
+      expect(text(wholeClassBox(3)), '150');
+
+      await t.enterText(classRateBox(2), '65.50');
+      await t.pump();
+      expect(text(wholeClassBox(2)), '131');
+      await t.enterText(wholeClassBox(2), '130');
+      await t.pump();
+      expect(text(classRateBox(2)), '65');
+      // Another class size keeps its own.
+      expect(text(classRateBox(3)), '50');
+
+      // Emptied, or not an amount: the other box doesn't keep an old price.
+      await t.enterText(wholeClassBox(3), '');
+      await t.pump();
+      expect(text(classRateBox(3)), '');
+      await t.enterText(classRateBox(3), 'abc');
+      await t.pump();
+      expect(text(wholeClassBox(3)), '');
+
+      // Everybody pays the same cents, and never more than the coach typed.
+      await t.enterText(wholeClassBox(3), '100');
+      await t.pump();
+      expect(text(wholeClassBox(3)), '100');
+      expect(text(classRateBox(3)), '33.33');
+      const uneven =
+          r"S$100 doesn't split evenly. Each student pays S$33.33, so the "
+          r'class pays S$99.99.';
+      expect(find.text(uneven), findsOneWidget);
+
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath).single.data, {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 6500},
+          {'students': 3, 'hourly_rate_cents': 3333},
+        ],
+        'changed': [2, 3],
+      });
+    });
+
+    testPhone('a price for each student that is suggested changes the whole '
+        "class's too", (t) async {
+      await openClassRates(t, ratesApp());
+      await t.enterText(wholeClassBox(2), '160');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      await t.tap(find.text(r'Use S$85'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(classRateBox(2)).controller!.text, '85');
+      expect(t.widget<TextField>(wholeClassBox(2)).controller!.text, '170');
+    });
+
+    testPhone('say the class size of each box to a screen reader', (t) async {
+      final handle = t.ensureSemantics();
+      await openClassRates(t, ratesApp());
+      expect(find.bySemanticsLabel('2 students, each student'), findsOne);
+      expect(find.bySemanticsLabel('3 students, whole class'), findsOne);
+      handle.dispose();
     });
 
     testPhone('say which sizes were changed or taken away', (t) async {

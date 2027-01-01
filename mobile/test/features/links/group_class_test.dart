@@ -42,6 +42,12 @@ const classId = '0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f';
 
 const classesPath = '/api/v1/coach/group_classes';
 
+/// The top of the form, which a typed box further down has scrolled away.
+Future<void> toTop(WidgetTester t) async {
+  await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+  await t.pumpAndSettle();
+}
+
 const rateHint = r'Type a rate up to S$1,000 an hour, such as 60.';
 
 Map<String, dynamic> classExample({String? status}) {
@@ -376,6 +382,7 @@ void main() {
       expect(find.text('Send a lesson link'), findsNothing);
       await typeIn(t, 'Place', 'Kallang Tennis Centre');
 
+      await toTop(t);
       await tapText(t, 'Lesson');
       expect(find.text('Send a lesson link'), findsOneWidget);
       expect(find.text('Create a group class'), findsNothing);
@@ -903,6 +910,7 @@ void main() {
       ]);
       // The API's sentence shows, and the form stays.
       expect(find.text('test message for time_taken'), findsOneWidget);
+      await toTop(t);
       expect(find.text('Create a group class'), findsOneWidget);
     });
 
