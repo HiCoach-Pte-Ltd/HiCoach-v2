@@ -25,5 +25,8 @@ by itself. **Don't choose 18+ yourself:** Apple then blocks the app in Singapore
 youngest age for having your own sign-in; a child takes lessons through a parent's account. The app asks for the 18-or-over tick at
 sign-up (#959). The terms don't say it yet.
 
+On 1 Jan 2027 the form still had the old app's answer: 6-8, 9-12, 13-15, 16-17, and 18 and over. Google refused an update on 19 Dec 2026 because of it and the
+advertising ID. When to change it: `docs/deploy/joshua-steps.md`, O, step 6. The form has fixed groups, so "14 and over" can't be chosen.
+
 **Could the store page appeal to children?** (Google asks this too: check on the page.) No: the pictures and words speak to adults. Apple
 doesn't allow words like "For Kids" outside its Kids Category (2.3.8), and none are used.

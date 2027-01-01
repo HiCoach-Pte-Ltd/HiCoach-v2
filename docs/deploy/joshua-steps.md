@@ -1310,6 +1310,12 @@ Cover the address and phone number on a screenshot before you send it.
    is none of these, but send Claude a screenshot of the financial and health questions before you answer: their words couldn't be read from here. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
    downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
    ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
+   - **Google: this also settles the refusal of 19 Dec 2026** ("Families Policy Requirements: Families Data Practices"). The form still says "6-8, 9-12, 13-15, 16-17, 18 and over",
+     from 23 Sep 2025, and Google found that the app sends the phone's advertising ID. An app with children among its ages may not. In **Target audience and content → Manage**, leave only
+     **18 and over** ticked. Do it now, with the new app, and not earlier: until the new app is released the form is also about the old one, which the refusal left in the store. (Seen on Joshua's
+     pictures, 1 Jan 2027. The order is Recommended: Claude's choice, 1 Jan 2027.)
+   - **Then look for old versions in the other test tracks:** Play Console → **Test and release → Testing**, **Closed testing** and **Open testing**. Google wants the version it refused replaced in every track. If
+     one of them still has a 1.x version, send Claude a picture.
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is
    yours. The card screens are Airwallex's. Once you have answered Q3, Claude can put the answer into the app, and Apple stops asking.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
