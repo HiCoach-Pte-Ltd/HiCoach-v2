@@ -115,6 +115,10 @@ class _SizeRateState extends State<_SizeRate> {
   /// What [_SizeRate.each] held last: a moved cursor tells listeners too.
   String? _eachWas;
 
+  /// What the page put in, not the coach: anything else isn't saved yet,
+  /// whichever of the two boxes it was typed in.
+  String _filled = '';
+
   @override
   void initState() {
     super.initState();
@@ -142,6 +146,10 @@ class _SizeRateState extends State<_SizeRate> {
   void _eachChanged() {
     if (widget.each.text == _eachWas) return;
     _eachWas = widget.each.text;
+    // The size's own Focus: neither box, nor "Use S$85", has the keyboard.
+    if (!(Focus.maybeOf(context, createDependency: false)?.hasFocus ?? false)) {
+      _filled = widget.each.text;
+    }
     final cents = parsePriceCents(widget.each.text);
     _whole.text = cents == null ? '' : rateBoxText(cents * widget.students);
   }
@@ -190,6 +198,7 @@ class _SizeRateState extends State<_SizeRate> {
               label: 'Each student',
               spoken: '${studentsLabel(n)}, each student',
               controller: widget.each,
+              saved: _filled,
               enabled: widget.enabled,
               keyboardType: keyboard,
               errorText: error,
@@ -199,6 +208,8 @@ class _SizeRateState extends State<_SizeRate> {
               label: 'Whole class',
               spoken: '${studentsLabel(n)}, whole class',
               controller: _whole,
+              // Each student's box counts for both.
+              search: true,
               enabled: widget.enabled,
               keyboardType: keyboard,
               onChanged: _wholeTyped,

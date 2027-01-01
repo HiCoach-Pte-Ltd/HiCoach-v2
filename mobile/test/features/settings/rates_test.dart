@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 import 'package:hi_coach/features/settings/price_models.dart';
 import 'package:hi_coach/features/settings/rates_screen.dart'
     show classRatesLine;
@@ -768,6 +769,24 @@ void main() {
         ],
         'changed': [2, 3],
       });
+    });
+
+    testPhone('typed in either box, a price counts as unsaved until it is the '
+        'saved one', (t) async {
+      await openClassRates(t, ratesApp());
+      Future<bool> unsaved(Finder box, String text) async {
+        await t.enterText(box, text);
+        await t.pump();
+        return TypedText.anywhere;
+      }
+
+      expect(TypedText.anywhere, isFalse);
+      // S$60 each is saved.
+      expect(await unsaved(wholeClassBox(2), '130'), isTrue);
+      expect(await unsaved(classRateBox(2), '60'), isFalse);
+      expect(await unsaved(classRateBox(2), '65'), isTrue);
+      expect(await unsaved(wholeClassBox(2), '120'), isFalse);
+      expect(await unsaved(wholeClassBox(2), '130'), isTrue);
     });
 
     testPhone('a price for each student that is suggested changes the whole '
