@@ -230,11 +230,11 @@ module Coach
       end
 
       receives = package.price_cents - fee
-      start = "You receive #{Copy.money(receives)} after the #{Copy.money(fee)} fee (#{now.package_rule})"
-      return "#{start}, when a student buys it." if package.upfront?
+      start = "Net earnings after fees: #{Copy.money(receives)}"
+      return start if package.upfront?
 
       an_hour, left_over = receives.divmod(package.hours)
-      "#{start}: #{'about ' if left_over.positive?}#{Copy.money(an_hour)} for each hour a student uses."
+      "#{start} (#{'about ' if left_over.positive?}#{Copy.money(an_hour)} an hour)"
     end
 
     def refuse(code)

@@ -24,8 +24,7 @@ import 'settings_screen_test.dart' show settingsWith;
 const _path = '/api/v1/coach/promo_codes';
 const _summer = '0b9d6f0e-6d0a-4f0c-9d3e-2f6a1c5b7e10';
 const _receive =
-    r'With this code a 1-hour lesson at S$80 costs your student S$40. '
-    r"You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1).";
+    r'Net earnings after fees: S$37.56 for 1 hour (your student pays S$40)';
 const _stopLine =
     'Nobody can type it from then on. It stays on lessons and packages '
     'already booked with it.';

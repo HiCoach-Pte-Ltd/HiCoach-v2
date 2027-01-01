@@ -402,7 +402,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
       else if (preview != null) ...[
         (preview.discountLine, HiCoachText.bodyStrong.copyWith(color: c.ink)),
         if (preview.receiveLine case final line?)
-          (line, HiCoachText.label.copyWith(color: c.ink2)),
+          (line, HiCoachText.label.copyWith(color: c.grey)),
       ],
     ];
     if (lines.isEmpty) return const [];

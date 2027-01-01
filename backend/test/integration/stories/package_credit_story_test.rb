@@ -27,7 +27,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         offered = response.parsed_body["packages"].find { _1["title"] == "10 hours of tennis" }
         assert_equal [ "S$750 · S$75 an hour, S$5 less than your rate", "active" ], offered.values_at("price_line", "status")
         # What he is told he gets for each hour used, after HiCoach's fee: Chloe's page shows it again below.
-        @per_hour = offered["receive_line"][/(S\$[\d.]+) for each hour a student uses\.\z/, 1]
+        @per_hour = offered["receive_line"][/(S\$[\d.]+) an hour\)\z/, 1]
         assert @per_hour, offered["receive_line"]
         post "/api/v1/coach/package_links", params: { package_id: offered["id"], student: { learner_id: learners(:chloe).id, payer_id: users(:lisa).id } },
                                             headers: auth(:daniel), as: :json

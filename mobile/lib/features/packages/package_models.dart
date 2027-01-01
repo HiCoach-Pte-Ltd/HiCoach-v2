@@ -166,8 +166,7 @@ class CoachPackage {
   /// "Credit lasts 52 weeks · Paid per lesson".
   final String termsLine;
 
-  /// "You receive S$717.50 after the S$32.50 fee (3.6% + S$0.50 + S$0.50 an
-  /// hour): …".
+  /// "Net earnings after fees: S$717.50 (S$71.75 an hour)".
   final String receiveLine;
 
   bool get paused => status == 'paused';

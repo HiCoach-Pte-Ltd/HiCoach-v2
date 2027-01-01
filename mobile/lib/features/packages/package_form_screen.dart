@@ -602,7 +602,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final (text, color) = switch ((_liveWaiting, error, _live)) {
       (true, _, _) => (packageWorkingOut, c.grey),
       (_, final error?, _) => (error, c.danger),
-      (_, _, final live?) => (live.receiveLine, c.ink2),
+      (_, _, final live?) => (live.receiveLine, c.grey),
       _ => (null, c.grey),
     };
     if (text == null) return null;

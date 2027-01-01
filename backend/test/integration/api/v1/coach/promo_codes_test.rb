@@ -35,8 +35,7 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     assert_equal({ "id" => code.id, "code" => "SUMMER10", "discount_line" => "50% off", "covers_line" => "Lessons and packages",
                    "lines" => [ "On a weekly lesson: the first lesson only", "New students only" ],
                    "used_line" => "Used 0 of 10 times",
-                   "receive_line" => "With this code a 1-hour lesson at S$80 costs your student S$40. " \
-                                     "You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1).",
+                   "receive_line" => "Net earnings after fees: S$37.56 for 1 hour (your student pays S$40)",
                    "state" => "running", "state_line" => "Can be typed until Sun 31 Jan", "can_stop" => true }, body["codes"].sole)
   end
 
@@ -44,26 +43,24 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     preview(percent_off: 50)
     assert_response :ok
     assert_equal "50% off", body["discount_line"]
-    assert_includes body["receive_line"], "costs your student #{Copy.money(4000)}. You receive #{Copy.money(Fees.now.coach_receives_cents(4000))} " \
-                                          "after HiCoach's #{Copy.money(Fees.now.fee_cents(4000))} fee"
+    assert_equal "Net earnings after fees: #{Copy.money(Fees.now.coach_receives_cents(4000))} for 1 hour (your student pays S$40)", body["receive_line"]
 
     preview(amount_off_cents: 1050)
     assert_equal "S$10.50 off", body["discount_line"]
-    assert_includes body["receive_line"], "costs your student S$69.50. You receive S$65.99 after HiCoach's S$3.51 fee"
+    assert_includes body["receive_line"], "S$65.99 for 1 hour (your student pays S$69.50)"
 
     preview(percent_off: 100)
-    assert_equal "With this code a 1-hour lesson at S$80 is free for your student, and you receive nothing for it.", body["receive_line"]
+    assert_equal "Net earnings after fees: S$0 for 1 hour (free for your student)", body["receive_line"]
 
     preview(amount_off_cents: 7950)
-    assert_equal "With this code a 1-hour lesson at S$80 costs your student S$1.04 (HiCoach doesn't allow a payment below S$1.04). " \
-                 "You receive S$0 after HiCoach's S$1.04 fee (3.6% + S$1).", body["receive_line"]
+    assert_equal "Net earnings after fees: S$0 for 1 hour (your student pays S$1.04, the lowest payment HiCoach allows)", body["receive_line"]
 
     # HiCoach's limit of S$80 is for HiCoach's own codes, never for the coach's.
     daniel.coach_sports.update_all(hourly_rate_cents: 12_000)
     preview(percent_off: 100)
-    assert_equal "With this code a 1-hour lesson at S$120 is free for your student, and you receive nothing for it.", body["receive_line"]
+    assert_equal "Net earnings after fees: S$0 for 1 hour (free for your student)", body["receive_line"]
     preview(amount_off_cents: 10_000)
-    assert_includes body["receive_line"], "costs your student S$20."
+    assert_includes body["receive_line"], "(your student pays S$20)"
 
     preview(percent_off: "12.5")
     refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
@@ -78,7 +75,7 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     CoachSport.create!(coach_profile: daniel, sport: Sport.create!(name: "Golf"), hourly_rate_cents: 12_000, created_at: 1.day.from_now)
     CoachSport.create!(coach_profile: daniel, sport: Sport.create!(name: "Yoga"), hourly_rate_cents: 6000, created_at: 2.days.from_now)
     preview(percent_off: 10)
-    assert_includes body["receive_line"], "a 1-hour tennis lesson at S$80 costs your student S$72."
+    assert_includes body["receive_line"], "for 1 hour of tennis (your student pays S$72)"
 
     daniel.coach_sports.update_all(hourly_rate_cents: nil)
     preview(percent_off: 10)
