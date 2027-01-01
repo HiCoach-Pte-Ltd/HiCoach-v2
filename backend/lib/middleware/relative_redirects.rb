@@ -8,7 +8,7 @@ class RelativeRedirects
   def call(env)
     status, headers, body = @app.call(env)
     own = ActionDispatch::Request.new(env).host_with_port
-    headers["location"] = headers["location"].sub(%r{\Ahttps?://#{Regexp.escape(own)}(?=/(?!/))}, "") if headers["location"]
+    headers["location"] = headers["location"].sub(%r{\Ahttps?://#{Regexp.escape(own)}(?=/(?![/\\\t]))}, "") if headers["location"]
     [ status, headers, body ]
   end
 end

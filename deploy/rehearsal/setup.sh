@@ -105,7 +105,7 @@ SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD"
   "$V1_URL" rehearsal-v2-database-password rehearsal-secret-key-base
   rehearsal-devise-jwt-secret-key rehearsal-ar-primary-key rehearsal-ar-deterministic-key
   rehearsal-ar-key-derivation-salt "$SIGN_IN_CODE")
-# The ones the rehearsal site reads. It gets no other.
+# The ones the rehearsal site and the import read. The site also gets SIGN_IN_CODE, and no other.
 SITE_SECRETS=(rehearsal-v2-database-password rehearsal-secret-key-base rehearsal-devise-jwt-secret-key
   rehearsal-ar-primary-key rehearsal-ar-deterministic-key rehearsal-ar-key-derivation-salt)
 
@@ -913,7 +913,8 @@ remove_live_copy() {
 #   no SOLID_QUEUE_IN_PUMA       no timed jobs and no job workers (backend/config/puma.rb)
 #   no HICOACH_STAGING           the sample week can't be loaded into it
 #   no SMTP_*, AIRWALLEX_*, GOOGLE_CALENDAR_*, GOOGLE_MAPS_API_KEY,
-#   DATA_GOV_SG_API_KEY, MEDIA_BUCKET, GOOGLE_*/APPLE_* client ids, WEB_BASE_URL, CORS_ORIGINS
+#   DATA_GOV_SG_API_KEY, MEDIA_BUCKET, GOOGLE_*/APPLE_* client ids, CORS_ORIGINS
+#   WEB_BASE_URL                 an address that leads nowhere, so that no link here opens the real hicoach.app
 #   HICOACH_REHEARSAL_DATABASE   the name of its own database. It is how the import knows this is
 #                                the rehearsal, where every contact is replaced. No other site has it.
 #   REHEARSAL_SIGN_IN_CODE       what is typed to sign in ("open", below). Without it nobody can.
@@ -937,7 +938,7 @@ deploy_site() {
   urls="$urls|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   urls="$urls|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
   urls="$urls|CABLE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cable"
-  urls="$urls|HICOACH_REHEARSAL_DATABASE=$V2_DATABASE"
+  urls="$urls|HICOACH_REHEARSAL_DATABASE=$V2_DATABASE|WEB_BASE_URL=https://rehearsal.invalid"
   gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
     --image "$image" --args=./bin/rails,server --service-account "$RUN_SA" \
     --network "$NETWORK" --subnet "$SUBNET" --vpc-egress all-traffic \

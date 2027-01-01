@@ -945,7 +945,7 @@ wrong_settings() {
 import json, sys
 service = json.load(sys.stdin)
 sets = {e["name"]: e.get("value") for e in service["spec"]["template"]["spec"]["containers"][0].get("env", [])}
-never = ["HICOACH_STAGING", "SAMPLE_COACH_PASSWORD", "SOLID_QUEUE_IN_PUMA", "HICOACH_REHEARSAL_DATABASE", "V1_KEEP_EMAILS", "AIRWALLEX_TEST_CARD_COUNTRIES"]
+never = ["HICOACH_STAGING", "SAMPLE_COACH_PASSWORD", "SOLID_QUEUE_IN_PUMA", "HICOACH_REHEARSAL_DATABASE", "REHEARSAL_SIGN_IN_CODE", "V1_KEEP_EMAILS", "AIRWALLEX_TEST_CARD_COUNTRIES"]
 said = [name + " is set and must not be" for name in never if name in sets]
 must = {"AIRWALLEX_LIVE": "1", "WEB_BASE_URL": "https://hicoach.app", "ADMIN_HOST": "admin.hicoach.app", "LOAD_BALANCER_IPS": sys.argv[1] + "," + sys.argv[2] + "/64"}
 said += [name + " is not " + value for name, value in must.items() if sets.get(name) != value]

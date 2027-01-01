@@ -588,7 +588,7 @@ class LiveSetupTest < ActiveSupport::TestCase
     draft = WORKFLOW.read
     reads = SCRIPT.read[/^READS=\((.*?)\)/m, 1].split
     assert_equal reads.sort, draft.scan(/\blive-[a-z0-9-]+/).uniq.select { |name| reads.include?(name) || name.match?(/-(key|secret|password|id|words|salt|base|address|username)\z/) }.sort
-    assert_no_match(/HICOACH_STAGING|SAMPLE_COACH_PASSWORD|SOLID_QUEUE_IN_PUMA|HICOACH_REHEARSAL|V1_KEEP_EMAILS|TEST_CARD/, draft)
+    assert_no_match(/HICOACH_STAGING|SAMPLE_COACH_PASSWORD|SOLID_QUEUE_IN_PUMA|HICOACH_REHEARSAL|REHEARSAL_SIGN_IN|V1_KEEP_EMAILS|TEST_CARD/, draft)
     assert_not_includes YAML.load(draft)[true].keys, "push"
   end
 end

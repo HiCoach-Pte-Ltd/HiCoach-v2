@@ -41,6 +41,7 @@ class RehearsalSiteTest < ActiveSupport::TestCase
                  calls.lines.grep(/secrets add-iam-policy-binding rehearsal-sign-in-code/).map { _1[/--member=\S+/] }
     deployed = calls.lines.grep(/run deploy/).sole
     assert_includes deployed, "REHEARSAL_SIGN_IN_CODE=rehearsal-sign-in-code:latest"
+    assert_includes deployed, "WEB_BASE_URL=https://rehearsal.invalid"
     assert_includes deployed, "--no-allow-unauthenticated"
     assert_no_match(/allUsers|allAuthenticatedUsers/, calls)
     assert_equal [ "--member=user:owner@example.sg" ], calls.lines.grep(/run\.invoker/).map { _1[/--member=\S+/] }

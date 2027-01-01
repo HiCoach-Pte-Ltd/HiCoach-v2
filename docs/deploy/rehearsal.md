@@ -422,7 +422,7 @@ then asks for a code that only Cloud Shell shows. **Never give anybody this code
 
 What you press there changes the copy only. Nobody is emailed or charged, and the old app isn't touched ("What the rehearsal site is
 given", below). Email addresses are made up and phone numbers are empty, because the import replaces them. Photos are missing, and
-buttons for cards and payouts don't work. The coach app itself can't be opened on the copy. After `import empty` or a new `import write`, sign in again.
+buttons for cards and payouts don't work. A link that starts with `rehearsal.invalid` leads nowhere on purpose. The coach app itself can't be opened on the copy. After `import empty` or a new `import write`, sign in again.
 
 If step 3 shows "Forbidden", the Google account in Cloud Shell isn't the one that ran `bash rehearsal.sh site`.
 
@@ -516,7 +516,7 @@ Not given:
 | Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb` |
 | The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake` |
 | Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Joshua signs in with a code ("Opening the rehearsal site"), and staff can't. | `backend/app/controllers/web/base_controller.rb`, `backend/app/controllers/admin/base_controller.rb` |
-| Links to the site | `WEB_BASE_URL`, `CORS_ORIGINS`, `ADMIN_HOST` | A link the site builds points at hicoach.app. Nothing is sent, so no such link leaves the site. | `backend/app/services/web_address.rb` |
+| Links to the site | `CORS_ORIGINS`, `ADMIN_HOST` | `WEB_BASE_URL` is `https://rehearsal.invalid`, which leads nowhere. So a full link shown on the copy, such as a class's, can't open the real hicoach.app, where somebody could be booked. | `backend/app/services/web_address.rb` |
 | The v1 copy | `V1_DATABASE_URL` | The site doesn't know where the v1 copy is. Only the import will be told. | `backend/lib/tasks/v1_import.rake` |
 
 Two more locks:
