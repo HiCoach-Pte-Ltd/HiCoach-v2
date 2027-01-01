@@ -747,6 +747,7 @@ The list also has the website's pages with a slash at the end (`/about/`): Fireb
 |---|---|---|
 | Sample people | Daniel, Lisa and the others | None. `HICOACH_STAGING` and `SAMPLE_COACH_PASSWORD` are never set, and without the first the sample week refuses to load |
 | The rehearsal's replacing of emails and phone numbers | The rehearsal site only | None. `HICOACH_REHEARSAL_DATABASE` and `V1_KEEP_EMAILS` are never set: with the first set, the import would replace every real person's email address |
+| The sign-in of the copy with the old app's data | The rehearsal site only | None. `REHEARSAL_SIGN_IN_CODE` is never set. By itself it opens nothing: the page also needs the rehearsal's own database (`backend/app/services/rehearsal_site.rb`) |
 | "Test" banner | There isn't one in the code | Nothing to remove. Crash reports are marked "production" by themselves |
 | Payments | Airwallex's sandbox, and test cards from the US | The real account: `AIRWALLEX_LIVE=1`. `AIRWALLEX_TEST_CARD_COUNTRIES` is not set (and is ignored with the live keys) |
 | When nobody uses it | Switches off | One web server always on, and the jobs worker always on |

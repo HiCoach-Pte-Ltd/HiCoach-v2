@@ -1,5 +1,6 @@
 require "active_support/core_ext/integer/time"
 require_relative "../../lib/middleware/load_balancer"
+require_relative "../../lib/middleware/relative_redirects"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -100,4 +101,12 @@ Rails.application.configure do
   #
   # Skip DNS rebinding protection for the default health check endpoint.
   # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+
+  # The rehearsal site is opened through Google Cloud Shell, under another address than its own (RehearsalSite), so the
+  # address a form comes from can't be compared there. The form's own token is still asked for.
+  if ENV["HICOACH_REHEARSAL_DATABASE"] == "v2_rehearsal" && ENV["REHEARSAL_SIGN_IN_CODE"].present? &&
+     ENV["AIRWALLEX_LIVE"].blank? && ENV["HICOACH_STAGING"].blank?
+    config.action_controller.forgery_protection_origin_check = false
+    config.middleware.insert_before 0, RelativeRedirects
+  end
 end

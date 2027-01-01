@@ -414,6 +414,7 @@ Rails.application.routes.draw do
       root to: "chats#index"
       get "sign_in", to: "sessions#new", as: :sign_in
       post "sign_in/google", to: "sessions#google", as: :google_sign_in
+      post "sign_in/rehearsal", to: "rehearsal#create", as: :rehearsal_sign_in
       delete "sign_in", to: "sessions#destroy"
       resources :staff, only: %i[index create destroy] do
         member do
@@ -507,6 +508,7 @@ Rails.application.routes.draw do
         resource :old_account, only: %i[create update destroy]
         # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
         delete :parent_question, on: :member
+        post :open_as, on: :member, to: "rehearsal#open_as"
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
@@ -590,6 +592,9 @@ Rails.application.routes.draw do
       request.host == ENV["ADMIN_HOST"] ? "/" : "#{WebAddress.base}#{request.fullpath}"
     }
   end
+
+  # What Cloud Shell opens first, on the site with the old app's data copy only.
+  root to: redirect("/admin", status: 302), constraints: ->(_request) { RehearsalSite.on? }
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do

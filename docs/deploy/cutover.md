@@ -256,7 +256,7 @@ Any other reason there, such as `coach_has_no_rate`, `no_start_time` or `no_leng
 
 1. **In the rehearsal on the live server, before its line 10 empties it:** open the student in the admin panel: Students, any student, then put the v2 login
    id in the address in place of the one that is there. Write down their name, email and phone number, which are the real ones there.
-   **The second time that doesn't work:** nobody can sign in to the rehearsal site's admin panel. Whoever runs v1 looks the student up there by the "v1 student" id
+   **The second time that doesn't work:** the rehearsal site's admin panel shows their name only, because the copy holds no real email or number. Whoever runs v1 looks the student up there by the "v1 student" id
    in the line. The same for "not in v2", at any time: that student's own account doesn't move.
 2. `expired_in_v1` needs nothing: v1 had ended that credit too.
 3. The others are written to before the night. **Joshua's answer to M139, 24 Dec 2026: it is paid back by hand before the move.** Nothing

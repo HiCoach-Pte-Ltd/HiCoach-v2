@@ -16,6 +16,7 @@
 #   bash rehearsal.sh load      check, open and load an encrypted copy of v1 into the database v1_copy
 #   bash rehearsal.sh link      by hand only: make the one-time upload link for the AWS steps
 #   bash rehearsal.sh site      put the test site's newest code on the rehearsal site
+#   bash rehearsal.sh open      show the sign-in code and open the way to the rehearsal site, until Ctrl and C
 #   bash rehearsal.sh import X  run one step of the v1 import on the rehearsal site's database, where X is
 #                               dry | write | fill-dry | fill | check | credit | cards | files | statements-dry | empty (docs/deploy/rehearsal.md,
 #                               "Running the import")
@@ -89,6 +90,8 @@ IMPORT_SA_NAME=hicoach-rehearsal-import
 IMPORT_JOB=hicoach-rehearsal-import
 # Optional: up to 5 addresses the import leaves as they are (V1_KEEP_EMAILS). Made by hand, never here.
 KEEP_SECRET=rehearsal-keep-emails
+# What Joshua types to sign in to the rehearsal site (backend/app/services/rehearsal_site.rb). Only the site reads it.
+SIGN_IN_CODE=rehearsal-sign-in-code
 RUN_SA=$RUN_SA_NAME@$PROJECT.iam.gserviceaccount.com
 IMPORT_SA=$IMPORT_SA_NAME@$PROJECT.iam.gserviceaccount.com
 UPLOAD_SA=$UPLOAD_SA_NAME@$PROJECT.iam.gserviceaccount.com
@@ -101,8 +104,8 @@ V1_URL=rehearsal-v1-database-url
 SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD"
   "$V1_URL" rehearsal-v2-database-password rehearsal-secret-key-base
   rehearsal-devise-jwt-secret-key rehearsal-ar-primary-key rehearsal-ar-deterministic-key
-  rehearsal-ar-key-derivation-salt)
-# The ones the rehearsal site reads. It gets no other.
+  rehearsal-ar-key-derivation-salt "$SIGN_IN_CODE")
+# The ones the rehearsal site and the import read. The site also gets SIGN_IN_CODE, and no other.
 SITE_SECRETS=(rehearsal-v2-database-password rehearsal-secret-key-base rehearsal-devise-jwt-secret-key
   rehearsal-ar-primary-key rehearsal-ar-deterministic-key rehearsal-ar-key-derivation-salt)
 
@@ -910,9 +913,11 @@ remove_live_copy() {
 #   no SOLID_QUEUE_IN_PUMA       no timed jobs and no job workers (backend/config/puma.rb)
 #   no HICOACH_STAGING           the sample week can't be loaded into it
 #   no SMTP_*, AIRWALLEX_*, GOOGLE_CALENDAR_*, GOOGLE_MAPS_API_KEY,
-#   DATA_GOV_SG_API_KEY, MEDIA_BUCKET, GOOGLE_*/APPLE_* client ids, WEB_BASE_URL, CORS_ORIGINS
+#   DATA_GOV_SG_API_KEY, MEDIA_BUCKET, GOOGLE_*/APPLE_* client ids, CORS_ORIGINS
+#   WEB_BASE_URL                 an address that leads nowhere, so that no link here opens the real hicoach.app
 #   HICOACH_REHEARSAL_DATABASE   the name of its own database. It is how the import knows this is
 #                                the rehearsal, where every contact is replaced. No other site has it.
+#   REHEARSAL_SIGN_IN_CODE       what is typed to sign in ("open", below). Without it nobody can.
 # The four addresses below carry no password; Rails takes it from HICOACH_DATABASE_PASSWORD.
 deploy_site() {
   step "The rehearsal site $SERVICE"
@@ -926,23 +931,45 @@ deploy_site() {
     return 0
   fi
   address=$(private_address) || { SAID=1; exit 1; }
+  random_secret "$SIGN_IN_CODE" 8
+  gcloud secrets add-iam-policy-binding "$SIGN_IN_CODE" --project "$PROJECT" \
+    --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor > /dev/null
   urls="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   urls="$urls|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   urls="$urls|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
   urls="$urls|CABLE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cable"
-  urls="$urls|HICOACH_REHEARSAL_DATABASE=$V2_DATABASE"
+  urls="$urls|HICOACH_REHEARSAL_DATABASE=$V2_DATABASE|WEB_BASE_URL=https://rehearsal.invalid"
   gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
     --image "$image" --args=./bin/rails,server --service-account "$RUN_SA" \
     --network "$NETWORK" --subnet "$SUBNET" --vpc-egress all-traffic \
     --no-allow-unauthenticated --min-instances 0 --max-instances 1 --memory 1Gi --cpu 1 \
     --set-env-vars "^|^$urls" \
-    --set-secrets "HICOACH_DATABASE_PASSWORD=rehearsal-v2-database-password:latest,SECRET_KEY_BASE=rehearsal-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=rehearsal-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=rehearsal-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=rehearsal-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=rehearsal-ar-key-derivation-salt:latest" \
+    --set-secrets "HICOACH_DATABASE_PASSWORD=rehearsal-v2-database-password:latest,SECRET_KEY_BASE=rehearsal-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=rehearsal-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=rehearsal-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=rehearsal-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=rehearsal-ar-key-derivation-salt:latest,REHEARSAL_SIGN_IN_CODE=$SIGN_IN_CODE:latest" \
     --quiet
   local me
   me=$(gcloud config get-value account 2> /dev/null)
   gcloud run services add-iam-policy-binding "$SERVICE" --project "$PROJECT" --region "$REGION" \
     --member="user:$me" --role=roles/run.invoker > /dev/null
   # PLACEHOLDER (next pull request): deploying this site from GitHub.
+}
+
+# The way to the site from Cloud Shell, which Google keeps open only for the account signed in here. The code is shown to
+# that person alone: nothing here is kept in a log.
+open_site() {
+  need_running
+  secret_exists "$SIGN_IN_CODE" || halt "The rehearsal site has no sign-in yet. Run: bash rehearsal.sh site"
+  local code
+  code=$(read_secret "$SIGN_IN_CODE")
+  step "The rehearsal site"
+  say "Your sign-in code. Don't send it to anybody, Claude included: $code"
+  say ""
+  say "1. Wait for the line that says it proxies to the site. If it asks to install something, type y."
+  say "2. Press Web Preview at the top right of Cloud Shell, then Preview on port 8080."
+  say "3. In the new tab, paste the code and press Sign in."
+  say "To stop, press Ctrl and C here."
+  say ""
+  SAID=1 # stopping it that way is no fault
+  gcloud run services proxy "$SERVICE" --project "$PROJECT" --region "$REGION" --port 8080
 }
 
 # ---- loading a copy ---------------------------------------------------------
@@ -2060,6 +2087,7 @@ case "${1:-}" in
   load) start_up; load_copy ;;
   link) start_up; upload_link ;;
   site) start_up; deploy_site ;;
+  open) start_up; open_site ;;
   import) start_up; run_import "${2:-}" ;;
   stop) start_up; switch_machine NEVER ;;
   start) start_up; switch_machine ALWAYS ;;
@@ -2067,7 +2095,7 @@ case "${1:-}" in
   counts) start_up; run_counts ;;
   destroy) start_up; destroy_everything ;;
   *)
-    say "Use: bash rehearsal.sh setup | key | load | link | site | import | stop | start | status | counts | destroy"
+    say "Use: bash rehearsal.sh setup | key | load | link | site | open | import | stop | start | status | counts | destroy"
     say "The steps are in docs/deploy/rehearsal.md."
     SAID=1
     exit 1

@@ -12,7 +12,7 @@ class WhoMayOpenTest < ActionDispatch::IntegrationTest
                "POST /api/v1/sessions/apple/callback", "POST /api/v1/password_resets", "POST /api/v1/password_resets/finish",
                "POST /api/v1/sign_in_codes", "POST /api/v1/sign_in_codes/finish" ].freeze
   # The admin panel's own sign-in and sign-out.
-  OPEN_ADMIN = [ "GET /admin/sign_in", "POST /admin/sign_in/google", "DELETE /admin/sign_in" ].freeze
+  OPEN_ADMIN = [ "GET /admin/sign_in", "POST /admin/sign_in/google", "POST /admin/sign_in/rehearsal", "DELETE /admin/sign_in" ].freeze
   # hicoach.app's addresses that name no one's record by its id: a link whose code is the key to it, an unsubscribe
   # link, and a coach's public page, chat or review, by the coach's name in the address.
   NOT_BY_ID = %r{\A/(l|p|g|parent)/:code|\A/emails/stop/:token|\A/(chat/|home/reviews/)?:slug}
