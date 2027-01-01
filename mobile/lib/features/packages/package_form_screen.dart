@@ -432,12 +432,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       line: package == null
           ? 'Hours of one sport for one price.'
           : !data.renewalsOn
-          ? 'A change is for students who buy from now on. Credit already '
-                'bought stays as it is.'
-          : 'A change is for students who buy from now on, and for packages '
-                'that renew by themselves. If the price goes up or the credit '
-                'lasts shorter, those students are asked first. Credit '
-                'already bought stays as it is.',
+          ? 'Changes are for new buyers. Credit already bought stays as it is.'
+          : 'Changes are for new buyers and renewals. Credit already bought '
+                'stays as it is. Students who renew are asked first if the '
+                'price goes up or the credit lasts shorter.',
       action: FilledButton(
         onPressed: _busy ? null : () => _press(package),
         child: Text(package == null ? 'Add package' : 'Save changes'),
