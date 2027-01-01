@@ -89,12 +89,12 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
     await _load(cents);
     // The rate now is still new to a weekly lesson the coach kept at another.
     if (mounted &&
+        stillOpen(this) &&
         _isNow(cents) &&
         (_preview?.series.every((s) => s.stays) ?? false)) {
-      setState(() {
-        _preview = null;
-        _rateError = 'That is your rate now.';
-      });
+      // Nothing to save: back to the rates, as after a save.
+      setState(() => _preview = null);
+      leaveSaved(context, Routes.settingsRates);
     }
   }
 

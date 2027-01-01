@@ -258,8 +258,8 @@ void main() {
     expect(find.byKey(const ValueKey('sport-$_pickleball')), findsOneWidget);
   });
 
-  testPhone('the price sheet starts with the rate now, and refuses it when '
-      'every weekly lesson has it', (t) async {
+  testPhone('the price sheet starts with the rate now, and Continue goes back '
+      'with nothing saved when every weekly lesson has it', (t) async {
     final app = ratesApp(
       replies: {
         ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
@@ -272,8 +272,30 @@ void main() {
     expect(t.widget<TextField>(rateBox()).controller!.text, '80');
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
-    expect(find.text('That is your rate now.'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(rateBox(), findsNothing);
+    expect(find.byKey(const ValueKey('rate-$_tennis')), findsOneWidget);
+    expect(app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis'), isEmpty);
+  });
+
+  testPhone('going back while the rate now is looked at closes one page only', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final app = ratesApp();
+    final reply = app.adapter.reply;
+    app.adapter.reply = (o) => o.path.endsWith('/price_change')
+        ? gate.future.then((_) => rateNowReply(chloeToo: true))
+        : reply(o);
+    await openRates(t, app);
+    await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pump();
+    await t.tap(find.byTooltip('Back'));
+    await t.pump();
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rate-$_tennis')), findsOneWidget);
   });
 
   testPhone('a weekly lesson kept at a lower price can be brought up to the '
@@ -289,7 +311,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
-    expect(find.text('That is your rate now.'), findsNothing);
+    expect(rateBox(), findsOneWidget);
     // New bookings have this rate already.
     expect(find.text('New bookings only'), findsNothing);
 
