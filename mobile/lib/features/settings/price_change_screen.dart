@@ -242,8 +242,8 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       title: 'New rate for ${sport.name}',
       line: sport.rateLabel == null
           ? null
-          : 'Now ${sport.rateLabel}. A new rate is for new bookings at once; '
-                'you choose whether it reaches your weekly lessons too.',
+          : 'Now ${sport.rateLabel}. A new rate is for new bookings. You '
+                'choose whether weekly lessons get it too.',
       action: p == null
           ? FilledButton(
               onPressed: _checking ? null : _check,

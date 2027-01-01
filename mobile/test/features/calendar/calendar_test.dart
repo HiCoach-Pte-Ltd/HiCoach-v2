@@ -535,9 +535,8 @@ void main() {
 
     expect(
       find.text(
-        'Your lessons and group classes go into a calendar called HiCoach in '
-        'your Google Calendar. Move or cancel them here in HiCoach: a lesson '
-        'deleted or moved there is put back.',
+        'They go into a calendar called HiCoach. Move or cancel them here. '
+        'Changes made in Google Calendar are put back.',
       ),
       findsOneWidget,
     );

@@ -424,9 +424,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           const HcSectionLabel('Your lessons'),
           const SizedBox(height: HiCoachShape.space8),
           Text(
-            'Your lessons and group classes go into a calendar called '
-            'HiCoach in your Google Calendar. Move or cancel them here in '
-            'HiCoach: a lesson deleted or moved there is put back.',
+            'They go into a calendar called HiCoach. Move or cancel them here. '
+            'Changes made in Google Calendar are put back.',
             style: HiCoachText.bodyText.copyWith(color: c.ink),
           ),
           const SizedBox(height: HiCoachShape.space8),

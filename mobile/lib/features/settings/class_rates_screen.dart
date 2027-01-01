@@ -172,8 +172,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
     return SettingsPage(
       title: 'Group class rates for ${sport.name}',
       line:
-          'New classes start with these. You can change them for one class '
-          "when you make it, and classes you've already made keep theirs.",
+          "New classes start with these. Classes you've already made don't "
+          'change.',
       action: FilledButton(
         onPressed: _sending ? null : _save,
         child: const Text('Save rates'),

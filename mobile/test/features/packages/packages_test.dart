@@ -964,8 +964,8 @@ void main() {
     await openSaved(t, app);
     expect(
       find.textContaining(
-        'If the price goes up or the credit lasts shorter, those students are '
-        'asked first.',
+        'Students who renew are asked first if the price goes up or the '
+        'credit lasts shorter.',
       ),
       findsOneWidget,
     );
@@ -995,8 +995,7 @@ void main() {
     await openSaved(t, app);
     expect(
       find.text(
-        'A change is for students who buy from now on. Credit already bought '
-        'stays as it is.',
+        'Changes are for new buyers. Credit already bought stays as it is.',
       ),
       findsOneWidget,
     );
