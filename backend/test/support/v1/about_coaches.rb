@@ -35,7 +35,7 @@ module V1Database
     tag.call(:daniel_trial, :daniel, "Trial Class"), tag.call(:maya_no_such_tag, :maya, "Gone"), tag.call(:tom_deleted, :tom_deleted, "Kid-Friendly")
   ]
 
-  experience = ->(name, coach_name, kind, words, at) { { id: id("experience-#{name}"), coach_id: id("coach-#{coach_name}"), experience_type: kind, description: words }.merge(stamps.(at)) }
+  experience = ->(name, coach_name, kind, words, at) { { id: id("experience-#{name}"), experienceable_type: "Coach", experienceable_id: id("coach-#{coach_name}"), resource: kind, description: words }.merge(stamps.(at)) }
   add "experiences", [
     # Daniel has a bio, two playing texts and a long coaching text.
     experience.call(:daniel_squad, :daniel, "playing", " School squad captain, 2012. ", Time.utc(2025, 7, 2)),

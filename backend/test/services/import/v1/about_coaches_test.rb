@@ -10,6 +10,13 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
 
   def import(**options) = travel_to(NOW) { Import::V1::Run.call(write: true, **options) }
 
+  # What the report says of the experience texts when v1's rows hold these values.
+  def texts_with(values)
+    rows = Import::V1::Source.method(:rows)
+    changed = ->(sql) { sql.include?("FROM experiences ORDER") ? rows.call(sql).map { _1.merge(values) } : rows.call(sql) }
+    Import::V1::Source.stub(:rows, changed) { import.tables["experiences"] }
+  end
+
   def why(v1_table, name) = V1Import.find_by!(v1_table:, v1_id: V1Database.id(name)).skip_reason
 
   test "students see a moved coach's reviews with v1's stars, words and day, and nobody is told" do
@@ -87,7 +94,16 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
     texts = report.tables["experiences"]
     assert_equal [ 8, 6 ], [ texts.in_v1, texts.written ]
     assert_equal({ "coach_not_moved" => 1, "no_text" => 1 }, texts.skipped)
-    assert_equal({ "kind_not_playing_or_coaching" => 1 }, texts.notes)
+    assert_equal({ "kind_2" => 1, "kind_not_playing_or_coaching" => 1 }, texts.notes)
+  end
+
+  test "the report names v1's words for a kind or an owner it didn't expect, and never what a person typed" do
+    notes = texts_with("kind" => nil, "owner" => "User").notes
+    assert_equal({ "kind_empty" => 6, "kind_not_playing_or_coaching" => 6, "owner_User" => 8 }, notes)
+  end
+
+  test "a sentence in place of the kind is only counted" do
+    assert_equal({ "kind_not_playing_or_coaching" => 6 }, texts_with("kind" => "Call me at home").notes)
   end
 
   test "a coach who already has a profile in v2 keeps the bio they wrote there, and v1's texts are left out" do
@@ -108,7 +124,7 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
         travel_to(NOW) { Import::V1::Run.call(write:, steps: [ Import::V1::People.new, Import::V1::Coaches.new, Import::V1::AboutCoaches.new(columns: wrong) ]) }
       end
       assert_equal "The v1 import stopped and nothing was written. v1's table experiences isn't as expected: not found: words (essay or story). " \
-                   "It has: coach_id, created_at, description, experience_type, id, updated_at. " \
+                   "It has: created_at, description, experienceable_id, experienceable_type, id, resource, updated_at. " \
                    "Send Claude this message; the names go in Import::V1::AboutCoaches::COLUMNS.", error.message
     end
     assert_equal [ coaches, 0 ], [ CoachProfile.count, V1Import.count ]

@@ -13,7 +13,8 @@ module Import
     #
     # Experience texts: added after the coach's bio, whole, under "Playing experience:" and "Coaching experience:"
     # (a kind v1 calls something else goes under "Experience:"). The coach's page shows it as "About Daniel".
-    # Their column names are a guess: when v1's are others, the whole import stops (ColumnsNotAsExpected).
+    # Their column names are v1's own (the dry run of 2 Jan 2027). Were they to change, the whole import stops
+    # (ColumnsNotAsExpected). Another kind, or an owner that isn't a coach, is named in the report (words_of).
     # Packages' bullet points: v2's packages hold no text, so each is recorded as left out.
     #
     # Left out, with the reason code the report counts:
@@ -46,7 +47,7 @@ module Import
         "favorites" => { coach: %w[favoritable_id], person: %w[user_id], made: %w[created_at] },
         "categorizations" => { coach: %w[categorizable_id], tag: %w[category_id] },
         "categories" => { tag: %w[name title] },
-        "experiences" => { coach: %w[coach_id], kind: %w[experience_type kind category type], words: %w[description content text body], made: %w[created_at] },
+        "experiences" => { coach: %w[experienceable_id], owner: %w[experienceable_type], kind: %w[resource], words: %w[description], made: %w[created_at] },
         "achievements" => {}
       }.freeze
 
@@ -127,8 +128,9 @@ module Import
             profile = CoachProfile.where(id: profile_id)
             profile.update_all(bio: [ profile.pick(:bio), *experience_parts(list) ].compact.join("\n\n"))
           end
-          other = kept.count { heading(_1) == OTHER_HEADING }
-          [ kept.to_h { [ _1["id"], { id: @profiles[_1["coach"]] } ] }, {}, skipped, { "kind_not_playing_or_coaching" => other } ]
+          other = kept.select { heading(_1) == OTHER_HEADING }
+          notes = { "kind_not_playing_or_coaching" => other.size, **words_of("kind", other.pluck("kind")), **words_of("owner", rows.pluck("owner") - [ "Coach" ]) }
+          [ kept.to_h { [ _1["id"], { id: @profiles[_1["coach"]] } ] }, {}, skipped, notes ]
         end
       end
 
@@ -136,6 +138,13 @@ module Import
       def experience_parts(list)
         by_heading = list.sort_by { [ _1["made"], _1["id"] ] }.group_by { heading(_1) }
         [ *HEADINGS.values, OTHER_HEADING ].filter_map { |heading| [ heading, *by_heading[heading].map { _1["words"].strip } ].join("\n") if by_heading[heading] }
+      end
+
+      # "kind_2" => 91: v1's own words for what v2 didn't expect, so that Claude can name them here. Only when they are a
+      # few short ones: many, or a whole sentence, would be what a person typed, which the report never shows.
+      def words_of(what, values)
+        counts = values.map { _1.to_s.presence || "empty" }.tally
+        counts.size <= 5 && counts.keys.all? { _1.match?(/\A[\w:]{1,30}\z/) } ? counts.transform_keys { "#{what}_#{_1}" } : {}
       end
 
       def heading(row) = HEADINGS.fetch(row["kind"].to_s.downcase, OTHER_HEADING)

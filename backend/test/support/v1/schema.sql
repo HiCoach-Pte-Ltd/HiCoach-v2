@@ -415,17 +415,18 @@ CREATE TABLE categorizations (
   updated_at timestamp NOT NULL
 );
 
--- The findings give these two in words only (a coach's "playing" and "coaching" texts; bullet points on a
--- package), so the names of the columns are guesses until a dry run on a copy of v1.
+-- The columns as the dry run on a copy of v1 named them on 2 Jan 2027. What v1 writes in resource is a guess.
 CREATE TABLE experiences (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  coach_id uuid,
-  experience_type varchar,
+  experienceable_type varchar,
+  experienceable_id uuid,
+  resource varchar,
   description text,
   created_at timestamp(6) NOT NULL,
   updated_at timestamp(6) NOT NULL
 );
 
+-- In words only in the findings (bullet points on a package), so the names of the columns are guesses.
 CREATE TABLE achievements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   lesson_package_id uuid,
