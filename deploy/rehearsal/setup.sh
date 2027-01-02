@@ -954,14 +954,21 @@ deploy_site() {
 }
 
 # The way to the site from Cloud Shell, which Google keeps open only for the account signed in here. The code is shown to
-# that person alone: nothing here is kept in a log.
+# that person alone: nothing here is kept in a log. It leaves the screen once it is copied, so what is copied from this
+# window later, to send to Claude, can't hold it.
 open_site() {
   need_running
   secret_exists "$SIGN_IN_CODE" || halt "The rehearsal site has no sign-in yet. Run: bash rehearsal.sh site"
   local code
   code=$(read_secret "$SIGN_IN_CODE")
   step "The rehearsal site"
-  say "Your sign-in code. Don't send it to anybody, Claude included: $code"
+  say "Your sign-in code. Copy it, and don't send it to anybody, Claude included:"
+  say "$code"
+  if [ -t 0 ] && [ -t 1 ]; then
+    read -r -p "Press Enter once you have copied it. " || true
+    printf '\033[2A\033[J' # the code's line and this one
+    say "(The code is off the screen. To see it again, run this again.)"
+  fi
   say ""
   say "1. Wait for the line that says it proxies to the site. If it asks to install something, type y."
   say "2. Press Web Preview at the top right of Cloud Shell, then Preview on port 8080."
