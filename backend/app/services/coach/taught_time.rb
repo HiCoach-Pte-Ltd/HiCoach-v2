@@ -9,6 +9,14 @@ module Coach
     # 1080 -> "18", 1110 -> "18.5": minutes as hours, to one decimal.
     def self.hours(minutes) = (minutes / 60.0).round(1).to_fs(:delimited).delete_suffix(".0")
 
+    # How many each of these coaches has given: coach profile id => count. A coach with none isn't in it.
+    def self.counts(coaches, now:)
+      [ lessons(coaches, now), classes(coaches, now) ].map { _1.group(:coach_profile_id).count }.reduce { |a, b| a.merge(b) { |_, x, y| x + y } }
+    end
+
+    def self.lessons(coach, now) = Lesson.where(coach_profile: coach, status: %w[confirmed completed], ends_at: ..now)
+    def self.classes(coach, now) = GroupClass.given.where(coach_profile: coach, ends_at: ..now)
+
     def initialize(coach_profile, now:)
       @coach = coach_profile
       @now = now
@@ -37,8 +45,8 @@ module Coach
       rows.drop(first).take_while { range.cover?(_1.starts_at) }
     end
 
-    def lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed completed], ends_at: ..@now)
-    def classes = @coach.group_classes.given.where(ends_at: ..@now)
+    def lessons = self.class.lessons(@coach, @now)
+    def classes = self.class.classes(@coach, @now)
 
     def rows_of(lessons, classes)
       given = lessons.left_joins(:weather_report).pluck(:starts_at, :ends_at, "weather_reports.unplayed_minutes")

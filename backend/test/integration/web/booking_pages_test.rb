@@ -66,6 +66,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   end
 
   # Spec, "The length of a booked lesson" and "Simpler booking screens", 11 Dec 2026.
+  test "the coach's page says how many lessons they have taught, and nothing for a new coach" do
+    at_sample_time { get "/daniel-reyes" }
+    assert_match(/\A\d+ lessons taught\z/, css_select(".web-reply-time").sole.text)
+    Lesson.where(coach_profile: coach).update_all(status: "cancelled")
+    at_sample_time { get "/daniel-reyes" }
+    assert_empty css_select(".web-reply-time")
+  end
+
   test "the length comes first, opens on 1 h, and shows the price of a lesson that long" do
     at_sample_time { get PAGE }
     assert_includes response.body, %(<p class="web-label" id="book-length">Length</p>)

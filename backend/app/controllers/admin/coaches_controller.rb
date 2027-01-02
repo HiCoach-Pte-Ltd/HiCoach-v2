@@ -29,12 +29,14 @@ module Admin
       end
       @coaches = scope.order(created_at: :desc)
       @coaches = @view == "hidden" ? @coaches.select { _1.hidden_from_search?(@now) } : @coaches.limit(LIST_SIZE).load
+      @taught = Coach::TaughtTime.counts(@coaches.map(&:id), now: @now)
     end
 
     # GET /coaches/:id
     def show
       @coach = CoachProfile.includes(:user, coach_sports: :sport).find(params[:id])
       @now = Time.current
+      @taught = Coach::TaughtTime.new(@coach, now: @now).rows
       @points = @coach.penalty_points.includes(:lesson, :group_class, :added_by, :removed_by).order(given_at: :desc)
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
       @id_sent_at = @coach.id_pictures.waiting.minimum(:sent_at)

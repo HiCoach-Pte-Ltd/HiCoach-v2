@@ -59,7 +59,18 @@ module Student
     def path = "/#{@coach.slug}"
     def book_path = "#{path}/book"
     def chat_path = "/chat/#{@coach.slug}"
-    def reply_time_line = Chat::ResponseTime.new(@coach).line
+
+    # "65 lessons taught · Usually replies within 1 hour", under the coach's name: either part, both, or nil. A coach with
+    # fewer lessons than this isn't shown with a small number (Joshua, 2 Jan 2027).
+    LESSONS_SHOWN_FROM = 10
+
+    def coach_line = [ lessons_taught_line, Chat::ResponseTime.new(@coach).line ].compact.join(" · ").presence
+
+    def lessons_taught_line
+      count = ::Coach::TaughtTime.counts(@coach.id, now: @now).fetch(@coach.id, 0)
+      "#{count.to_fs(:delimited)} lessons taught" if count >= LESSONS_SHOWN_FROM
+    end
+
     def message_label = "Message #{coach_first_name}"
 
     # The heart (Favourites; slice 11, piece 7): whether the signed-in login keeps this coach in "Your

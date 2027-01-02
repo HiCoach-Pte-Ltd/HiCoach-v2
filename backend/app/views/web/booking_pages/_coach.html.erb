@@ -1,6 +1,6 @@
 <%# The coach at the top of the booking page, as the app's booking screen has it: the photo, "Book Daniel
     Reyes", the rating (a link to the reviews at the foot of the page, when there are any), what a lesson
-    costs, the credit they have with the coach, the verified badge and the tags (as on the Find a coach card), how fast the coach replies, the
+    costs, the credit they have with the coach, the verified badge and the tags (as on the Find a coach card), the lessons taught and how fast the coach replies, the
     showcase video behind a button, then Message; the heart at the right of the name. In the Ink band for
     someone signed in, in a Paper box for someone signed out (show.html.erb). %>
 <div class="web-person web-book-coach">
@@ -31,8 +31,8 @@
         <% end %>
       </ul>
     <% end %>
-    <% if (reply_time = page.reply_time_line) %>
-      <p class="web-book-coach-line web-reply-time"><%= reply_time %></p>
+    <% if (coach_line = page.coach_line) %>
+      <p class="web-book-coach-line web-reply-time"><%= coach_line %></p>
     <% end %>
   </div>
   <% if page.heart? %>

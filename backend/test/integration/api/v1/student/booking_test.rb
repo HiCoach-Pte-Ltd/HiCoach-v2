@@ -184,13 +184,27 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "closed", "Message Daniel" ], [ screen["state"], screen["coach"]["message_label"] ]
   end
 
+  def no_lessons_taught! = Lesson.where(coach_profile: daniel, ends_at: ..Time.current).update_all(status: "cancelled")
+
   test "how fast the coach replies, once they have 5 timed replies" do
+    no_lessons_taught!
     answer_messages(%w[2026-12-07 2026-12-08 2026-12-09 2026-12-10])
     coach = ask["coach"]
     assert coach.key?("reply_line")
     assert_nil coach["reply_line"]
     answer_messages(%w[2026-12-11])
     assert_equal "Usually replies within 1 hour", ask["coach"]["reply_line"]
+  end
+
+  test "the lessons the coach has taught, from 10 up, before how fast they reply" do
+    lesson = ->(day) { create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-11-#{day} 10:00"), ends_at: t("2026-11-#{day} 11:00"), status: "completed") }
+    no_lessons_taught!
+    (11..19).each(&lesson)
+    assert_nil ask["coach"]["reply_line"]
+    lesson.call(20)
+    assert_equal "10 lessons taught", ask["coach"]["reply_line"]
+    answer_messages(%w[2026-12-07 2026-12-08 2026-12-09 2026-12-10 2026-12-11])
+    assert_equal "10 lessons taught · Usually replies within 1 hour", ask["coach"]["reply_line"]
   end
 
   test "a coach without a video, tags or the badge: the fields are there, empty" do
