@@ -144,7 +144,8 @@ module Student
       # heart_label: its name for a screen reader, which says what pressing it does; heart: whether the screen
       # shows it (slice 11, piece 8): while the coach can be added, or to take away one already kept.
       # about: what the coach wrote about themselves, under about_heading; both nil when they wrote nothing.
-      # message_label: "Message Daniel", which opens the chat with the coach.
+      # message_label: "Message Daniel", which opens the chat with the coach. reply_line: BookingPage#coach_line, the lessons
+      # taught too, under the name the app already reads.
       def self.coach(page)
         coach = page.coach
         video_url = page.video_url
@@ -153,7 +154,7 @@ module Student
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels,
           about_heading: (page.about_heading if page.about), about: page.about,
           favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart?,
-          message_label: page.message_label, reply_line: page.reply_time_line }
+          message_label: page.message_label, reply_line: page.coach_line }
       end
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the
