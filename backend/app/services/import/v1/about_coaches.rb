@@ -14,7 +14,8 @@ module Import
     # Experience texts: added after the coach's bio, whole, under "Playing experience:" and "Coaching experience:"
     # (a kind v1 calls something else goes under "Experience:"). The coach's page shows it as "About Daniel".
     # Their column names are v1's own (the dry run of 2 Jan 2027). Were they to change, the whole import stops
-    # (ColumnsNotAsExpected). Another kind, or an owner that isn't a coach, is named in the report (words_of).
+    # (ColumnsNotAsExpected). What resource and experienceable_type hold is not known yet: the report counts another kind
+    # and an owner that isn't a coach, and names what v1 calls them (words_of).
     # Packages' bullet points: v2's packages hold no text, so each is recorded as left out.
     #
     # Left out, with the reason code the report counts:
@@ -129,7 +130,8 @@ module Import
             profile.update_all(bio: [ profile.pick(:bio), *experience_parts(list) ].compact.join("\n\n"))
           end
           other = kept.select { heading(_1) == OTHER_HEADING }
-          notes = { "kind_not_playing_or_coaching" => other.size, **words_of("kind", other.pluck("kind")), **words_of("owner", rows.pluck("owner") - [ "Coach" ]) }
+          owned = rows.reject { _1["owner"] == "Coach" }
+          notes = { "kind_not_playing_or_coaching" => other.size, **words_of("kind", other), "owner_not_a_coach" => owned.size, **words_of("owner", owned) }
           [ kept.to_h { [ _1["id"], { id: @profiles[_1["coach"]] } ] }, {}, skipped, notes ]
         end
       end
@@ -140,14 +142,15 @@ module Import
         [ *HEADINGS.values, OTHER_HEADING ].filter_map { |heading| [ heading, *by_heading[heading].map { _1["words"].strip } ].join("\n") if by_heading[heading] }
       end
 
-      # "kind_2" => 91: v1's own words for what v2 didn't expect, so that Claude can name them here. Only when they are a
-      # few short ones: many, or a whole sentence, would be what a person typed, which the report never shows.
-      def words_of(what, values)
-        counts = values.map { _1.to_s.presence || "empty" }.tally
-        counts.size <= 5 && counts.keys.all? { _1.match?(/\A[\w:]{1,30}\z/) } ? counts.transform_keys { "#{what}_#{_1}" } : {}
+      # "kind_2" => 91: v1's own words for what v2 didn't expect, so that Claude can name them here. Only a short one that
+      # two coaches have: any other could be what a person typed, which the report never shows.
+      def words_of(what, rows)
+        rows.group_by { _1[what].to_s.presence || "empty" }
+            .select { |word, those| word.match?(/\A[\w: "-]{1,30}\z/) && those.pluck("coach").uniq.many? }
+            .max_by(5) { |_, those| those.size }.to_h { |word, those| [ "#{what}_#{word}", those.size ] }
       end
 
-      def heading(row) = HEADINGS.fetch(row["kind"].to_s.downcase, OTHER_HEADING)
+      def heading(row) = HEADINGS.find { |kind, _| row["kind"].to_s.downcase.include?(kind) }&.last || OTHER_HEADING
 
       def bullet_points
         read("achievements", nil) { |rows| [ {}, {}, rows.to_h { [ _1["id"], "v2_packages_have_no_text" ] }, {} ] }

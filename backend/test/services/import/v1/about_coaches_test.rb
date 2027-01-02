@@ -94,16 +94,20 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
     texts = report.tables["experiences"]
     assert_equal [ 8, 6 ], [ texts.in_v1, texts.written ]
     assert_equal({ "coach_not_moved" => 1, "no_text" => 1 }, texts.skipped)
-    assert_equal({ "kind_2" => 1, "kind_not_playing_or_coaching" => 1 }, texts.notes)
+    assert_equal({ "kind_not_playing_or_coaching" => 1 }, texts.notes, "one coach's word alone is only counted")
   end
 
   test "the report names v1's words for a kind or an owner it didn't expect, and never what a person typed" do
     notes = texts_with("kind" => nil, "owner" => "User").notes
-    assert_equal({ "kind_empty" => 6, "kind_not_playing_or_coaching" => 6, "owner_User" => 8 }, notes)
+    assert_equal({ "kind_empty" => 6, "kind_not_playing_or_coaching" => 6, "owner_User" => 8, "owner_not_a_coach" => 8 }, notes)
+  end
+
+  test "a longer name for the two kinds is known too" do
+    assert_empty texts_with("kind" => "Coaching Experience").notes
   end
 
   test "a sentence in place of the kind is only counted" do
-    assert_equal({ "kind_not_playing_or_coaching" => 6 }, texts_with("kind" => "Call me at home").notes)
+    assert_equal({ "kind_not_playing_or_coaching" => 6 }, texts_with("kind" => "Call me at home, after 6 pm.").notes)
   end
 
   test "a coach who already has a profile in v2 keeps the bio they wrote there, and v1's texts are left out" do

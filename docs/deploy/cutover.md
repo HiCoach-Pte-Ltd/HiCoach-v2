@@ -216,13 +216,15 @@ and `v1:check` fails while v1 still owes a refund.
 9. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
-10. **The names of v1's columns for the coaches' experience texts.** Found on 2 Jan 2027: the dry run on the copy of 17 Dec stopped,
-   wrote nothing and named them, and they are in the import now. Were they to change, it stops again with "v1's table experiences isn't as
-   expected". Send Claude that message. It names columns only, never a person.
-   - If it doesn't stop, read the lines under `experiences:`. "written" plus "left out" is the number v1 holds (182 on 12 Dec
-     2026). `kind_not_playing_or_coaching` should not be there: if it is, v1 calls the two kinds something else, and those texts
-     would come under "Experience:". The lines that start with `kind_` say what v1 calls them. A high `no_text` means the wrong
-     column was read. Send Claude the lines in both cases.
+10. **The coaches' experience texts.** v1's column names were found on 2 Jan 2027: the dry run on the copy of 17 Dec stopped, wrote
+   nothing and named them. What two of the columns hold is still a guess. On the rehearsal, at least a week before the night, run the
+   dry run (`docs/deploy/rehearsal.md`) and read the lines under `experiences:`. Send Claude the lines in every case. They show no person.
+   - "written" plus "left out" is the number v1 holds (182 on 12 Dec 2026).
+   - `kind_not_playing_or_coaching` should not be there. If it is, v1 calls the two kinds something else, and those texts would come
+     under "Experience:". A line such as `kind_2` says what v1 calls them, when two coaches or more have that word.
+   - `owner_not_a_coach` should not be there, and `coach_not_moved` should be small. If not, the texts stay behind, and `v1:check` says
+     `ok` all the same, because each was left out for a reason.
+   - A high `no_text` means the wrong column was read.
    - After the real run on the rehearsal, `v1:check` has a line for these texts that must say `ok`. Then open the page of
      one coach who had such a text and read "About".
 
