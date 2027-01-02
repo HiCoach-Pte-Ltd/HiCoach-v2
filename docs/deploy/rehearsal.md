@@ -1,8 +1,8 @@
 # The rehearsal copy's home on Google Cloud
 
 Written 12 Dec 2026, brought up to date 25 Dec 2026. **Joshua has run most of it for real:** `setup` on 12 Dec, `load` on 12 and
-17 Dec, `counts` on 18 Dec, and the import with its check on 21 and 22 Dec, when every number passed. No page says that `link`, `destroy` or
-`import empty` has been run, and some steps below say "not run". Running it is Joshua's step, because it creates things that are billed.
+17 Dec, `counts` on 18 Dec, the import with its check on 21 and 22 Dec, when every number passed, and `site`, `open` and `import empty` on
+2 Jan 2027. No page says that `link` or `destroy` has been run, and some steps below say "not run". Running it is Joshua's step, because it creates things that are billed.
 
 The import replaces every email address and phone number on the rehearsal site ("The import replaces every contact", below). It did so
 on Google Cloud on 22 Dec 2026.
@@ -281,7 +281,7 @@ added to one of the two lists in the code, and to the tables above.
 ## Running the import
 
 Added 21 Dec 2026. Joshua ran `dry`, `write`, `fill-dry`, `fill` and `check` for real on 21 and 22 Dec 2026,
-and every number passed (`docs/deploy/cutover.md`, "The first rehearsal"). `empty` has not been run.
+and every number passed (`docs/deploy/cutover.md`, "The first rehearsal"). `empty` was run on 2 Jan 2027.
 
 `bash rehearsal.sh import <step>` runs one step as a Cloud Run job, `hicoach-rehearsal-import`: the
 rehearsal site's own code, on its private network, against its database. The job runs as an account of
@@ -398,12 +398,11 @@ Each "Step:" line says how many seconds the step took. Those go into the table i
 the steps above, nor for signing in.
 
 Seen on the real runs: the job reaches the database over the private network, and its lines show in the
-log within 15 seconds of its end. To confirm on screen: that `db:schema:load` (`empty`) is allowed for
-the login `v2_rehearsal`.
+log within 15 seconds of its end. `db:schema:load` (`empty`) is allowed for the login `v2_rehearsal` (2 Jan 2027).
 
 ## Opening the rehearsal site
 
-Built 1 Jan 2027, not yet run on Google. Only Joshua gets in. Google refuses everybody else before the site is reached, and the site
+Built 1 Jan 2027. Joshua opened it on 2 Jan. Only Joshua gets in. Google refuses everybody else before the site is reached, and the site
 then asks for a code that only Cloud Shell shows. **Never give anybody this code or a screenshot of these pages: the people are real.**
 
 1. In Cloud Shell, with the newest script ("Running the import", step 1), and with the database switched on (`bash rehearsal.sh start`):
@@ -412,9 +411,10 @@ then asks for a code that only Cloud Shell shows. **Never give anybody this code
    bash rehearsal.sh open
    ```
 
-   What you should see: your sign-in code, then a line that it proxies to the site. If it asks to install something, type `y`. Leave it running.
+   What you should see: your sign-in code. Copy it, then press Enter: the code leaves the screen. Then comes a line that it proxies to
+   the site. If it asks to install something, type `y`. Leave it running.
 
-2. Press **Web Preview** at the top right of Cloud Shell, then **Preview on port 8080** (to confirm on screen).
+2. Press **Web Preview** at the top right of Cloud Shell, then **Preview on port 8080**.
 3. In the new tab, paste the code and press **Sign in**.
 4. To check people: **Students**, **Coaches** and **Lessons** at the top. On a student's page, **See HiCoach as** opens HiCoach as that
    student sees it, in a new tab. On a coach's page, **Booking page** opens the page students book on.

@@ -1,5 +1,6 @@
 require "test_helper"
 require "open3"
+require "pty"
 require "tmpdir"
 
 # deploy/rehearsal/setup.sh, "site" and "open": the sign-in of the site with the old app's data copy, which Joshua runs in
@@ -61,5 +62,24 @@ class RehearsalSiteTest < ActiveSupport::TestCase
     assert_not well
     assert_match(/Run: bash rehearsal.sh site/, said)
     assert_no_match(/services proxy/, calls)
+  end
+
+  test "on a real screen the code goes once it is copied, before the way opens" do
+    Dir.mktmpdir do |fake|
+      File.write(File.join(fake, "gcloud"), GCLOUD, perm: 0o755)
+      screen = +""
+      PTY.spawn({ "PATH" => "#{fake}:#{ENV['PATH']}", "FAKE" => fake, "HAS_CODE" => "1" }, "bash", SCRIPT.to_s, "open") do |out, typed, pid|
+        Timeout.timeout(20) do
+          screen << out.readpartial(4096) until screen.include?("copied it. ")
+          assert_no_match(/services proxy/, File.read(File.join(fake, "calls")))
+          typed.puts
+          loop { screen << out.readpartial(4096) }
+        end
+      rescue EOFError, Errno::EIO # the script ended
+        Process.wait(pid)
+      end
+      assert_match(/0123456789abcdef\r\nPress Enter once you have copied it. \r\n\e\[2A\e\[J/, screen)
+      assert_match(/services proxy/, File.read(File.join(fake, "calls")))
+    end
   end
 end
