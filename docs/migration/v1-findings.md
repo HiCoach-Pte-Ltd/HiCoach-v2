@@ -174,7 +174,7 @@ except `allowlisted_jwts` (bigint) and `users_roles` (no key). All times are sto
 | promotions, promotion_usages | Promo codes and how often each student used one | | No screen or API creates a code; rows come from seeds or by hand |
 | promotion_banners | Banner images shown to students | | Same: nothing in the app creates them |
 | categories, categorizations | Six fixed coach tags and which coach has which | | Reference data |
-| experiences | Coach's "playing" and "coaching" texts | coach | |
+| experiences | Coach's "playing" and "coaching" texts: description. The columns were seen on 2 Jan 2027; that resource holds the kind and experienceable is the coach is a guess | experienceable (a coach) | |
 | achievements | Bullet points on a package | lesson_package | |
 | platform_settings | Key and value settings: commission_rate, payout_schedule, late_policy, terms, privacy policy, community guidelines | | `platform_fee_percentage` exists but no calculation uses it |
 | active_storage_blobs, active_storage_attachments | Rails' file records: one blob per file, one attachment linking it to a record | polymorphic | |
