@@ -100,6 +100,23 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Penalty points: 0 now"
   end
 
+  test "the list and a coach's page say how many lessons the coach has taught, the old app's too, as the coach's own Earnings does" do
+    new_coach = coach_profiles(:new_coach)
+    at_sample_time { get "/admin/coaches/#{new_coach.id}" }
+    assert_select "#taught", "No lessons taught yet."
+
+    lesson = ->(from, to, status, **more) { create_confirmed(learner: :chloe, payer: users(:lisa), coach_profile: new_coach, starts_at: t(from), ends_at: t(to), status:, **more) }
+    lesson.call("2026-11-01 10:00", "2026-11-01 11:00", "completed", paid_in_old_app: true)
+    lesson.call("2026-12-05 10:00", "2026-12-05 11:30", "completed")
+    lesson.call("2026-12-06 10:00", "2026-12-06 11:00", "cancelled")
+    lesson.call("2026-12-13 10:00", "2026-12-13 11:00", "confirmed")
+
+    at_sample_time { get "/admin/coaches" }
+    assert_equal "2", css_select("tbody tr").find { _1.at_css("a")["href"].end_with?(new_coach.id) }.css("td")[2].text
+    at_sample_time { get "/admin/coaches/#{new_coach.id}" }
+    assert_equal "2 lessons taught, 2.5 hours. The last one: Sat 5 Dec 2026.", css_select("#taught").text.squish
+  end
+
   test "past the newest 100 coaches, the list says so" do
     count = Admin::CoachesController::LIST_SIZE + 1 - CoachProfile.count
     count.times { |i| CoachProfile.create!(user: User.create!(name: "Coach #{i}", email: "coach#{i}@example.sg", google_uid: "g#{i}", roles: %w[coach])) }

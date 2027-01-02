@@ -16,6 +16,8 @@
   <%= link_to "Their lessons", admin_lessons_path(person: user.id) %> ·
   <%= link_to "Their chats", admin_chats_path(view: "all", person: user.id) %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(@coach.created_at) %></p>
+<p class="admin-hint" id="taught"><% if @taught.empty? %>No lessons taught yet.<% else %><strong><%= number_with_delimiter(@taught.size) %> <%= "lesson".pluralize(@taught.size) %> taught</strong>,
+  <%= hours = Coach::TaughtTime.hours(@taught.sum(&:minutes)) %> <%= hours == "1" ? "hour" : "hours" %>. The last one: <%= sg_day(@taught.last.starts_at) %>.<% end %></p>
 <%= render "admin/shared/shared_whatsapp", user: user %>
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 <% bank_account = @coach.bank_accounts.current.first %>

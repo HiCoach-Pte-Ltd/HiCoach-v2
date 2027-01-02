@@ -17,5 +17,19 @@ module Coach
         assert_equal [ count, count * 60 ], [ taught.count(range), taught.minutes(range) ], range.inspect
       end
     end
+
+    test "the counts of many coaches at once are each coach's own, lessons and group classes together" do
+      now = t("2027-02-01 12:00")
+      create_confirmed(learner: :marcus, coach_profile: coach, starts_at: t("2026-12-01 10:00"), ends_at: t("2026-12-01 11:00"), status: "completed")
+      [ coach, coach_profiles(:mei) ].each do |teacher|
+        made = GroupClass.create!(coach_profile: teacher, sport: sports(:tennis), starts_at: t("2026-12-02 09:00"), ends_at: t("2026-12-02 10:00"), capacity: 4,
+                                  min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                  rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } })
+        GroupClassPlace.create!(group_class: made, learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+      end
+      own = CoachProfile.all.to_h { |one| [ one.id, TaughtTime.new(one, now: now).rows.size ] }.reject { |_, count| count.zero? }
+      assert_equal own, TaughtTime.counts(CoachProfile.ids, now: now)
+      assert_equal 2, own[coach.id]
+    end
   end
 end
